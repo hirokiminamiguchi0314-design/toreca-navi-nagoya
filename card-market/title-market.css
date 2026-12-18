@@ -1,0 +1,9 @@
+body[data-market-title="one_piece"] { --blue: #f2a187; }
+body[data-market-title="yu_gi_oh"] { --blue: #deca7e; }
+body[data-market-title="union_arena"] { --blue: #ccb0ff; }
+body[data-market-title="dragon_ball"] { --blue: #f5ad65; }
+
+.dragon-market { --tile: #382617; --tone: #f5ad65; }
+.series .tile { min-height: 112px; }
+.series .tile strong { overflow-wrap: anywhere; }
+.series-note { margin: 8px 0 0; color: var(--muted); font-size: 13px; }

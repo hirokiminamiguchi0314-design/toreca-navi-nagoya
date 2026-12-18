@@ -1,0 +1,49 @@
+header .brand { margin-bottom: 12px; }
+header h1 { margin: 0; font-size: clamp(27px, 7.1vw, 40px); line-height: 1.1; }
+.home-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--blue); gap: 6px; }
+.home-link .icon { width: 15px; transform: rotate(180deg); }
+.market-subtitle { margin: 9px 0 0; color: var(--muted); }
+#box-filters { display: grid; gap: 10px; margin-top: 18px; }
+#box-query, .selects select { width: 100%; min-width: 0; min-height: 44px; color: var(--text); font: inherit; border-radius: 10px; }
+#box-query { padding: 0 13px; border: 1px solid var(--panel); background: var(--panel); }
+#box-query::placeholder { color: var(--muted); }
+.choices { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); border: 0; padding: 0; margin: 0; gap: 5px; }
+.choices.four { grid-template-columns: .65fr 1.2fr 1.2fr 1fr; }
+.visually-hidden, .choices input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.choices label { position: relative; cursor: pointer; }
+.choices span { display: grid; place-items: center; height: 100%; min-height: 44px; padding: 4px 3px; background: var(--panel); border-radius: 8px; text-align: center; font-size: clamp(11px,3.4vw,14px); }
+.choices input:checked + span { background: #223c5c; color: #e3efff; }
+.choices input:focus-visible + span, :where(input,select):focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.selects, .price-pair, .card-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.selects label, .box-note, .favorite-filter { color: var(--muted); font-size: 13px; }
+.selects select { display: block; margin-top: 4px; padding: 4px 7px; background: var(--bg); border: 1px solid var(--line); }
+.favorite-filter { display: flex; align-items: center; gap: 5px; min-height: 36px; }
+.favorite-filter input { accent-color: var(--blue); }
+.box-note { margin: 0; }
+#box-results-status { margin: 13px 0 10px; }
+#box-results { display: grid; gap: 12px; }
+.box-card { background: var(--panel); border-radius: 14px; padding: 12px; }
+.card-head { display: grid; grid-template-columns: clamp(68px,22vw,106px) minmax(0,1fr); gap: 10px; }
+.product-image { position: relative; aspect-ratio: 4 / 5; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; background: #232d3e; border-radius: 9px; overflow: hidden; color: var(--muted); font-size: 11px; text-align: center; }
+.product-image .icon { width: 29px; height: 29px; color: var(--blue); }
+.product-image img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #232d3e; opacity: 0; }
+.product-image img.loaded { opacity: 1; }
+.product-info h2 { margin: 3px 0; font-size: clamp(16px,4.5vw,22px); line-height: 1.22; overflow-wrap: anywhere; }
+.product-info p { margin: 3px 0; overflow-wrap: anywhere; }
+.product-info p, .price-pair span, .price-pair small, .card-meta { color: var(--muted); font-size: 12px; }
+.product-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+.favorite { width: 42px; height: 42px; flex: none; padding: 0; background: none; border: 0; border-radius: 6px; font-size: 24px; color: var(--muted); }
+.favorite[aria-pressed="true"] { color: #e9c778; }
+.best-price { font-size: 23px; font-variant-numeric: tabular-nums; }
+.price-pair { border-top: 1px solid var(--line); margin-top: 13px; padding-top: 11px; }
+.price-pair strong, .price-pair small { display: block; }
+.price-pair strong { margin: 3px 0; font-size: 18px; font-variant-numeric: tabular-nums; }
+.card-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; margin: 9px 0; }
+.card-actions :is(button,a), #box-more { display: grid; place-items: center; min-height: 44px; color: var(--text); background: none; border: 1px solid #394658; border-radius: 8px; text-align: center; }
+.card-actions .compare { color: #c0d9ff; background: #253750; }
+#box-more { width: 100%; margin-top: 12px; }
+nav { border-top: 1px solid var(--line); margin-top: 16px; }
+#box-comparison { max-height: 85vh; max-height: 85dvh; overflow: auto; }
+#comparison-offers h3 { font-size: 15px; }
+#comparison-offers ul { padding-left: 1.2rem; }
+#comparison-offers li { margin: 8px 0; }

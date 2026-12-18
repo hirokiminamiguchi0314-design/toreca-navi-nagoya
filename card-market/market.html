@@ -1,0 +1,2199 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta name="robots" content="noindex,nofollow"><script src="lock.js"></script>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>CARD MARKET 差益レーダー</title>
+<script>
+  const boxEntry = new URLSearchParams(location.search);
+  if (boxEntry.get("mode") === "box" && boxEntry.get("title") === "pokemon" &&
+      [...boxEntry.keys()].every(key => ["mode","title","include"].includes(key)) &&
+      (!boxEntry.has("include") || boxEntry.get("include") === "packs")) {
+    location.replace("catalog.html?t=pokemon");
+  }
+</script>
+<style>
+  button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
+  body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
+</style>
+<style>
+  :root{
+    color-scheme:dark;
+    --bg:#0b0c0f; --panel:#14161b; --panel2:#1b1e25; --line:#2b2f38;
+    --ink:#eceef2; --sub:#a6abb6; --faint:#767c88;
+    --plat:#c9cdd6; --accent:#d3af6e; --accent-ink:#e3c07c;
+    --good:#4cc07e; --warn:#e5c04b; --bad:#e0685f;
+    --chip:#22252d; --chip-on:#d7dae1; --chip-on-ink:#101216;
+    --ref:#b39ae8; --blue:#7ea6e6;
+    --bottom-padding:88px;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif;
+    font-size:15px;line-height:1.55}
+  .wrap{max-width:1060px;margin:0 auto;padding:0 14px 40px}
+  a{color:var(--accent-ink)}
+  .num{font-variant-numeric:tabular-nums lining-nums;font-feature-settings:"tnum"}
+
+  /* ---------- header ---------- */
+  header{border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:40}
+  .head-in{max-width:1060px;margin:0 auto;padding:10px 14px 9px}
+  .brand-en{font-size:11px;letter-spacing:.3em;color:var(--faint);font-weight:700}
+  h1{font-size:20px;margin:2px 0 1px;letter-spacing:.06em;font-weight:800}
+  .head-meta{font-size:11.5px;color:var(--sub)}
+  header.compact .head-in{padding:7px 14px}
+  header.compact h1{font-size:15px;margin:0}
+  header.compact .head-meta{display:none}
+  header.compact .brand-en{font-size:10px}
+
+  /* ---------- stat strip ---------- */
+  .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:14px 0 0}
+  @media(min-width:720px){.stats{grid-template-columns:repeat(4,1fr)}}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .stat .k{font-size:11px;color:var(--faint);letter-spacing:.08em}
+  .stat .v{font-size:19px;font-weight:800;margin-top:1px}
+  .stat .d{font-size:11px;color:var(--sub)}
+
+  /* ---------- panels ---------- */
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+  .panel h2{font-size:15px;margin:0 0 8px;letter-spacing:.04em}
+  .panel h3{font-size:13px;margin:16px 0 6px;color:var(--plat);letter-spacing:.05em}
+  .panel h3:first-of-type{margin-top:4px}
+  details.panel summary{cursor:pointer;font-weight:700;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:36px}
+  details.panel summary::-webkit-details-marker{display:none}
+  details.panel summary .chev{color:var(--faint);font-size:12px}
+  .note{font-size:12px;color:var(--sub)}
+  .ok{color:var(--good);font-weight:700}
+  .wn{color:var(--warn);font-weight:700}
+  ul.tight{margin:6px 0;padding-left:18px}
+  ul.tight li{margin:3px 0;font-size:13px}
+
+  /* ---------- filters ---------- */
+  .filters{padding:12px 0 2px}
+  .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .fgrid label{font-size:11px;color:var(--faint);letter-spacing:.05em;display:block}
+  .fgrid select{width:100%;margin-top:3px}
+  .sortrow{display:flex;gap:8px;margin-top:10px}
+  .sort-btn{flex:1;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:10px;
+    padding:9px 10px;font-size:13.5px;font-weight:700;cursor:pointer;min-height:42px}
+  .sort-btn[aria-pressed="true"]{background:var(--chip-on);color:var(--chip-on-ink);border-color:var(--chip-on)}
+  details.adv{margin-top:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:4px 12px 10px}
+  details.adv summary{cursor:pointer;font-weight:700;font-size:13.5px;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:38px}
+  details.adv summary::-webkit-details-marker{display:none}
+  details.adv summary .chev{color:var(--faint);font-size:12px}
+  .sec-head{margin:18px 2px 0}
+  .sec-en{font-size:11px;letter-spacing:.3em;color:var(--faint);font-weight:700}
+  .sec-head h2{font-size:19px;margin:2px 0 0;font-weight:800;letter-spacing:.05em}
+  .frow{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:6px}
+  .frow:first-child{margin-top:0}
+  .flabel{font-size:11px;color:var(--faint);width:52px;flex:none;letter-spacing:.06em}
+  .chip{border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:999px;
+    padding:6px 12px;font-size:13px;cursor:pointer;min-height:36px;font-weight:600}
+  .chip[aria-pressed="true"]{background:var(--chip-on);color:var(--chip-on-ink);border-color:var(--chip-on)}
+  .chip .cnt{font-size:11px;opacity:.65;font-weight:600}
+  select,input[type="search"],input[type="number"]{background:var(--panel);color:var(--ink);
+    border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;min-height:40px}
+  input[type="search"]{flex:1;min-width:140px}
+  select{max-width:100%}
+  .result-line{display:flex;justify-content:space-between;align-items:baseline;margin:12px 2px 8px}
+  .result-line .rc{font-size:13px;color:var(--sub)}
+  .result-line .rc b{color:var(--ink);font-size:16px}
+
+  /* ---------- product cards (compact) ---------- */
+  .cards{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+  @media(min-width:720px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px 14px;cursor:pointer;min-width:0;overflow:hidden}
+  .card:active{opacity:.8}
+  .card-top{display:flex;gap:12px;min-width:0}
+  .thumb{flex:none;width:58px;height:58px;border-radius:10px;object-fit:cover;background:var(--panel2);border:1px solid var(--line)}
+  .thumb-none{flex:none;width:58px;height:58px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);
+    display:flex;align-items:center;justify-content:center;color:var(--faint)}
+  .thumb-none svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+  .card-head{flex:1;min-width:0}
+  .pname{font-weight:800;font-size:16px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .pmeta{font-size:12.5px;color:var(--blue);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pstate{font-size:12px;color:var(--sub);margin-top:2px;overflow-wrap:anywhere}
+  .card-div{border-top:1px solid var(--line);margin:11px 0 9px}
+  .best-lab{font-size:11.5px;color:var(--sub)}
+  .best-val{font-size:16.5px;font-weight:800;margin-top:1px;line-height:1.4;overflow-wrap:anywhere}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .col .k{font-size:12px;color:var(--sub)}
+  .col .v{font-size:22px;font-weight:800;margin-top:1px}
+  .col .v.pos{color:var(--good)}
+  .col .v.neg{color:var(--bad)}
+  .col .s{font-size:10.5px;color:var(--faint);margin-top:1px}
+  .col .s.warn{color:var(--warn)}
+  .subline{font-size:11px;color:var(--sub);margin-top:7px;overflow-wrap:anywhere}
+  .cmp-btn{display:block;width:100%;margin-top:11px;padding:11px;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--ink);font-size:14px;font-weight:700;cursor:pointer;min-height:46px}
+  .badges{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
+  .bdg{font-size:10.5px;font-weight:700;border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--plat);background:var(--panel2);letter-spacing:.03em}
+  .bdg.conf{color:var(--good);border-color:var(--good)}
+  .bdg.ref{color:var(--ref);border-color:var(--ref)}
+  .bdg.warn{color:var(--warn);border-color:var(--warn)}
+  .bdg.bad{color:var(--bad);border-color:var(--bad)}
+  .stale{color:var(--warn);font-weight:700}
+  .miss{font-size:11px;color:var(--warn);margin-top:3px}
+  .more-btn{display:block;width:100%;margin-top:12px;padding:12px;border-radius:12px;border:1px solid var(--line);
+    background:var(--panel);color:var(--ink);font-size:14px;font-weight:700;cursor:pointer;min-height:48px}
+  .empty{background:var(--panel);border:1px dashed var(--line);border-radius:14px;padding:28px 16px;text-align:center;color:var(--sub);font-size:13px}
+
+  /* ---------- bottom nav (shared with HOME) ---------- */
+  .bnav{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--panel);border-top:1px solid var(--line);
+    padding-bottom:max(env(safe-area-inset-bottom, 0px), 0px)}
+  #shop-query{width:100%;margin:8px 0 12px} .bnav button.on{color:#87b9ff}
+  .bnav-in{max-width:1060px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
+  .bnav button{background:none;border:none;color:var(--faint);font-size:10.5px;font-weight:700;letter-spacing:.06em;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:8px 4px 7px;cursor:pointer;min-height:54px;font-family:inherit}
+  .bnav button.on{color:var(--accent-ink)}
+  .bnav svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+  /* ---------- detail ---------- */
+  .back-btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:8px 14px;margin-top:14px;
+    border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--ink);font-size:13px;font-weight:700;cursor:pointer}
+  .d-head{display:flex;gap:14px;margin-top:12px}
+  .d-thumb{flex:none;width:104px;height:104px;border-radius:12px;object-fit:cover;background:var(--panel2);border:1px solid var(--line)}
+  .d-thumb-none{flex:none;width:104px;height:104px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);
+    display:flex;align-items:center;justify-content:center;color:var(--faint);font-size:10px;letter-spacing:.14em;text-align:center;padding:6px}
+  .kv{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
+  @media(min-width:720px){.kv{grid-template-columns:repeat(3,1fr)}}
+  .kv .cell{background:var(--panel2);border-radius:10px;padding:8px 10px}
+  .kv .k{font-size:10.5px;color:var(--faint);letter-spacing:.05em}
+  .kv .v{font-size:14px;font-weight:700;margin-top:1px;word-break:break-all}
+  .kv .v.big{font-size:19px;color:var(--accent-ink)}
+  .offer{border-top:1px solid var(--line);padding:10px 0}
+  .offer:first-of-type{border-top:none}
+  .offer-top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+  .shop{font-weight:700;font-size:14px}
+  .shop .reg{font-weight:400;font-size:11.5px;color:var(--sub)}
+  .offer-price{font-size:18px;font-weight:800;white-space:nowrap}
+  .offer-meta{font-size:11.5px;color:var(--sub);margin-top:2px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .use-btn{margin-top:6px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:8px;
+    padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;min-height:36px}
+  .hist{opacity:.62}
+  .calc-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .calc-grid .cell{background:var(--panel2);border-radius:10px;padding:9px 11px}
+  .calc-grid .k{font-size:11px;color:var(--faint)}
+  .calc-grid .v{font-size:16px;font-weight:800;margin-top:1px}
+  .calc-grid .v.dim{font-size:13px;color:var(--sub);font-weight:600}
+  .flea-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .flea-grid label{font-size:11.5px;color:var(--sub);display:block}
+  .flea-grid input{width:100%;margin-top:3px}
+  .flea-out{margin-top:10px;background:var(--panel2);border-radius:10px;padding:10px 12px;font-size:13px}
+  .banner{border:1px solid var(--warn);color:var(--warn);border-radius:12px;padding:10px 12px;font-size:12.5px;margin-top:12px;background:var(--panel);font-weight:600}
+  footer{margin-top:26px;font-size:11px;color:var(--faint);line-height:1.7}
+
+  /* ---------- detail v2 (reference design) ---------- */
+  .d-topbar{display:flex;justify-content:space-between;align-items:center;margin-top:8px;position:relative}
+  .d-back{display:inline-flex;align-items:center;gap:7px;background:none;border:none;color:var(--ink);
+    font-size:17px;font-weight:800;cursor:pointer;padding:8px 4px;min-height:44px;font-family:inherit;letter-spacing:.03em}
+  .d-back .chev{font-size:22px;font-weight:400;color:var(--plat);line-height:1}
+  .d-menu-btn{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--panel);
+    color:var(--ink);font-size:17px;font-weight:800;cursor:pointer;letter-spacing:.1em}
+  .d-menu{position:absolute;right:0;top:52px;z-index:30;background:var(--panel2);border:1px solid var(--line);
+    border-radius:12px;padding:6px;min-width:210px;box-shadow:0 10px 28px rgba(0,0,0,.5)}
+  .d-menu button{display:block;width:100%;text-align:left;background:none;border:none;color:var(--ink);
+    font-size:13.5px;font-weight:700;padding:10px 12px;border-radius:8px;cursor:pointer;font-family:inherit;min-height:40px}
+  .d-menu button:active{background:var(--panel)}
+  .d-head2{display:flex;gap:14px;margin-top:10px;align-items:flex-start}
+  .d-name{font-size:20px;font-weight:800;line-height:1.4}
+  .d-sub{font-size:13px;color:var(--sub);margin-top:3px;overflow-wrap:anywhere}
+  .d-grade{font-size:16.5px;font-weight:800;color:var(--accent-ink);margin-top:4px}
+  .d-acq{font-size:12.5px;color:var(--sub);margin-top:3px}
+  .d-info{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+  .d-info .cell{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
+  .d-info .k{font-size:10.5px;color:var(--faint);letter-spacing:.05em}
+  .d-info .v{font-size:13px;font-weight:700;margin-top:1px;overflow-wrap:anywhere}
+  .best-card{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:12px}
+  .best-card .k{font-size:13px;color:var(--sub)}
+  .best-card .amt{font-size:34px;font-weight:800;color:var(--accent-ink);margin-top:4px;line-height:1.25;overflow-wrap:anywhere}
+  .best-card .shop2{font-size:14.5px;margin-top:8px}
+  .best-card .acc{font-size:13px;margin-top:1px}
+  .acc-ok{color:var(--good);font-weight:700}
+  .acc-wn{color:var(--accent-ink);font-weight:700}
+  .acc-bad{color:var(--bad);font-weight:700}
+  .mcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:10px}
+  .mcard-head{display:flex;align-items:center;gap:10px;width:100%;background:none;border:none;color:var(--ink);
+    font-size:16.5px;font-weight:800;cursor:pointer;padding:2px 0;min-height:40px;font-family:inherit;text-align:left}
+  .mcard-head .mic{flex:none;width:24px;height:24px;color:var(--accent-ink)}
+  .mcard-head .mic svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .mcard-head .mchev{margin-left:auto;color:var(--faint);font-size:20px;font-weight:400}
+  .mrow{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-top:9px}
+  .mrow .k{font-size:13.5px;color:var(--sub)}
+  .mrow .v{font-size:16.5px;font-weight:800;text-align:right}
+  .mrow .v.pos{color:var(--good)} .mrow .v.neg{color:var(--bad)}
+  .mwarn{color:var(--accent-ink);font-size:12.5px;margin-top:8px}
+  .inv-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
+  .inv-cols .k{font-size:13px;color:var(--sub)}
+  .inv-cols .v{font-size:24px;font-weight:800;margin-top:2px}
+  .inv-cols .v.pos{color:var(--good)} .inv-cols .v.neg{color:var(--bad)}
+  .reg-btn{display:block;width:100%;margin-top:13px;padding:12px;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--ink);font-size:14.5px;font-weight:700;cursor:pointer;min-height:48px}
+  .link-row{display:flex;justify-content:space-between;align-items:center;width:100%;background:var(--panel);
+    border:1px solid var(--line);border-radius:12px;padding:15px 14px;margin-top:8px;color:var(--ink);
+    font-size:15px;font-weight:700;cursor:pointer;min-height:52px;font-family:inherit;text-align:left}
+  .link-row .mchev{color:var(--faint);font-size:20px;font-weight:400}
+  .cta-gold{display:block;width:100%;margin-top:14px;padding:16px;border:none;border-radius:12px;cursor:pointer;
+    background:#dec084;color:#17130a;font-size:16.5px;font-weight:800;min-height:56px;font-family:inherit;letter-spacing:.03em}
+  .cta-gold:active{opacity:.85}
+
+  /* ---------- stage3: lots & allocation ---------- */
+  input[type="date"],input[type="text"]{background:var(--panel);color:var(--ink);
+    border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px;min-height:40px}
+  .lot-form{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  @media(min-width:720px){.lot-form{grid-template-columns:repeat(3,1fr)}}
+  .lot-form label{font-size:11.5px;color:var(--sub);display:block}
+  .lot-form input,.lot-form select{width:100%;margin-top:3px}
+  .lot-msg{border-radius:10px;padding:9px 12px;font-size:12.5px;margin-top:10px;font-weight:600}
+  .lot-msg.ok{background:var(--panel2);color:var(--good);border:1px solid var(--good)}
+  .lot-msg.err{background:var(--panel2);color:var(--bad);border:1px solid var(--bad)}
+  .lot-warn{border:1px solid var(--bad);color:var(--bad);border-radius:10px;padding:9px 12px;font-size:12.5px;margin-top:10px;font-weight:600}
+  .lot-row{border-top:1px solid var(--line);padding:10px 0}
+  .lot-row:first-of-type{border-top:none}
+  .lot-head{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+  .lot-title{font-weight:700;font-size:14px}
+  .lot-meta{font-size:12px;color:var(--sub);margin-top:2px}
+  .lot-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px;align-items:center}
+  .lot-actions input[type="number"]{width:84px;min-height:36px}
+  .lot-actions input[type="text"]{min-height:36px;flex:1;min-width:120px}
+  .lot-actions select{min-height:36px}
+  .mini-btn{border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:8px;
+    padding:6px 12px;font-size:12px;font-weight:700;cursor:pointer;min-height:36px}
+  .mini-btn.primary{background:var(--chip-on);color:var(--chip-on-ink);border-color:var(--chip-on)}
+  .mini-btn.danger{color:var(--bad);border-color:var(--bad)}
+  .alloc-line{font-size:12px;color:var(--sub);margin-top:2px}
+  .hist-list{font-size:12px;color:var(--sub);margin:6px 0;padding-left:18px}
+  .hist-list li{margin:3px 0}
+  .plan-done{opacity:.6}
+
+  /* ---------- HOME (C案) ---------- */
+  .home-sec{margin-top:20px}
+  .home-sec:first-child{margin-top:14px}
+  .title-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  @media(min-width:720px){.title-grid{grid-template-columns:repeat(4,1fr)}}
+  .title-card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px 14px;cursor:pointer;text-align:left;color:var(--ink);font-family:inherit;width:100%}
+  .title-card:active{opacity:.8}
+  .title-card .tn{font-size:16px;font-weight:800;letter-spacing:.03em}
+  .title-card .tc{font-size:12px;color:var(--sub);margin-top:3px;line-height:1.6}
+  .title-card .tc b{color:var(--ink)}
+  .title-card .go{font-size:12px;color:var(--accent-ink);font-weight:700;margin-top:5px}
+  .alert-row{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:8px;
+    color:var(--ink);font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;text-align:left;min-height:48px}
+  .alert-row.static{cursor:default}
+  .alert-row .ac{font-size:19px;font-weight:800;white-space:nowrap}
+  .alert-row .ac small{font-size:11px;color:var(--sub);font-weight:600}
+  .alert-row .chev{color:var(--faint);font-size:18px}
+  .plan-box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:10px}
+  .plan-row{display:flex;justify-content:space-between;gap:10px;align-items:baseline;width:100%;background:none;border:none;
+    border-top:1px solid var(--line);padding:10px 2px;color:var(--ink);font-family:inherit;cursor:pointer;text-align:left}
+  .plan-row:first-of-type{border-top:none}
+  .plan-row .pn{font-size:13.5px;font-weight:700;min-width:0}
+  .plan-row .pm{font-size:11.5px;color:var(--sub);font-weight:400;margin-top:1px}
+  .plan-row .pq{font-size:15px;font-weight:800;white-space:nowrap}
+  .region-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  @media(min-width:720px){.region-grid{grid-template-columns:repeat(4,1fr)}}
+  .qa-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  @media(min-width:720px){.qa-grid{grid-template-columns:repeat(3,1fr)}}
+  .qa-btn{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;color:var(--ink);
+    font-size:14.5px;font-weight:800;cursor:pointer;min-height:52px;font-family:inherit;text-align:left}
+  .qa-btn .qs{display:block;font-size:11.5px;color:var(--sub);font-weight:600;margin-top:2px}
+  .qa-btn:active{opacity:.8}
+  .home-search{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:14px}
+  .home-search input[type="search"]{width:100%}
+  .reg-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .buycalc{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+  .buycalc h3{margin:0 0 4px;font-size:15px}
+  .bc-out{margin-top:10px;background:var(--panel);border-radius:10px;padding:10px 12px;font-size:13.5px}
+  .bc-out .big{font-size:21px;font-weight:800}
+  .samecard-row{display:flex;justify-content:space-between;gap:10px;align-items:baseline;width:100%;background:none;border:none;
+    border-top:1px solid var(--line);padding:10px 2px;color:var(--ink);font-family:inherit;cursor:pointer;text-align:left}
+  .samecard-row:first-of-type{border-top:none}
+
+  /* ---------- budget / cap filters ---------- */
+  .brow{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:10px}
+  .brow label{font-size:11px;color:var(--faint);letter-spacing:.05em;display:block}
+  .brow input[type="number"]{width:128px;margin-top:3px}
+  .brow .mini-btn{margin-bottom:1px}
+  .tgl{border:1px solid var(--line);background:var(--chip);color:var(--ink);border-radius:999px;
+    padding:6px 12px;font-size:12.5px;cursor:pointer;min-height:36px;font-weight:600}
+  .tgl[aria-pressed="true"]{background:var(--chip-on);color:var(--chip-on-ink);border-color:var(--chip-on)}
+
+  /* ---------- smartphone: stack lot form (購入日と購入数量の重なり修正) ---------- */
+  .lot-form label{min-width:0}
+  .lot-form input,.lot-form select{min-width:0;max-width:100%}
+  @media(max-width:560px){
+    .lot-form{grid-template-columns:minmax(0,1fr)}
+    .lot-form input[type="date"]{width:100%}
+  }
+</style>
+<link rel="stylesheet" href="market-theme.css">
+<style>
+#filters,#margin{position:static}#filters select,#margin select,#margin input{max-width:100%;min-width:0;width:100%;font-size:16px}#filters label,#margin label{min-width:0}#margin label{display:block;margin:6px 0}#margin button,#run-search{background:#efce79;color:#111;min-height:40px}#conditions summary,#margin summary{padding:10px 0;color:#f2d68f;cursor:pointer}.quote36{display:grid;grid-template-columns:60px minmax(0,1fr);gap:12px;align-items:center}.quote36 img{width:60px;height:80px;object-fit:contain}.quote36 b{font-size:20px;color:white}.quote36 small,.calc36 small{display:block;color:#bec8da;font-size:13px;overflow-wrap:anywhere}.calc36 strong{font-size:20px}.calc36 dl{display:grid;grid-template-columns:auto 1fr}.calc36 dd{text-align:right;margin:0}.positive36{color:#5adb98}#margin[hidden],#filters[hidden]{display:none!important}#f-state{display:flex;flex-wrap:wrap;gap:4px}#filters .fgrid,#margin .fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}#margin a{color:#f2d68f}
+#f-regchips,#f-state{flex-wrap:nowrap;overflow-x:auto;display:flex;padding-bottom:4px}#f-regchips button,#f-state button{flex:none}#filters .frow{display:flex;flex-wrap:nowrap;align-items:center}#filters .flabel{display:none}#filters .sortrow{display:none}#filters #conditions .sortrow{display:flex}#filters .frow,#filters .reg-chips{margin:6px 0}.result-line .note{display:none}.quote36 small{word-break:normal}#cards .quote36 small:first-child{font-size:11px}.result-line{margin-top:6px}#view-top .sec-head[hidden]{display:none}#filters .fgrid select{padding:0 4px;height:44px;line-height:normal}#filters{padding:6px 0}#conditions summary{padding:6px 0}#estimate-form{scroll-margin-top:95px}
+</style></head>
+<body>
+<header id="app-header">
+  <div class="head-in">
+    <div class="brand-en" id="brand-en">CARD MARKET</div>
+    <h1 id="page-h1">CARD MARKET</h1>
+    <div class="head-meta">価格反映 <span id="asof-lab">確認中</span> ／ <a href="price-intake.html">スクショ・巡回連携</a></div>
+  </div>
+</header>
+
+<div class="wrap">
+  <section id="shop-view" hidden><label for="shop-query">店舗名・地域</label><input id="shop-query" type="search" placeholder="例：ラントゥ、愛知"><div id="shop-results"></div></section>
+  <!-- ======= HOME view (確定済みC案) ======= -->
+  <div id="view-home">
+    <div class="home-search">
+      <div class="frow">
+        <input type="search" id="home-q" placeholder="カード名・カード番号で検索（店頭仕入れ用）" aria-label="シングル検索" />
+      </div>
+      <div class="sortrow" style="margin-top:8px">
+        <button type="button" class="sort-btn" id="home-search-single">シングルで検索</button>
+        <button type="button" class="sort-btn" id="home-search-all">全商品で検索</button>
+      </div>
+      <p class="note" style="margin:6px 0 0">店頭で見つけたカードをそのまま検索できます。シングル検索は素体カードを対象に、番号・名前で絞り込みます。</p>
+    </div>
+    <div class="home-sec">
+      <div class="sec-head" style="margin-top:14px"><div class="sec-en">MARKET OVERVIEW</div><h2>マーケット概要</h2></div>
+      <div class="stats" id="home-stats"></div>
+      <div class="title-grid" id="home-titles"></div>
+    </div>
+    <div class="home-sec">
+      <div class="sec-head"><div class="sec-en">MARKET ALERT</div><h2>マーケットアラート</h2></div>
+      <div id="home-alerts"></div>
+    </div>
+    <div class="home-sec">
+      <div class="sec-head"><div class="sec-en">TODAY'S SELLING PLAN</div><h2>今日の売却プラン</h2></div>
+      <div id="home-plan"></div>
+    </div>
+    <div class="home-sec">
+      <div class="sec-head"><div class="sec-en">REGION COMPARISON</div><h2>地域比較</h2></div>
+      <div class="region-grid" id="home-regions"></div>
+    </div>
+    <div class="home-sec">
+      <div class="sec-head"><div class="sec-en">QUICK ACCESS</div><h2>クイックアクセス</h2></div>
+      <div class="qa-grid">
+        <button type="button" class="qa-btn" data-qa="single">シングル相場<span class="qs">シングルの買取価格一覧へ（店頭仕入れ）</span></button>
+        <button type="button" class="qa-btn" data-qa="box">BOX相場<span class="qs">BOXの買取価格一覧へ</span></button>
+        <button type="button" class="qa-btn" data-qa="graded">PSA / ARS相場<span class="qs">鑑定品の買取価格一覧へ</span></button>
+        <button type="button" class="qa-btn" data-qa="radar">差益レーダー<span class="qs">売却比較の一覧へ</span></button>
+        <button type="button" class="qa-btn" data-qa="stock">在庫 / ロット<span class="qs">購入ロット登録済みの商品へ</span></button>
+        <button type="button" class="qa-btn" data-qa="admin">管理・データ診断<span class="qs">連携状況と整合性チェックへ</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======= TOP view (差益レーダー) ======= -->
+  <div id="view-top" hidden>
+    <div class="stats" id="stats"></div>
+
+    <details class="panel" id="integrity"><summary>価格の判定条件</summary><span hidden id="ig-products"></span><p>直近72時間以内・取得元URLあり・商品を識別できる価格が集計対象です。受付終了・参考価格は確定最高買取から除外します。受付状況は店舗の取得元で確認できます。</p></details>
+
+    <section class="panel" id="margin" hidden>
+<strong>純利益目標　1日 ¥1,000</strong><p id="progress"></p>
+<div class="fgrid"><label>優先対象<select id="priority"><option value="">すべて</option><option value="low">仕入れ320円以下のシングル</option><option value="utility">汎用カード</option><option value="box">BOX</option></select></label>
+<label>比較対象<select id="source-kind"><option value="confirmed">確定買取</option><option value="reference">参考価格で試算</option></select></label></div>
+<div id="opportunities"></div>
+<details id="check-camp" hidden><summary>愛知・店頭確認候補　スイレンのお世話 SR</summary><p>SV5a 088/066 ／ <a target="_blank" rel="noopener" href="https://torecacamp-pokemon.com/products/rc_itplfhwcr0d2_at5a">トレカキャンプ通販 状態A ¥980</a>（12/14 13:50確認）→ <a target="_blank" rel="noopener" href="https://x.com/TCG_Master_Osu/status/2131574548730655067">トレカマスター大須 保存表 ¥1,100</a>（12/14 01:07照合）</p><p>差額 ¥120。店頭仕入れ在庫・売却受付・数量上限は未確認。ランキング外。</p><label>送料・交通費など合計（円）<input type="number" inputmode="numeric" min="0" id="camp-fee"></label><output id="camp-net"></output></details><details open id="estimate-form"><summary>仕入れと経費を入力（1点あたり）</summary>
+<label>商品検索<input id="buy-query" type="search" placeholder="商品名・番号"></label>
+<select id="buy-product" aria-label="候補商品"></select>
+<div class="fgrid" id="charges"></div><button class="chip" id="estimate">比較に追加</button> <button class="chip" id="clear-est">試算をクリア</button>
+<p class="note" id="notice">試算はこの画面だけに保持します。無料の費用には0を入力してください。</p></details>
+<a href="procurement.html">販売在庫・仕入先を確認 ›</a></section>
+<div class="filters" id="filters">
+      <div class="frow">
+        <input style="flex:1;min-width:0" type="search" id="q" placeholder="商品名・カード名・番号で検索" aria-label="検索" /><button class="chip" id="run-search">検索</button>
+      </div>
+      <div class="fgrid">
+        <label>タイトル<select id="f-title-sel" aria-label="タイトル"></select></label>
+        <label>商品種別<select id="f-type-sel" aria-label="商品種別"></select></label>
+        <label>BOX名・収録弾<select id="edition"><option value="">すべて</option></select></label>
+<label>売却方法<select id="f-method-sel" aria-label="売却方法">
+          <option value="">すべて</option><option value="bring">店舗持ち込み</option><option value="mail">郵送買取</option><option value="flea">フリマ</option>
+        </select></label>
+        <label style="display:none">地域<select id="f-region" aria-label="地域">
+          <option value="">すべての地域</option><option>愛知</option><option>大阪</option><option>東京</option><option>全国</option><option>その他</option><option>未確認</option>
+        </select></label>
+      </div>
+      <div class="frow"><span class="flabel">価格状態</span><span id="f-state"></span></div>
+      <div class="reg-chips" id="f-regchips" aria-label="地域切り替え">
+        <button type="button" class="chip" data-reg="">すべての地域</button>
+        <button type="button" class="chip" data-reg="愛知">愛知</button>
+        <button type="button" class="chip" data-reg="大阪">大阪</button>
+        <button type="button" class="chip" data-reg="東京">東京</button>
+        <button type="button" class="chip" data-reg="__mail">郵送買取</button>
+        <button type="button" class="chip" data-reg="全国">全国</button>
+        <button type="button" class="chip" data-reg="その他">その他</button><button type="button" class="chip" data-reg="未確認">地域未確認</button>
+      </div>
+<details id="conditions"><summary>詳細条件・価格上限</summary>
+      <div class="brow">
+        <label>買取価格の上限（円）<input type="number" id="f-cap" inputmode="numeric" min="0" step="1000"></label>
+        <button type="button" class="mini-btn" id="f-cap-clear">上限を解除（高額商品も表示）</button>
+      </div>
+      <p class="note" style="margin:4px 0 0">初期表示では高額商品が先頭を占めないよう、買取価格の上限を初期値として設定しています。上限を超える商品は削除しておらず、上限を変更・解除すると表示できます（非表示中の件数は一覧上部に表示します）。</p>
+      <div class="brow">
+        <label>仕入れ予算の下限（円）<input type="number" id="f-bmin" inputmode="numeric" min="0" step="1000" placeholder="下限なし"></label>
+        <label>仕入れ予算の上限（円）<input type="number" id="f-bmax" inputmode="numeric" min="0" step="1000" placeholder="上限なし"></label>
+        <button type="button" class="tgl" id="f-bunknown" aria-pressed="false">仕入れ価格未確認も表示</button>
+      </div>
+      <p class="note" style="margin:4px 0 0">仕入れ予算は、購入ロット登録済みの商品は登録原価（1個あたり）、未登録の商品は仕入れ価格未確認として判定します。仕入れ価格が未確認の商品は「予算内」と断定せず、予算判定不可として件数を別表示します。</p>
+      <details class="adv" id="adv">
+        <summary>並び替え・集計条件 <span class="chev">▾</span></summary>
+        <div class="frow"><span class="flabel">並び替え</span>
+          <select id="sort" aria-label="並び替え">
+            <option value="price">買取価格順（高い順）</option>
+            <option value="priceAsc">買取価格順（安い順）</option>
+            <option value="profit">利益順（原価登録済みのみ）</option>
+            <option value="release">発売日の新しい順</option>
+            <option value="new">更新日時が新しい順</option>
+            <option value="name">商品名順</option>
+          </select>
+        </div>
+        <p class="note" style="margin:8px 0 2px">買取価格順と利益順は別の並び替えです。買取価格順は確定価格の買取価格で並べます（経費は未確認のため、買取価格は最終手取りではありません）。利益順は原価（購入ロット）登録済みで想定利益が算出できる商品だけをランキング表示し、原価未登録の商品はランキングに含めません（未算出の件数は一覧上部に別表示します）。発売日の新しい順は、データに発売日がない商品を「発売日未確認」として末尾に並べます（発売日は推測しません）。</p>
+        <p class="note" style="margin:6px 0 2px">確定価格の判定根拠：データ取得日から3日以内に取得され、価格区分が「確定」（参考価格ではない）価格のみを、最高買取・買取価格順の集計対象にしています。3日を超えた価格と参考価格は集計から除外し、履歴・参考として分けて表示します。</p>
+      </details>
+      <div class="sortrow">
+        <button type="button" class="sort-btn" id="sort-price" aria-pressed="false">買取価格順</button>
+        <button type="button" class="sort-btn" id="sort-profit" aria-pressed="false">利益順</button>
+      </div></details>
+    </div>
+
+    <div id="flea-banner"></div>
+    <div class="sec-head"><div class="sec-en">SELLING COMPARISON</div><h2>売却比較</h2></div>
+    <div class="result-line"><span class="rc" id="rc"></span><span class="note">最高買取は確定価格・3日以内の価格のみで集計</span></div>
+    <div class="cards" id="cards"></div>
+    <div id="more-zone"></div>
+  </div>
+
+  <!-- ======= Detail view ======= -->
+  <div id="view-detail" hidden>
+    <div class="d-topbar">
+      <button class="d-back" id="back-btn" type="button"><span class="chev">‹</span>売却方法比較</button>
+      <button class="d-menu-btn" id="d-menu-btn" type="button" aria-label="詳細メニュー" aria-expanded="false">•••</button>
+      <div class="d-menu" id="d-menu" hidden>
+        <button type="button" data-target="d-head-sec">商品情報</button>
+        <button type="button" data-target="sec-offers">店舗別買取価格</button>
+        <button type="button" data-target="sec-history">価格推移・履歴</button>
+        <button type="button" data-target="lot-data">データ管理（バックアップ）</button>
+      </div>
+    </div>
+    <div id="detail-body"></div>
+  </div>
+
+  <!-- ======= Admin / data-check view (management info separated from TOP) ======= -->
+  <div id="view-admin" hidden>
+    <button class="back-btn" id="admin-back" type="button">← 差益レーダーTOPへ戻る</button>
+    <div class="sec-head"><div class="sec-en">MANAGEMENT / DATA CHECK</div><h2>管理・データ診断</h2></div>
+    <p class="note" style="margin:8px 2px 0">連携状況と第1段階データ整合性チェックの結果です。商品一覧とは分けて、こちらで管理しています。</p>
+    <div id="admin-zone"></div>
+  </div>
+
+  <footer><details><summary>価格の判定・端末保存について</summary>
+    価格はPRICE RADARが店舗の買取表・公式情報から取得した買取価格です。最終確認から3日を超えた価格は現在の集計から除外し、履歴としてのみ表示します。参考価格は確定価格と分けて表示します。購入ロット・数量配分（第3段階）は商品詳細画面から登録・編集できます。ロット情報はこの端末のブラウザに自動保存され、再読み込み後も保持されます（別の端末・ブラウザには引き継がれません）。価格データとは別管理のため、価格が更新されても購入時の原価や過去の売却実績は変更されません。フリマ価格は未接続のため、相場は表示せず手入力による試算のみ対応します。
+  </details></footer>
+</div>
+
+<nav class="bnav" aria-label="メインナビゲーション">
+  <div class="bnav-in">
+    <button type="button" id="nav-home" class="on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-7H9v7H3z"/></svg><span>HOME</span></button>
+    <button type="button" id="nav-box"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21v-5m5 5v-8m5 8v-5m5 5V9M3 12l5-5 5 3 8-7"/></svg><span>相場</span></button>
+    <button type="button" id="nav-compare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 9a5 5 0 1 1-7-1m3 4 7-8M21 12a9 9 0 1 1-9-9"/></svg><span>差益</span></button>
+    <button type="button" id="nav-card"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span>通知</span></button>
+    <button type="button" id="nav-more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16M4 16h10"/></svg><span>その他</span></button>
+  </div>
+</nav>
+
+<script src="price-check.js"></script><script src="id-alias-map.js"></script>
+<script src="market-data.js"></script>
+<script src="channels.js"></script><script src="storeRows.js"></script><script src="overlay.js"></script><script src="stores37.js"></script><script src="priority-buyback.js"></script>
+<script src="intake-feed.js"></script>
+<script src="buyback-acceptance.js"></script>
+<script src="priority-market.js"></script>
+<script src="pokemon-box-catalog.js"></script>
+<script src="market-shared-feed.js"></script>
+<script src="pack-feed.js"></script>
+<script src="pokemon-box-data.js"></script>
+<script src="market-series.js"></script>
+<script src="reservation-feed.js"></script>
+<script src="r3-prices.js"></script>
+<script src="prices-latest.js"></script>
+<script>if(window.CM_PRICES_LATEST)window.R3Prices.replace(DATA,window.CM_PRICES_LATEST);</script>
+<script src="archive6.js"></script><script src="asset-history.js"></script><script src="approved.js"></script>
+<script>
+</script>
+<script>
+(function(){
+"use strict";
+
+var TITLES = {pokemon:"ポケモン", one_piece:"ONE PIECE", yu_gi_oh:"遊戯王", union_arena:"UNION ARENA", dragon_ball:"ドラゴンボール"};
+var TITLES_FULL = {pokemon:"ポケモンカード", one_piece:"ONE PIECE", yu_gi_oh:"遊戯王", union_arena:"UNION ARENA", dragon_ball:"ドラゴンボール"};
+var TYPES = {box:"BOX", pack:"パック", single:"シングル", psa:"PSA", ars:"ARS"};
+var METHODS = ["店舗持ち込み","郵送買取","両方対応","区分未確認"];
+var ACCEPT = ["未確認","受付中","受付終了","更新待ち","価格不明"];
+var MISS = [[1,"商品番号未確認"],[2,"受付状態未確認"],[4,"売却方法区分未確認"],[8,"更新日時不明"]];
+var P = DATA.products, SHOPS = DATA.shops, SRCS = DATA.sources, URLS = DATA.urls, IMG = DATA.img;
+var boxModel=window.buildPokemonBoxData(DATA,window.packFeed);
+var boxRegionChanged=false;
+function boxScope(){
+  var region=!boxRegionChanged && params?.has("region") ? params.get("region") : F.region || (boxRegionChanged?"":undefined);
+  return boxModel.priceContext(region,F.method);
+}
+function boxPrice(p){
+  var row=boxModel.byProductId.get(p.id);
+  if(!row) return null;
+  var scope=boxScope();
+  return boxModel.summarize(row,scope.method,scope.region);
+}
+function priceAmount(p){
+  var shared=boxPrice(p);
+  return shared ? shared.best?.[2] ?? null : p.h;
+}
+
+function yen(n){ return n==null ? "—" : "¥" + n.toLocaleString("ja-JP"); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];}); }
+function dstr(iso){ if(!iso) return "日時不明"; var d=new Date(iso+"T00:00:00"); return (d.getMonth()+1)+"/"+d.getDate(); }
+function ageDays(iso){ if(!iso) return null; return Math.floor((Date.now()+9*3600000)/86400000) - Math.floor(Date.parse(iso+"T00:00:00Z")/86400000); }
+function freshLab(iso){
+  var a = ageDays(iso);
+  if(a===null) return '<span class="stale">更新日時不明・集計除外</span>';
+  var s = dstr(iso)+"取得・"+(a===0?"今日":a+"日前");
+  if(a>3) s += ' <span class="stale">⚠ 3日超のため現在集計から除外</span>';
+  return s;
+}
+function typeLab(p){ if(window.packFeed?.isLoose(p)) return "バラパック（1パック単価）"; return p.y==="psa" ? "PSA"+(p.g||"") : p.y==="ars" ? "ARS"+(p.g||"") : TYPES[p.y]; }
+function missList(p){ var out=[]; MISS.forEach(function(m){ if(p.miss & m[0]) out.push(m[1]); }); return out; }
+function stateOf(p){
+  var st=[];
+  var amount=priceAmount(p);
+  if(amount!=null) st.push("confirmed");
+  if(p.ref!=null) st.push("reference");
+  if(amount==null && p.ref==null) st.push("waiting");
+  if(p.ended) st.push("ended");
+  if(p.miss) st.push("unknown");
+  return st;
+}
+function curOffers(p){ return p.o.filter(function(o){return o[8]===1;}); }
+function regionMatch(p, reg){
+  if(!reg) return true;
+  return p.o.some(function(o){ return SHOPS[o[0]][1]===reg; });
+}
+function methodMatch(p, m){
+  if(!m) return true;
+  if(m==="flea") return true;
+  var want = m==="bring" ? [0,2] : [1,2];
+  return curOffers(p).some(function(o){ return want.indexOf(o[1])>=0; }) ||
+         (p.h==null && p.o.some(function(o){ return want.indexOf(o[1])>=0; }));
+}
+
+/* ---------- stats ---------- */
+function buildStats(){
+  var byT={}, byY={}, cur=0, confP=0;
+  P.forEach(function(p){
+    byT[p.t]=(byT[p.t]||0)+1; byY[p.y]=(byY[p.y]||0)+1;
+    if(p.h!=null||p.ref!=null) cur++;
+    if(p.h!=null) confP++;
+  });
+  var el=document.getElementById("stats");
+  var html="";
+  html+='<div class="stat"><div class="k">連携商品数（5タイトル）</div><div class="v num">'+P.length.toLocaleString()+'</div><div class="d">ポケモン '+(byT.pokemon||0).toLocaleString()+'／ONE PIECE '+(byT.one_piece||0).toLocaleString()+'／遊戯王 '+(byT.yu_gi_oh||0).toLocaleString()+'／UNION ARENA '+(byT.union_arena||0).toLocaleString()+'</div></div>';
+  html+='<div class="stat"><div class="k">商品種別</div><div class="v num" style="font-size:15px;padding-top:4px">BOX '+(byY.box||0).toLocaleString()+'／パック '+(byY.pack||0).toLocaleString()+'／シングル '+(byY.single||0).toLocaleString()+'</div><div class="d">PSA '+(byY.psa||0).toLocaleString()+'／ARS '+(byY.ars||0).toLocaleString()+'</div></div>';
+  html+='<div class="stat"><div class="k">現在価格がある商品</div><div class="v num">'+cur.toLocaleString()+'</div><div class="d">3日以内の価格のみ集計対象</div></div>';
+  html+='<div class="stat"><div class="k">確定価格の最高買取がある商品</div><div class="v num">'+confP.toLocaleString()+'</div><div class="d">参考価格は含まない</div></div>';
+  el.innerHTML=html;
+  document.getElementById("asof-lab").textContent = DATA.asOf.replace(/-/g,"/");
+  document.getElementById("ig-products").textContent = P.length.toLocaleString();
+}
+
+/* ---------- filters ---------- */
+var CAP_DEFAULT = 100000;
+var F = {title:"", type:"", method:"", state:"", region:"", q:"", sort:"price", cap:String(CAP_DEFAULT), bmin:"", bmax:"", bUnknown:false, ownOnly:false};
+var PAGE = 60, shown = PAGE;
+var lastCounts = {cap:0, bIn:0, bOut:0, bUnknown:0};
+function resetFilters(){
+  document.getElementById("edition").value="";
+  F = {title:"", type:"", method:"", state:"", region:"", q:"", sort:"price", cap:String(CAP_DEFAULT), bmin:"", bmax:"", bUnknown:false, ownOnly:false};
+  if(marketMode()) F.cap="";
+  else if(listMode==="radar") F.state="confirmed";
+  shown = PAGE;
+  var q=document.getElementById("q"); if(q) q.value="";
+  syncBudgetUI();
+}
+function buyPriceOf(p){
+  var inv=invPeek(p);
+  if(!inv || !inv.lots.length) return null;
+  var t=invTotals(inv);
+  if(t.remain<=0) return null;
+  return Math.round(t.remainCost/t.remain);
+}
+function srcBadgeOf(p){
+  var bo=bestOffer(p);
+  if(!bo) return null;
+  var s=SRCS[bo[6]]||"";
+  var u=URLS[bo[7]];
+  if(!u) return "取得元URL未確認";
+  if(s.indexOf("未確認")>=0) return "取得元未確認";
+  if(s.indexOf("未特定")>=0) return "個別投稿URL未特定";
+  return null;
+}
+function nameNumMismatch(p){
+  if(!p.c) return false;
+  var nums=(p.n||"").match(/(\d{1,4}\/\d{1,4}|[A-Z]{1,4}\d{1,3}-\d{2,4})/g);
+  if(!nums) return false;
+  var cn=String(p.c).replace(/\s+/g,"").toUpperCase();
+  for(var i=0;i<nums.length;i++){
+    var nn=nums[i].replace(/\s+/g,"").toUpperCase();
+    if(cn.indexOf(nn)>=0 || nn.indexOf(cn)>=0) return false;
+  }
+  return true;
+}
+function chipGroup(elId, items, key){
+  var el=document.getElementById(elId); el.innerHTML="";
+  items.forEach(function(it){
+    var b=document.createElement("button"); b.type="button"; b.className="chip";
+    b.setAttribute("aria-pressed", F[key]===it.v ? "true":"false");
+    b.innerHTML = esc(it.l) + (it.c!=null ? ' <span class="cnt num">'+it.c.toLocaleString()+'</span>' : "");
+    b.addEventListener("click", function(){ F[key]=it.v; shown=PAGE; renderFilters(); renderList(); });
+    el.appendChild(b);
+  });
+}
+function countsBy(fn){ var c={}; P.forEach(function(p){ var k=fn(p); c[k]=(c[k]||0)+1; }); return c; }
+function selFill(id, items, val){
+  var el=document.getElementById(id); if(!el) return;
+  el.innerHTML=items.map(function(it){ return '<option value="'+esc(it.v)+'">'+esc(it.l)+(it.c!=null?"（"+it.c.toLocaleString()+"）":"")+'</option>'; }).join("");
+  el.value=val;
+}
+function syncSortUI(){
+  var n=document.getElementById("sort-price"), pr=document.getElementById("sort-profit"), s=document.getElementById("sort");
+  if(n) n.setAttribute("aria-pressed", (F.sort==="price"||F.sort==="priceAsc") ? "true":"false");
+  if(pr) pr.setAttribute("aria-pressed", F.sort==="profit" ? "true":"false");
+  if(s) s.value=F.sort;
+}
+function syncBudgetUI(){
+  var cap=document.getElementById("f-cap"), bmin=document.getElementById("f-bmin"), bmax=document.getElementById("f-bmax"), bu=document.getElementById("f-bunknown");
+  if(cap) cap.value=F.cap;
+  if(bmin) bmin.value=F.bmin;
+  if(bmax) bmax.value=F.bmax;
+  if(bu) bu.setAttribute("aria-pressed", F.bUnknown ? "true":"false");
+}
+function renderFilters(){
+  editions();
+  var ct=countsBy(function(p){return p.t;}), cy=countsBy(function(p){return p.y;});
+  selFill("f-title-sel",[{v:"",l:"すべて",c:P.length}].concat(Object.keys(TITLES).map(function(k){return {v:k,l:TITLES[k],c:ct[k]||0};})),F.title);
+  selFill("f-type-sel",[{v:"",l:"すべて"}].concat(Object.keys(TYPES).map(function(k){return {v:k,l:TYPES[k],c:cy[k]||0};})).concat([{v:"graded",l:"PSA/ARS",c:(cy.psa||0)+(cy.ars||0)}], F.type==="sealed" || params?.get("include")==="packs" ? [{v:"sealed",l:"BOX・パック",c:(cy.box||0)+(cy.pack||0)}] : []),F.type);
+  syncBudgetUI();
+  document.getElementById("f-method-sel").value=F.method;
+  document.getElementById("f-region").value=F.region;
+  chipGroup("f-state",[{v:"",l:"すべて"},{v:"confirmed",l:"確定価格"},{v:"reference",l:"参考価格"},{v:"waiting",l:"更新待ち"},{v:"ended",l:"受付終了"},{v:"unknown",l:"未確認"}],"state");
+  syncSortUI();
+  if(typeof syncRegChips==="function") syncRegChips();
+  document.getElementById("flea-banner").innerHTML = F.method==="flea"
+    ? '<div class="banner">フリマ価格は未接続です。相場は表示しません。各商品の詳細画面で、販売価格を手入力して手取りを試算できます。</div>' : "";
+}
+function filtered(){
+  var q=F.q.trim().toLowerCase();
+  var capN = F.cap==="" ? null : parseFloat(F.cap);
+  if(capN!=null && isNaN(capN)) capN=null;
+  var bMin = F.bmin==="" ? null : parseFloat(F.bmin);
+  var bMax = F.bmax==="" ? null : parseFloat(F.bmax);
+  if(bMin!=null && isNaN(bMin)) bMin=null;
+  if(bMax!=null && isNaN(bMax)) bMax=null;
+  var budgetOn = (bMin!=null || bMax!=null);
+  lastCounts = {cap:0, bIn:0, bOut:0, bUnknown:0};
+  var list=P.filter(function(p){
+    if(F.title && p.t!==F.title) return false;
+    if(listMode==="radar" && params?.get("focus") && p.id!==params.get("focus")) return false;
+    if(params?.get("unit")==="loose" && !window.packFeed?.isLoose(p)) return false;
+    if(F.title==="dragon_ball" && requestedSeries && dragonBallSeries(p)!==requestedSeries) return false;
+    if(F.type==="graded"){ if(p.y!=="psa" && p.y!=="ars") return false; }
+    else if(F.type==="sealed"){ if(p.y!=="box" && p.y!=="pack") return false; }
+    else if(F.type && p.y!==F.type) return false;
+    if(!editionMatch(p))return false;
+    if(marketMode()&&box36(p)&&box36(p).product.id!==p.id&&!q&&!el36("edition").value)return false;
+    if(F.state && !["confirmed","reference"].includes(F.state)&&stateOf(p).indexOf(F.state)<0)return false;
+    var sharedScope=(F.region || ["bring","mail"].includes(F.method)) && boxPrice(p);
+    if(marketMode()?(F.region||F.method)&&!scoped36(p).length:sharedScope ? sharedScope.scoped.length===0 : (!regionMatch(p,F.region)||!methodMatch(p,F.method))) return false;
+    if(F.ownOnly){ var iv=invPeek(p); if(!iv || !iv.lots.length) return false; }
+    if(q && !searchHit(p,q))return false;
+    if(marketMode()){
+      const data=summary36(p);
+      if(["confirmed","reference"].includes(F.state)&&!data.pick)return false;
+      if(capN!=null && data.max>capN){lastCounts.cap++;return false}
+    }else if(capN!=null && priceAmount(p)>capN){lastCounts.cap++;return false}
+    if(budgetOn){
+      var bp=buyPriceOf(p);
+      if(bp===null){ lastCounts.bUnknown++; if(!F.bUnknown) return false; }
+      else if((bMin!=null && bp<bMin) || (bMax!=null && bp>bMax)){ lastCounts.bOut++; return false; }
+      else lastCounts.bIn++;
+    }
+    return true;
+  });
+  var amountById=new Map();
+  function amountFor(p){
+    if(!amountById.has(p.id)) amountById.set(p.id,marketMode()?summary36(p).pick?.[2]:priceAmount(p));
+    return amountById.get(p.id);
+  }
+  if(F.sort==="price") list.sort(function(a,b){ return (amountFor(b)??-1)-(amountFor(a)??-1) || (b.ref||0)-(a.ref||0); });
+  else if(F.sort==="priceAsc") list.sort(function(a,b){ return (amountFor(a)??Infinity)-(amountFor(b)??Infinity) || (b.ref||0)-(a.ref||0); });
+  else if(F.sort==="profit") list.sort(function(a,b){
+    var pa=profitOf(a), pb=profitOf(b);
+    if(pa===null && pb===null) return (amountFor(b)||0)-(amountFor(a)||0);
+    if(pa===null) return 1;
+    if(pb===null) return -1;
+    return pb-pa;
+  });
+  else if(F.sort==="release"){
+    /* 発売日（rel）がある商品を新しい順に先へ並べ、ない商品は発売日未確認として末尾グループにする。
+       発売日は商品名が完全一致したBOXにのみ付与し、推測はしない。未確認グループ内は更新日時が新しい順に並べる。 */
+    list.sort(function(a,b){
+      var ra=a.rel||"", rb=b.rel||"";
+      if(rb && !ra) return 1;
+      if(ra && !rb) return -1;
+      if(ra && rb && ra!==rb) return rb<ra?-1:1;
+      return (b.newest||"")<(a.newest||"")?-1:(b.newest||"")>(a.newest||"")?1:((amountFor(b)||0)-(amountFor(a)||0));
+    });
+  }
+  else if(F.sort==="new") list.sort(function(a,b){ return (b.newest||"")<(a.newest||"")?-1:(b.newest||"")>(a.newest||"")?1:0; });
+  else list.sort(function(a,b){ return a.n<b.n?-1:a.n>b.n?1:0; });
+  return list;
+}
+
+/* ---------- list ---------- */
+function bestOffer(p, scoped){
+  var shared=boxPrice(p);
+  if(shared) return shared.best;
+  var useFilters = scoped && ["box","single","graded","compare","market","history"].includes(listMode);
+  var best=null;
+  p.o.forEach(function(o){ if(useFilters && F.region && SHOPS[o[0]][1]!==F.region) return;
+    if(useFilters && F.method==="mail" && ![1,2].includes(o[1])) return;
+    if(o[8]===1 && o[3]===0 && (best===null || o[2]>best[2])) best=o; });
+  return best;
+}
+function profitOf(p){
+  var amount=priceAmount(p);
+  if(amount==null) return null;
+  var inv=invPeek(p);
+  if(!inv || !inv.lots.length) return null;
+  var t=invTotals(inv);
+  if(t.remain<=0) return null;
+  return Math.round(amount - t.remainCost/t.remain);
+}
+function stateLine(p){
+  var shared=boxPrice(p);
+  if(shared) return shared.best ? "確定価格 ・ 取得 "+boxModel.acquisition(shared.best).label : "現在の確定価格なし";
+  if(window.packFeed?.isLoose(p)){
+    var offer=bestOffer(p);
+    if(!offer) return "現在の確定単価なし";
+    var manual=window.packFeed.offerInfo(offer);
+    return "確定単価 ・ "+(manual ? manual.entry.seen+" 確認登録" : dstr(offer[5])+" 保存データ");
+  }
+  var a=ageDays(p.newest);
+  var tail = p.newest ? " ・ "+dstr(p.newest)+"取得・"+(a===0?"今日":a+"日前") : " ・ 更新日時不明";
+  if(a!==null && a>3) tail += "（3日超のため集計除外）";
+  if(p.h!=null) return "確定価格"+tail;
+  if(p.ref!=null) return "参考価格のみ（確定価格なし）"+tail;
+  return "現在価格なし"+tail;
+}
+var CUBE_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5"/><path d="M12 12v9"/></svg>';
+function cardHTML(p, idx){
+  var img = p.priorityImage || (IMG[idx] && "assets/img/"+IMG[idx]);
+  var thumb = img ? '<img class="thumb" src="'+esc(img)+'" alt="'+esc(p.n)+'の商品画像" loading="lazy">'
+                  : '<div class="thumb-none">'+CUBE_SVG+'</div>';
+  if(["box","single","graded","compare","market","history"].includes(listMode)){
+    var offer = bestOffer(p, true);
+    return '<article class="card" data-idx="'+idx+'"><div class="card-top">'+thumb
+      +'<div class="card-head"><div class="pname">'+esc(p.n)+'</div>'
+      +'<div class="pmeta">'+[TITLES[p.t],typeLab(p),p.s,p.c,p.r,p.cond].filter(Boolean).map(esc).join(" / ")+'</div>'
+      +(p.y==="box"?'<div class="pmeta">'+(p.rel?'発売日 '+esc(p.rel):'発売日未確認')+'</div>':'')
+      +'<div class="pstate">'+esc(stateLine(p))+'</div></div></div>'
+      +'<div class="col"><div class="k">保存時点の最高買取</div><div class="v num">'+yen(offer ? offer[2] : null)+'</div></div>'
+      +(p.ref==null?'':'<div class="subline">参考価格 '+yen(p.ref)+'</div>')
+      +'<button type="button" class="cmp-btn">'+(listMode==="history"?"価格履歴を見る":"店舗別買取を見る")+'</button></article>';
+  }
+  var meta = [TITLES[p.t], typeLab(p), p.cond].filter(Boolean).join(" / ");
+  var bo = bestOffer(p);
+  var netPrice=priceAmount(p);
+  var bestLab, bestVal;
+  if(bo){
+    var ml = ["店舗持ち込み","郵送買取","店舗持ち込み／郵送買取","売却方法未確認"][bo[1]];
+    bestLab = '最高買取の売却方法・店舗 <span class="wn">経費未確認のため「最適」は未確定</span>';
+    bestVal = esc(ml)+' ｜ '+esc(SHOPS[bo[0]][0]);
+  } else if(p.ref!=null){
+    bestLab = '売却方法・店舗';
+    bestVal = '確定価格なし（参考価格のみ）';
+  } else {
+    bestLab = '売却方法・店舗';
+    bestVal = '現在価格なし';
+  }
+  var netV, netS;
+  if(netPrice!=null){ netV = yen(netPrice); netS = '<div class="s warn">経費未確認・最終手取り未確定</div>'; }
+  else { netV = "—"; netS = '<div class="s">確定価格なし</div>'; }
+  var pr = profitOf(p), prV, prCls = "", prS;
+  if(pr===null){ prV = "未算出"; prS = '<div class="s">'+(netPrice==null ? "現在価格なし" : "原価未登録")+'</div>'; }
+  else { prV = (pr<0?"-":"+") + yen(Math.abs(pr)); prCls = pr<0 ? " neg" : " pos"; prS = '<div class="s">参考（経費未確認・原価のみで計算）</div>'; }
+  var miss = missList(p).filter(function(m){ return m!=="商品番号未確認" && m!=="受付状態未確認"; });
+  var badges = "";
+  var bd = [];
+  if(!p.c) bd.push('<span class="bdg warn">商品識別未確認（商品番号なし）</span>');
+  else if(nameNumMismatch(p)) bd.push('<span class="bdg bad">商品名の番号と商品番号が不一致・要確認</span>');
+  if(p.miss & 2) bd.push('<span class="bdg warn">受付状態未確認</span>');
+  var sb = srcBadgeOf(p);
+  if(sb) bd.push('<span class="bdg warn">'+esc(sb)+'</span>');
+  if(p.y==="box" && F.sort==="release") bd.push(p.rel ? '<span class="bdg">発売日 <span class="num">'+esc(p.rel)+'</span></span>' : '<span class="bdg">発売日未確認</span>');
+  var bp2 = buyPriceOf(p);
+  if((F.bmin!=="" || F.bmax!=="") && bp2===null) bd.push('<span class="bdg warn">仕入れ価格未確認（予算判定不可）</span>');
+  if(bd.length) badges = '<div class="badges">'+bd.join("")+'</div>';
+  var inv = invPeek(p);
+  var own = (inv && inv.lots.length) ? '<div class="subline">'+esc(ownLine(p))+'</div>' : "";
+  var ref = (p.ref!=null) ? '<div class="subline">参考価格の最高値 <span class="num" style="color:var(--ref);font-weight:700">'+yen(p.ref)+'</span>（確定集計には含みません）</div>' : "";
+  var packNote = (p.y==="pack" && p.cond && p.cond.indexOf("BOX")>=0)
+    ? '<div class="subline">※種別は元データの分類（パック）。状態表記は買取表の原文で、BOX単位の買取価格です。</div>' : "";
+  return '<article class="card" data-idx="'+idx+'">'
+    + '<div class="card-top">' + thumb
+    + '<div class="card-head"><div class="pname">'+esc(p.n)+'</div>'
+    + '<div class="pmeta">'+esc(meta)+'</div>'
+    + '<div class="pstate">'+esc(stateLine(p))+'</div>'
+    + (miss.length ? '<div class="pstate" style="color:var(--warn)">未確認：'+esc(miss.join("・"))+'</div>' : "")
+    + badges
+    + '</div></div>'
+    + '<div class="card-div"></div>'
+    + '<div class="best-lab">'+bestLab+'</div>'
+    + '<div class="best-val">'+bestVal+'</div>'
+    + '<div class="cols"><div class="col"><div class="k">買取価格</div><div class="v num">'+netV+'</div>'+netS+'</div>'
+    + '<div class="col"><div class="k">想定利益</div><div class="v num'+prCls+'">'+prV+'</div>'+prS+'</div></div>'
+    + ref + packNote + own
+    + '<button type="button" class="cmp-btn">売却方法を比較する ›</button>'
+    + '</article>';
+}
+function renderList(){
+  cache36.clear();
+  const radar=listMode==="radar";
+  el36("margin").hidden=!radar;el36("filters").hidden=radar;
+  document.querySelector("#view-top .sec-head h2").textContent=radar?"愛知店頭優先・純利益順":"売却比較";
+  document.querySelector("#view-top .sec-en").textContent=radar?"DIFFERENCE RADAR":"SELLING COMPARISON";
+  document.querySelector(".result-line .note").textContent=radar?"未算出は対象外":"最高買取は72時間以内の確定価格のみ";
+  document.querySelector('#view-top .sec-head').hidden=!radar;
+  if(radar){drawRadar();return}
+
+  var list = filtered();
+  var profitExcluded = 0;
+  if(F.sort==="profit"){
+    var kept=[];
+    list.forEach(function(p){ if(profitOf(p)===null) profitExcluded++; else kept.push(p); });
+    list = kept;
+  }
+  var rcNote = "";
+  if(F.cap!=="" && lastCounts.cap) rcNote += " ／ 買取価格上限（"+yen(parseFloat(F.cap))+"）を超える <b class='num'>"+lastCounts.cap.toLocaleString()+"</b> 件は非表示中（上限の変更・解除で表示できます）";
+  if(F.bmin!=="" || F.bmax!==""){
+    rcNote += " ／ 予算内 <b class='num'>"+lastCounts.bIn.toLocaleString()+"</b> 件"
+      + " ／ 仕入れ価格未確認（予算判定不可） <b class='num'>"+lastCounts.bUnknown.toLocaleString()+"</b> 件"
+      + " ／ 予算外 <b class='num'>"+lastCounts.bOut.toLocaleString()+"</b> 件";
+  }
+  if(F.sort==="release") rcNote += " ／ 発売日が確認できた商品を新しい順に先へ表示し、発売日未確認の商品は末尾です（推測せず、未確認グループ内は更新日時順）";
+  if(F.ownOnly) rcNote += " ／ 購入ロット登録済みの商品のみ表示中";
+  document.getElementById("rc").innerHTML = "<b class='num'>"+list.length.toLocaleString()+"</b> 商品"
+    + (F.sort==="profit" ? "（利益算出済み）" + (profitExcluded ? " ／ 利益未算出 <b class='num'>"+profitExcluded.toLocaleString()+"</b> 件はランキング対象外（原価未登録を含む）" : "") : "")
+    + rcNote;
+  var zone=document.getElementById("cards");
+  if(!list.length&&F.state==="confirmed"&&marketMode()){
+    zone.innerHTML='<div class="empty">この条件で72時間以内の確定価格はありません。<br><button class="chip" id="show-ref">参考価格を見る</button> <button class="chip" id="show-all">履歴・未取得を含める</button></div>';
+    for(const [id,v] of [["show-ref","reference"],["show-all",""]])el36(id).onclick=()=>{F.state=v;renderFilters();renderList()};
+    el36("more-zone").innerHTML="";return
+  }
+  if(!list.length){
+    zone.innerHTML = profitExcluded
+      ? '<div class="empty">利益が算出済みの商品はありません。利益未算出の商品 '+profitExcluded.toLocaleString()+' 件はランキングに含めていません。商品詳細から原価（購入ロット）を登録すると利益が算出されます。</div>'
+      : (F.ownOnly
+        ? '<div class="empty">購入ロットが登録された商品はまだありません。商品詳細画面の「購入ロット・数量配分」から登録すると、ここに表示されます。</div>'
+        : '<div class="empty">条件に合う商品がありません。絞り込みを変更してください。</div>');
+    document.getElementById("more-zone").innerHTML=""; return; }
+  var html="";
+  list.slice(0,shown).forEach(function(p){ html += marketMode()?marketCard(p,P.indexOf(p)):cardHTML(p, P.indexOf(p)); });
+  zone.innerHTML=html;
+  Array.prototype.forEach.call(zone.querySelectorAll(".card"), function(el){
+    el.addEventListener("click", function(){ openDetail(parseInt(el.getAttribute("data-idx"),10)); });
+  });
+  var mz=document.getElementById("more-zone");
+  mz.innerHTML = list.length>shown ? '<button type="button" class="more-btn" id="more-btn">もっと見る（残り '+(list.length-shown).toLocaleString()+' 件）</button>' : "";
+  var mb=document.getElementById("more-btn");
+  if(mb) mb.addEventListener("click", function(){ shown+=PAGE; renderList(); });
+}
+
+/* ---------- detail ---------- */
+var curIdx=-1, selPrice=null, selMethod=null;
+function offerRow(o, opts){
+  var shop=SHOPS[o[0]];
+  var st = o[8]===1 ? (o[4]===2 ? '<span class="bdg bad">受付終了</span>' : o[4]===1 ? '<span class="bdg conf">受付中</span>' : '<span class="bdg">受付状態：未確認</span>')
+                    : (o[4]===2 ? '<span class="bdg bad">受付終了</span>' : '<span class="bdg warn">現在集計から除外</span>');
+  var manual = window.packFeed?.offerInfo(o);
+  var priority = window.priorityMarket?.offerInfo(o);var archive37=storeFeed.meta.get(o);
+  if(priority){
+    var conditionState = window.buybackAcceptance?.state(priority);
+    if(conditionState==="ended" || priority.acceptance==="ended") st='<span class="bdg bad">受付終了</span>';
+    else if(conditionState==="scheduled") st='<span class="bdg warn">受付前</span>';
+    else if(!window.priorityMarket.isFresh(priority)) st='<span class="bdg warn">鮮度切れ</span>';
+  }
+  var cls = o[3]===1 ? '<span class="bdg ref">参考価格</span>' : '<span class="bdg conf">確定価格</span>';
+  var url = URLS[o[7]];
+  var src = esc(SRCS[o[6]]) + (url ? ' <a href="'+esc(url)+'" target="_blank" rel="noopener">取得元を開く</a>' : '（取得元URL未確認）');
+  var btn = (opts && opts.selectable && o[8]===1 && o[3]===0)
+    ? '<br><button type="button" class="use-btn" data-price="'+o[2]+'" data-method="'+(opts.method||"")+'" data-shop="'+esc(shop[0])+'">この買取価格で手取り計算する</button>' : "";
+  return '<div class="offer'+(o[8]===1?"":" hist")+'"><div class="offer-top"><span class="shop">'+esc(shop[0])+' <span class="reg">'+esc(shop[2])+'</span></span><span class="offer-price num">'+yen(o[2])+'</span></div>'
+    + '<div class="offer-meta">'+cls+st+'<span>'+(boxModel.byProductId.has(P[curIdx]?.id)?esc(boxModel.acquisition(o).label):manual?'取得時刻は下記':freshLab(o[5]||null))+'</span></div>'
+    + (archive37?'<div class="offer-meta">'+esc(archive37.condition+' ／ '+channels.inspect(archive37,archive37.shopName,archive37.region).label)+'</div>':'')
+    + '<div class="offer-meta">取得元：'+src+'</div>'
+    + (manual ? '<div class="offer-meta">'+esc(manual.text)+(manual.kind==="pack"?' ／ 1パック単価':'')+' ／ 投稿 '+esc(manual.entry.posted||'未確認')+' ／ 確認取得 '+esc(manual.entry.seen)+'</div>' : '')
+    + (priority ? '<div class="offer-meta">'+esc([priority.localIntake?"端末または確認済みデータの取込":"",priority.terms,
+      priority.hours?"買取受付 "+priority.hours:"",priority.limit?"上限 "+priority.limit+"点":"",
+      priority.advance?"事前受付 "+(priority.advance==="yes"?"可":"不可"):""].filter(Boolean).join(" ／ "))+(window.buybackAcceptance?.description(priority)?' ／ 端末の受付条件 '+esc(window.buybackAcceptance.description(priority)):'')+' ／ 投稿 '+esc(priority.observed)+' ／ 取得 '+esc(priority.checkedAt)+'</div>' : '')
+    + btn+'</div>';
+}
+function offerSection(title, offers, note, selectable, method){
+  if(!offers.length) return '';
+  return '<h3>'+esc(title)+'（'+offers.length+'件）</h3>' + (note?'<p class="note">'+esc(note)+'</p>':"")
+    + offers.map(function(o){ return offerRow(o,{selectable:selectable, method:method}); }).join("");
+}
+var detailListScroll=0, focusOpenedFilters=false;
+function openDetail(idx){
+  if(!document.getElementById("view-top").hidden) detailListScroll=window.scrollY||0;
+  curIdx=idx; selPrice=null; selMethod=null;
+  document.getElementById("view-top").hidden=true;
+  document.getElementById("view-home").hidden=true;
+  document.getElementById("view-admin").hidden=true;
+  document.getElementById("app-header").style.display="none";
+  var dv=document.getElementById("view-detail"); dv.hidden=false;
+  setNav("compare");
+  window.scrollTo(0,0);
+  renderDetail();
+  if(listMode==="history") document.getElementById("sec-history")?.scrollIntoView();
+}
+function renderDetail(){
+  var p=P[curIdx], idx=curIdx;
+  var shared=boxPrice(p);
+  if(shared) p=Object.assign({},p,{o:shared.product.o,h:shared.best?.[2]??null});
+  var img=shared?.image || p.priorityImage || (IMG[idx] && "assets/img/"+IMG[idx]);
+  var thumb = img ? '<img class="d-thumb" src="'+esc(img)+'" alt="'+esc(p.n)+'の商品画像">'
+                  : '<div class="d-thumb-none">NO<br>IMAGE</div>';
+  var cur=shared ? shared.confirmed : p.o.filter(function(o){return o[8]===1;});
+  var conf=cur.filter(function(o){return o[3]===0;});
+  var ref=latest36(scoped36(p)).filter(o=>o[3]===1&&fresh36(o)&&underCap(o));
+  conf=latest36(scoped36(p)).filter(o=>confirmed36(o)&&underCap(o));
+  var hist=p.o.filter(o=>underCap(o)&&inRegion36(o)&&!conf.includes(o)).sort((a,b)=>b[5].localeCompare(a[5]));
+ var extra37=hist.filter(o=>storeFeed.meta.has(o)&&!ref.includes(o)&&Date.now()-storeFeed.meta.get(o).stamp<259200000);
+  var isBring=function(o){return o[1]===0||o[1]===2;}, isMail=function(o){return o[1]===1||o[1]===2;};
+  var miss=missList(p);
+  var bestOf=function(list){ var b=null; list.forEach(function(o){ if(b===null||o[2]>b[2]) b=o; }); return b; };
+  var bo=bestOf(conf);
+  var bringConf=conf.filter(isBring),mailConf=conf.filter(isMail); var bBring=bestOf(bringConf),bMail=bestOf(mailConf);p=Object.assign({},p,{h:bo?.[2]??null,ref:bestOf(ref)?.[2]??null});
+  var inv=invPeek(p), invT=(inv&&inv.lots.length)?invTotals(inv):null;
+  var age=ageDays(p.newest);
+  var acq = p.newest ? dstr(p.newest)+" 価格取得"+(age===0?"（今日）":age!=null?"（"+age+"日前）":"") : "価格取得日不明";
+  if(window.packFeed?.isLoose(p)) {
+    var confirmedPack = bo && window.packFeed.offerInfo(bo);
+    acq = confirmedPack ? confirmedPack.entry.seen+" 確認登録" : (p.newest ? dstr(p.newest)+" 保存データ" : "価格取得日不明");
+  }
+  if(shared) acq=bo?"最高値の取得 "+boxModel.acquisition(bo).label:"72時間以内の確定価格なし";
+  if(!bo&&ref.length)acq="参考価格の反映 "+(meta36(ref[0])?.checkedAt?date36(meta36(ref[0]).checkedAt):ref[0][5]);
+  var grade = shared?.conditionLabel || ((p.y==="psa"||p.y==="ars") ? typeLab(p) : (p.cond || typeLab(p)));
+  var titleNum = [TITLES_FULL[p.t], p.c].filter(Boolean).join(" ");
+
+  var html='';
+  if(params?.get("focus")===p.id && shared){
+    var scope=boxScope();
+    var reviewUrl="offer-review.html?"+new URLSearchParams({product:p.id,region:scope.region,method:scope.method,tab:"compare"});
+    html+='<section class="panel"><h2>売却先比較</h2><p>'+esc(p.n+' ／ '+shared.conditionLabel)+'</p>'
+      +'<div class="amt num">'+yen(bo?.[2])+'</div>'
+      +'<p>'+esc((scope.region||"全都道府県")+"の持ち込み "+yen(bBring?.[2])+" ／ 全国の郵送 "+yen(bMail?.[2]))+'（送料控除前）</p>'
+      +(bo?'<p>'+esc(SHOPS[bo[0]][0]+" ／ 取得 "+boxModel.acquisition(bo).label)+'</p>':'')
+      +'<p><a href="'+esc(reviewUrl)+'">店舗別の価格を比較</a> ／ <button type="button" id="focus-search">検索条件を開く</button></p></section>';
+  }
+  /* --- product head --- */
+  html+='<div id="d-head-sec"><div class="d-head2">'+thumb+'<div style="min-width:0;flex:1">'
+    +'<div class="d-name">'+esc(p.n)+'</div>'
+    +'<div class="d-sub">'+esc(titleNum)+'</div>'
+    +'<div class="d-grade">'+esc(grade)+'</div>'
+    +'<div class="d-acq">'+esc(acq)+(!shared&&age!=null&&age>3?' <span class="stale">⚠ 3日超のため現在集計から除外</span>':'')+'</div>'
+    +'</div></div>'
+    +'<div class="d-info">'
+    +'<div class="cell"><div class="k">商品番号</div><div class="v">'+(p.c?esc(p.c):'<span class="wn">未確認</span>')+'</div></div>'
+    +'<div class="cell"><div class="k">レアリティ</div><div class="v">'+(p.r?esc(p.r):"—")+'</div></div>'
+    +'<div class="cell"><div class="k">セット</div><div class="v">'+(p.s?esc(p.s):"—")+'</div></div>'
+    +'</div>'
+    +(miss.length?'<p class="miss">未確認：'+esc(miss.join("・"))+'</p>':"")
+    +((p.y==="pack" && p.cond && p.cond.indexOf("BOX")>=0)?'<p class="note">※種別は元データの分類（パック）。価格はBOX単位です。</p>':"")
+    +'</div>';
+
+  if(shared)html+='<a class="link-row" href="catalog.html?t='+p.t+'&area='+encodeURIComponent(F.method==='mail'?'通販':F.region||'愛知')+'&q='+encodeURIComponent(p.n)+'">BOX相場・状態別の店舗比較 ›</a>';
+  /* --- highest buyback card --- */
+  var accHtml;
+  if(bo){
+    accHtml = bo[4]===1 ? '<div class="acc acc-ok">受付中</div>'
+            : bo[4]===2 ? '<div class="acc acc-bad">受付終了</div>'
+            : '<div class="acc acc-wn">受付状態未確認</div>';
+  }
+  const displayRef=bestOf(ref);
+  const savedOffer=!bo&&!displayRef&&hist.find(o=>o[2]>0&&o[5]&&Date.parse(o[5])<=Date.now());
+  html+='<div class="best-card"><div class="k">'+(bo?'最高買取価格':displayRef?'参考価格（受付・条件要確認）':savedOffer?'履歴（現在額未確認）':'最高買取価格')+'</div>'
+    +(bo
+      ? '<div class="amt num">'+yen(bo[2])+'</div>'
+        +'<div class="shop2">'+esc(SHOPS[bo[0]][0])+'</div>'+accHtml
+      : displayRef?'<div class="amt num">'+yen(displayRef[2])+'</div><div class="shop2">'+esc(SHOPS[displayRef[0]][0])+' ／ 確定価格なし・最高買取対象外</div>'
+      : savedOffer?'<div class="amt num">'+yen(savedOffer[2])+'</div><div class="shop2">'+esc(SHOPS[savedOffer[0]][0])+' ／ '+esc(savedOffer[5])+'・最高買取対象外</div>'
+      : '<div class="amt num">—</div><div class="shop2">確定価格なし'+(p.ref!=null?"（参考価格のみ）":"")+'</div>')
+    +(bo&&p.ref!=null?'<div class="note" style="margin-top:8px">参考価格の最高値 <b class="num" style="color:var(--ref)">'+yen(p.ref)+'</b>（確定価格とは別集計）</div>':"")
+    + (bo && shared ? '<p class="note">取得 '+esc(boxModel.acquisition(bo).label)+'</p>' : bo ? '<div class="note" style="margin-top:10px;line-height:1.8">'
+      + '確定価格の判定根拠：最新取得日 '+(p.newest?dstr(p.newest):"不明")+(age!=null?'（'+(age===0?"今日":age+"日前")+'・3日以内）':'')+'／現在価格のうち確定価格 '+conf.length+' 件から最高値を採用／参考価格は含みません<br>'
+      + '商品識別：'+(p.c ? '商品番号 '+esc(p.c)+(nameNumMismatch(p)?' <span class="wn">※商品名の番号と不一致・要確認</span>':'（商品名の番号と整合）') : '<span class="wn">未確認（商品番号なし）</span>')+'<br>'
+      + '受付状態：'+(bo[4]===1?'受付中':bo[4]===2?'受付終了':'<span class="wn">未確認</span>')+'（最高買取の店舗）<br>'
+      + '取得元：'+esc(SRCS[bo[6]]||"未確認")+(URLS[bo[7]]?'':'<span class="wn">（取得元URL未確認）</span>')
+      + '</div>' : "")
+    +'</div>';
+
+  /* --- store purchase judgment (店頭購入判断: 販売価格を手入力して即時計算) --- */
+  html+='<div class="buycalc"><h3>店頭購入判断（仕入れ計算）</h3>'
+    +'<p class="note" style="margin:0">店頭の販売価格を入力すると、最高買取価格との利益を送料・手数料込みで即時計算します。</p>'
+    +'<div class="flea-grid" style="margin-top:10px">'
+    +'<label>店頭販売価格（円）<input type="number" id="bc-price" inputmode="numeric" min="0" placeholder="例：8000"></label>'
+    +'<label>送料（円）<input type="number" id="bc-ship" inputmode="numeric" min="0" placeholder="例：0"></label>'
+    +'<label>手数料（円）<input type="number" id="bc-fee" inputmode="numeric" min="0" placeholder="例：0"></label>'
+    +'<label>その他経費（円）<input type="number" id="bc-extra" inputmode="numeric" min="0" placeholder="例：0"></label>'
+    +'</div><div class="bc-out" id="bc-out">'
+    +(bo ? '最高買取価格 <b class="num">'+yen(bo[2])+'</b>（'+esc(SHOPS[bo[0]][0])+'）。販売価格を入力すると利益を計算します。'
+         : '確定価格の最高買取がないため、利益は計算できません（参考価格では判定しません）。')
+    +'</div></div>';
+
+  /* --- selling comparison: 3 method cards --- */
+  html+='<div class="sec-head"><div class="sec-en">SELLING COMPARISON</div><h2>売却方法比較</h2></div>';
+  var mPrice=function(best, method){
+    if(selPrice!=null && selMethod===method) return {v:yen(selPrice), note:'<div class="mwarn">選択中の買取価格で表示中</div>'};
+    if(best) return {v:yen(best[2]), note:""};
+    return {v:"—", note:'<div class="mwarn">確定価格なし</div>'};
+  };
+  var icStore='<span class="mic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8l1.2-4h11.6L19 8"/><path d="M5 8h14"/><path d="M5 8a2.6 2.6 0 0 0 5.2 0A2.6 2.6 0 0 0 15.4 8 2.6 2.6 0 0 0 19 8"/><path d="M6.5 10.5V20h11v-9.5"/><path d="M10 20v-5h4v5"/></svg></span>';
+  var icBox='<span class="mic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5"/><path d="M12 12v9"/></svg></span>';
+  var icFlea='<span class="mic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg></span>';
+  var pb=mPrice(bBring,"bring"), pm=mPrice(bMail,"mail");
+  html+='<div class="mcard"><button type="button" class="mcard-head" data-goto="sec-offers">'+icStore+'店舗持ち込み<span class="mchev">›</span></button>'
+    +'<div class="mrow"><span class="k">売却予定価格</span><span class="v num">'+pb.v+'</span></div>'
+    +'<div class="mrow"><span class="k">最終手取り</span><span class="v">未確定</span></div>'
+    +pb.note+'<div class="mwarn">交通費未確認</div></div>';
+  html+='<div class="mcard"><button type="button" class="mcard-head" data-goto="sec-offers">'+icBox+'郵送買取<span class="mchev">›</span></button>'
+    +'<div class="mrow"><span class="k">売却予定価格</span><span class="v num">'+pm.v+'</span></div>'
+    +'<div class="mrow"><span class="k">最終手取り</span><span class="v">未確定</span></div>'
+    +pm.note+'<div class="mwarn">送料未確認</div></div>';
+  html+='<div class="mcard"><button type="button" class="mcard-head" data-goto="fl-price">'+icFlea+'フリマ販売<span class="mchev">›</span></button>'
+    +'<div class="mrow"><span class="k">売却予定価格</span><span class="v num" id="mc-flea-price">未入力</span></div>'
+    +'<div class="mrow"><span class="k">最終手取り</span><span class="v" id="mc-flea-net">未確定</span></div>'
+    +'<div class="mwarn">販売価格・手数料を入力</div>'
+    +'<div class="flea-grid" style="margin-top:10px">'
+    +'<label>販売価格（円）<input type="number" id="fl-price" inputmode="numeric" min="0" placeholder="例：12000"></label>'
+    +'<label>販売手数料率（%）<input type="number" id="fl-rate" inputmode="decimal" min="0" max="100" placeholder="例：10"></label>'
+    +'<label>送料（円）<input type="number" id="fl-ship" inputmode="numeric" min="0" placeholder="例：210"></label>'
+    +'<label>梱包費（円）<input type="number" id="fl-pack" inputmode="numeric" min="0" placeholder="例：100"></label>'
+    +'</div><div class="flea-out" id="fl-out">フリマ相場は未接続です。販売価格を入力すると手取りを試算します。</div></div>';
+
+  /* --- my inventory --- */
+  var ownV = invT ? invT.remain+"個" : "0個";
+  var profHtml;
+  if(!invT){ profHtml='<div class="v">未算出</div><div class="note">原価未登録</div>'; }
+  else if(p.h==null || invT.remain<=0){ profHtml='<div class="v">未算出</div><div class="note">'+(invT.remain<=0?"残在庫なし":"現在価格なし")+'</div>'; }
+  else {
+    var tot = Math.round(p.h*invT.remain - invT.remainCost);
+    profHtml='<div class="v num'+(tot<0?" neg":" pos")+'">'+(tot<0?"-":"+")+yen(Math.abs(tot))+'</div><div class="note">経費未確認の参考値</div>';
+  }
+  html+='<div class="sec-head"><div class="sec-en">MY INVENTORY</div><h2>所有在庫・取得原価</h2></div>'
+    +'<div class="mcard"><div class="inv-cols">'
+    +'<div><div class="k">所有数量</div><div class="v num">'+ownV+'</div></div>'
+    +'<div><div class="k">想定利益</div>'+profHtml+'</div>'
+    +'</div>'
+    +(invT?'<div class="note" style="margin-top:6px">残在庫の取得原価 '+yen(invT.remainCost)+'／売却済 '+invT.sold+'個</div>':"")
+    +'<button type="button" class="reg-btn" id="reg-lot-btn">＋ 購入ロットを登録</button></div>';
+
+  /* --- link rows + CTA --- */
+  html+='<button type="button" class="link-row" data-goto="lot-panel">購入ロット・在庫管理<span class="mchev">›</span></button>'
+    +'<button type="button" class="link-row" data-goto="sec-offers">店舗別買取価格<span class="mchev">›</span></button>'
+    +'<button type="button" class="link-row" data-goto="sec-history">価格推移・履歴<span class="mchev">›</span></button>'
+    +'<button type="button" class="link-row" data-goto="lot-plans">売却予定・売却実績<span class="mchev">›</span></button>'
+    +'<button type="button" class="cta-gold" id="cta-plan">売却計画を作成する</button>';
+
+  /* --- same card: 素体 / PSA / ARS comparison --- */
+  if(p.cid){
+    var others=[];
+    P.forEach(function(x, xi){ if(x.cid===p.cid && xi!==idx) others.push({x:x, xi:xi}); });
+    if(others.length){
+      html+='<div class="panel"><h2>同一カードの素体・鑑定品</h2><p class="note">同じカードIDの素体・PSA・ARSです。グレードを混同せず、それぞれの最高買取（確定価格）を表示します。</p>';
+      others.forEach(function(o){
+        html+='<button type="button" class="samecard-row" data-same="'+o.xi+'"><span class="pn" style="font-weight:700;font-size:13.5px">'+esc(typeLab(o.x))+'：'+esc(o.x.n)+'<span class="pm" style="display:block;font-size:11.5px;color:var(--sub);font-weight:400">'+esc(stateLine(o.x))+'</span></span><span class="pq num" style="font-weight:800;white-space:nowrap">'+(o.x.h!=null?yen(o.x.h):"—")+'</span></button>';
+      });
+      html+='</div>';
+    }
+  }
+
+  /* --- shop offers (confirmed / reference separated) --- */
+  var selNote = selPrice!=null
+    ? '<p class="note">選択中の買取価格：<b class="num">'+yen(selPrice)+'</b>／最終手取りは経費未確認のため未確定です。</p>' : "";
+  html+='<div class="panel" id="sec-offers"><h2>店舗別買取価格</h2>'+selNote
+    + (extra37.length?'<details><summary>条件付き・停止・照合保留（'+extra37.length+'）</summary>'+extra37.map(o=>offerRow(o,{})).join('')+'</details>':'')
+    + offerSection("店舗持ち込み（確定価格）", bringConf, "", true, "bring")
+    + offerSection("郵送買取（確定価格）", mailConf, "送料・手数料は未確認のため、確定手取りには含めていません。", true, "mail")
+    + offerSection("店舗持ち込み（参考価格）", ref.filter(isBring), "参考価格は確定価格の比較・最高買取には含めていません。", false)
+    + offerSection("郵送買取（参考価格）", ref.filter(isMail), "参考価格は確定価格とは別集計です。送料・手数料は未確認です。", false)
+    + offerSection("受付方法未確認（参考価格）", ref.filter(function(o){
+        return o[1]===3 && (storeFeed.meta.has(o)||window.priorityMarket?.offerInfo(o)?.sharedIntake);
+      }), "取込原本の掲載価格です。受付方法と売却条件を店舗に確認してください。", false)
+    +(window.packFeed?.isLoose(p)?'<p><a href="pack-monitor.html?product='+encodeURIComponent(p.id)+'">重点店舗の取得状況・確認登録・通知</a></p>':'')
+    +'</div>';
+
+  /* stage3: lots & allocation panel */
+  html+='<div id="lot-panel"></div>';
+
+  /* history */
+  html+='<div class="panel" id="sec-history"><h2>価格推移・履歴</h2>'
+    +'<p class="note">3日超・受付終了などの価格は現在の最高買取に含めず、履歴として保持します。</p>'
+    + (hist.length ? hist.map(function(o){return offerRow(o,{});}).join("") : '<p class="note">履歴データはありません。</p>')
+    +'</div>';
+
+  document.getElementById("detail-body").innerHTML=html;
+  document.getElementById("focus-search")?.addEventListener("click",function(){
+    focusOpenedFilters=true;
+    showTop();
+    renderList();
+    window.scrollTo(0,detailListScroll);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll(".use-btn"), function(b){
+    b.addEventListener("click", function(){ selPrice=parseInt(b.getAttribute("data-price"),10); selMethod=b.getAttribute("data-method")||null; renderDetail(); window.scrollTo(0,0); });
+  });
+  ["fl-price","fl-rate","fl-ship","fl-pack"].forEach(function(id){
+    var el=document.getElementById(id);
+    el.addEventListener("input", calcFlea);
+  });
+  ["bc-price","bc-ship","bc-fee","bc-extra"].forEach(function(id){
+    var el=document.getElementById(id);
+    if(el) el.addEventListener("input", calcBuy);
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-same]"), function(b){
+    b.addEventListener("click", function(){ openDetail(parseInt(b.getAttribute("data-same"),10)); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-goto]"), function(b){
+    b.addEventListener("click", function(){
+      var target=document.getElementById(b.getAttribute("data-goto"));
+      if(!target) return;
+      if(target.tagName==="INPUT"){ target.focus(); target.scrollIntoView({block:"center"}); }
+      else target.scrollIntoView();
+    });
+  });
+  var regBtn=document.getElementById("reg-lot-btn");
+  if(regBtn) regBtn.addEventListener("click", function(){
+    var z=document.getElementById("lot-panel"); if(z) z.scrollIntoView();
+    var q=document.getElementById("lt-qty"); if(q) q.focus();
+  });
+  var cta=document.getElementById("cta-plan");
+  if(cta) cta.addEventListener("click", function(){
+    var z=document.getElementById("lot-plans"); if(z) z.scrollIntoView();
+    var d=document.getElementById("pl-dest"); if(d) d.focus();
+  });
+  renderLotPanel(p);
+}
+function calcBuy(){
+  var p=P[curIdx], bo=bestOffer(p);
+  var out=document.getElementById("bc-out");
+  if(!out) return;
+  var v=function(id){ var el=document.getElementById(id); if(!el) return 0; var n=parseFloat(el.value); return isNaN(n)?0:n; };
+  var price=v("bc-price"), ship=v("bc-ship"), fee=v("bc-fee"), extra=v("bc-extra");
+  if(!bo){ out.textContent="確定価格の最高買取がないため、利益は計算できません（参考価格では判定しません）。"; return; }
+  if(!price){ out.innerHTML='最高買取価格 <b class="num">'+yen(bo[2])+'</b>（'+esc(SHOPS[bo[0]][0])+'）。販売価格を入力すると利益を計算します。'; return; }
+  var cost=price+ship+fee+extra;
+  var profit=bo[2]-cost;
+  out.innerHTML='仕入れ合計 <b class="num">'+yen(cost)+'</b>（販売価格 '+yen(price)+'＋送料 '+yen(ship)+'＋手数料 '+yen(fee)+'＋その他 '+yen(extra)+'）<br>'
+    +'最高買取 <b class="num">'+yen(bo[2])+'</b>（'+esc(SHOPS[bo[0]][0])+'）との差額<br>'
+    +'<span class="big num" style="color:'+(profit>=0?'var(--good)':'var(--bad)')+'">'+(profit<0?"-":"+")+yen(Math.abs(profit))+'</span>'
+    +(profit>=0?' <span class="ok">利益が出る計算です</span>':' <span style="color:var(--bad);font-weight:700">買取価格を下回ります</span>')
+    +'<div class="note" style="margin-top:4px">※買取価格は確定価格（3日以内取得）の最高値で計算しています。店舗の査定で減額される場合があります。</div>';
+}
+function calcFlea(){
+  var v=function(id){ var el=document.getElementById(id); var n=parseFloat(el.value); return isNaN(n)?0:n; };
+  var price=v("fl-price"), rate=v("fl-rate"), ship=v("fl-ship"), pack=v("fl-pack");
+  var out=document.getElementById("fl-out");
+  var mcp=document.getElementById("mc-flea-price"), mcn=document.getElementById("mc-flea-net");
+  if(!price){ out.textContent="フリマ相場は未接続です。販売価格を入力すると手取りを試算します。"; if(mcp) mcp.textContent="未入力"; if(mcn) mcn.textContent="未確定"; return; }
+  var fee=Math.floor(price*rate/100);
+  var net=price-fee-ship-pack;
+  if(mcp) mcp.textContent=yen(price);
+  if(mcn) mcn.textContent=yen(net);
+  out.innerHTML="販売手数料 <b class='num'>"+yen(fee)+"</b>／送料 <b class='num'>"+yen(ship)+"</b>／梱包費 <b class='num'>"+yen(pack)+"</b>／経費合計 <b class='num'>"+yen(fee+ship+pack)+"</b><br>最終手取り（試算） <b class='num' style='font-size:16px'>"+yen(net)+"</b>";
+}
+
+/* ---------- stage3: purchase lots & allocation (persisted in this browser) ---------- */
+var INV={}, lotSeq=0, planSeq=0, saleSeq=0;
+var lotMsg=null, lotEditId=null;
+var INV_KEY="cm-inv-v1", invSavedAt="", invSaveErr=false, invConfirmClear=false;
+function sanitizeInv(src){
+  var out={};
+  if(!src||typeof src!=="object") return out;
+  for(var pid in src){
+    if(!Object.prototype.hasOwnProperty.call(src,pid)) continue;
+    var e=src[pid];
+    if(!e||typeof e!=="object") continue;
+    out[pid]={lots:Array.isArray(e.lots)?e.lots:[],plans:Array.isArray(e.plans)?e.plans:[],sales:Array.isArray(e.sales)?e.sales:[],history:Array.isArray(e.history)?e.history:[]};
+  }
+  return out;
+}
+function persistInv(){
+  try{
+    localStorage.setItem(INV_KEY, JSON.stringify({v:1,lotSeq:lotSeq,planSeq:planSeq,saleSeq:saleSeq,inv:INV}));
+    invSavedAt=nowLab(); invSaveErr=false;
+  }catch(e){ invSaveErr=true; }
+}
+function loadInv(){
+  try{
+    var raw=localStorage.getItem(INV_KEY);
+    if(!raw) return;
+    var data=JSON.parse(raw);
+    if(!data||data.v!==1) return;
+    INV=sanitizeInv(data.inv);
+    if(typeof data.lotSeq==="number") lotSeq=data.lotSeq;
+    if(typeof data.planSeq==="number") planSeq=data.planSeq;
+    if(typeof data.saleSeq==="number") saleSeq=data.saleSeq;
+  }catch(e){ invSaveErr=true; }
+}
+function invExportText(){
+  return JSON.stringify({app:"CARD MARKET",kind:"lot-backup",v:1,exportedAt:new Date().toISOString(),lotSeq:lotSeq,planSeq:planSeq,saleSeq:saleSeq,inv:INV},null,1);
+}
+function migratePriorityInventory(){
+  var changed=false;
+  P.forEach(function(product){
+    (product.priorityAliases||[]).forEach(function(alias){
+      var previous=INV[alias];
+      if(!previous) return;
+      var current=INV[product.id];
+      if(current && ["lots","plans","sales"].some(function(key){
+        var ids=new Set(current[key].map(function(row){return row.id;}));
+        return previous[key].some(function(row){return ids.has(row.id);});
+      })) return;
+      if(current) ["lots","plans","sales","history"].forEach(function(key){current[key]=current[key].concat(previous[key]);});
+      else INV[product.id]=previous;
+      delete INV[alias];
+      changed=true;
+    });
+  });
+  if(changed) persistInv();
+}
+if(new URLSearchParams(location.search).has("cm")&&localStorage.getItem("cm44-preview-inv-v1"))INV_KEY="cm44-preview-inv-v1";
+loadInv();
+function migrateAliasInventory(){
+  if(!window.CMResolveId) return;
+  var changed=false;
+  Object.keys(INV).forEach(function(k){
+    var cid=window.CMResolveId(k);
+    if(cid===k) return;
+    var prev=INV[k];
+    if(!INV[cid]) INV[cid]=prev;
+    else ["lots","plans","sales","history"].forEach(function(key){INV[cid][key]=INV[cid][key].concat(prev[key]||[]);});
+    delete INV[k]; changed=true;
+  });
+  if(changed) persistInv();
+}
+migrateAliasInventory();
+if(!new URLSearchParams(location.search).has("cm"))migratePriorityInventory();
+function invOf(p){ if(!INV[p.id]) INV[p.id]={lots:[],plans:[],sales:[],history:[]}; return INV[p.id]; }
+function invPeek(p){ return INV[p.id]||null; }
+function nowLab(){ var d=new Date(); return (d.getMonth()+1)+"/"+d.getDate()+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2); }
+function todayISO(){ var d=new Date(); return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2); }
+function histAdd(inv,text){ inv.history.unshift({t:nowLab(),text:text}); if(inv.history.length>120) inv.history.length=120; persistInv(); }
+function lotCost(l){ return l.qty*l.unit+l.extra; }
+function lotUnitCost(l){ return l.qty>0?lotCost(l)/l.qty:0; }
+function lotRemain(l){ return l.qty-l.sold; }
+function findLot(inv,id){ for(var i=0;i<inv.lots.length;i++) if(inv.lots[i].id===id) return inv.lots[i]; return null; }
+function findPlan(inv,id){ for(var i=0;i<inv.plans.length;i++) if(inv.plans[i].id===id) return inv.plans[i]; return null; }
+function sortedLots(inv){ return inv.lots.slice().sort(function(a,b){ return a.date<b.date?-1:a.date>b.date?1:a.seq-b.seq; }); }
+function lotPlanned(inv,lotId,exclPlan){
+  var s=0;
+  inv.plans.forEach(function(pl){
+    if(pl.status!=="active"||pl.id===exclPlan) return;
+    pl.alloc.forEach(function(a){ if(a.lotId===lotId) s+=a.qty-a.sold; });
+  });
+  return s;
+}
+function lotAvail(inv,l,exclPlan){ return lotRemain(l)-lotPlanned(inv,l.id,exclPlan); }
+function totalAvail(inv,exclPlan){ var s=0; inv.lots.forEach(function(l){ s+=Math.max(0,lotAvail(inv,l,exclPlan)); }); return s; }
+function invTotals(inv){
+  var bought=0,sold=0,soldCost=0,remainCost=0,planned=0;
+  inv.lots.forEach(function(l){ bought+=l.qty; sold+=l.sold; soldCost+=l.soldCost; remainCost+=lotCost(l)-l.soldCost; });
+  inv.plans.forEach(function(pl){ if(pl.status==="active") planned+=pl.qty-pl.soldQty; });
+  return {bought:bought,sold:sold,remain:bought-sold,planned:planned,unalloc:(bought-sold)-planned,
+          soldCost:Math.round(soldCost),remainCost:Math.round(remainCost)};
+}
+function fifoAlloc(inv,qty,exclPlan){
+  var out=[],need=qty,lots=sortedLots(inv);
+  for(var i=0;i<lots.length&&need>0;i++){
+    var av=lotAvail(inv,lots[i],exclPlan); if(av<=0) continue;
+    var take=Math.min(av,need);
+    out.push({lotId:lots[i].id,qty:take,sold:0}); need-=take;
+  }
+  return need===0?out:null;
+}
+function allocText(inv,alloc){
+  return alloc.filter(function(a){return a.qty>0;}).map(function(a){
+    var l=findLot(inv,a.lotId); return "ロット#"+a.lotId+"（"+(l?l.date:"?")+"購入）"+a.qty+"個";
+  }).join("、");
+}
+function planProvCost(inv,pl){
+  var s=0;
+  pl.alloc.forEach(function(a){ var l=findLot(inv,a.lotId); if(l) s+=(a.qty-a.sold)*lotUnitCost(l); });
+  return Math.round(s);
+}
+function overAlloc(inv){
+  var warns=[];
+  sortedLots(inv).forEach(function(l){
+    var pl=lotPlanned(inv,l.id,null), rem=lotRemain(l);
+    if(pl>rem){
+      var names=[];
+      inv.plans.forEach(function(p2){
+        if(p2.status!=="active") return;
+        p2.alloc.forEach(function(a){ if(a.lotId===l.id&&a.qty-a.sold>0) names.push("予定#"+p2.id+"（"+p2.method+"／"+p2.dest+" "+(a.qty-a.sold)+"個）"); });
+      });
+      warns.push("⚠ ロット#"+l.id+"（"+l.date+"購入）は残"+rem+"個に対して売却予定"+pl+"個が割り当てられ、"+(pl-rem)+"個超過しています。影響を受ける予定："+names.join("、")+"。予定は自動では削減・キャンセルしていません。");
+    }
+  });
+  return warns;
+}
+function ownLine(p){
+  var inv=invPeek(p);
+  if(!inv||!inv.lots.length) return "所有数量：未接続";
+  var t=invTotals(inv);
+  return "所有数量：残 "+t.remain+"個（売却済 "+t.sold+"／売却予定 "+t.planned+"／未割り当て "+t.unalloc+"）";
+}
+function ownCellLab(p){
+  var inv=invPeek(p);
+  if(!inv||!inv.lots.length) return '<span style="color:var(--sub)">未接続（ロット未登録）</span>';
+  var t=invTotals(inv);
+  return "残 "+t.remain+"個";
+}
+function costCellLab(p){
+  var inv=invPeek(p);
+  if(!inv||!inv.lots.length) return "未接続（購入ロット未登録）";
+  var t=invTotals(inv);
+  return "登録済み：残在庫の取得原価 "+yen(t.remainCost)+"（ロット別の内訳は下の「購入ロット・数量配分」で確認）";
+}
+function setMsg(ok,text){ lotMsg={ok:ok,text:text}; }
+function numVal(id){ var el=document.getElementById(id); if(!el) return null; var n=parseFloat(el.value); return isNaN(n)?null:n; }
+function strVal(id){ var el=document.getElementById(id); return el?el.value.trim():""; }
+function refreshDetail(){
+  var y=window.scrollY||0;
+  var ids=["fl-price","fl-rate","fl-ship","fl-pack"], vals={};
+  ids.forEach(function(id){ var el=document.getElementById(id); if(el) vals[id]=el.value; });
+  renderDetail();
+  ids.forEach(function(id){ var el=document.getElementById(id); if(el&&vals[id]) el.value=vals[id]; });
+  if(vals["fl-price"]) calcFlea();
+  window.scrollTo(0,y);
+}
+
+/* ----- lot panel rendering ----- */
+function renderLotPanel(p){
+  var zone=document.getElementById("lot-panel");
+  if(!zone) return;
+  var inv=invOf(p), t=invTotals(inv), warns=overAlloc(inv);
+  var lots=sortedLots(inv);
+  var html='<div class="panel"><h2>購入ロット・数量配分（第3段階）</h2>'
+    +'<p class="note">購入ごとに別ロットで管理します（平均単価ではまとめません）。この端末のブラウザに自動保存されます。</p>'
+    +(invSaveErr?'<div class="lot-warn">⚠ ブラウザへの自動保存に失敗しました。空き容量やブラウザの設定を確認してください。下の「データ管理」からバックアップを書き出しておくことをおすすめします。</div>':'<p class="note">保存状態：自動保存が有効です'+(invSavedAt?'（最終保存 '+esc(invSavedAt)+'）':'')+'</p>');
+  if(lotMsg) html+='<div class="lot-msg '+(lotMsg.ok?"ok":"err")+'">'+esc(lotMsg.text)+'</div>';
+  warns.forEach(function(w){ html+='<div class="lot-warn">'+esc(w)+'</div>'; });
+  html+='<div class="kv">'
+    +'<div class="cell"><div class="k">所有数量（残）</div><div class="v big num">'+t.remain+'個</div></div>'
+    +'<div class="cell"><div class="k">購入総数</div><div class="v num">'+t.bought+'個</div></div>'
+    +'<div class="cell"><div class="k">売却済み数量</div><div class="v num">'+t.sold+'個</div></div>'
+    +'<div class="cell"><div class="k">売却予定数量</div><div class="v num">'+t.planned+'個</div></div>'
+    +'<div class="cell"><div class="k">未割り当て数量</div><div class="v num"'+(t.unalloc>0?' style="color:var(--warn)"':"")+'>'+t.unalloc+'個</div></div>'
+    +'<div class="cell"><div class="k">残在庫の取得原価</div><div class="v num">'+yen(t.remainCost)+'</div></div>'
+    +'<div class="cell"><div class="k">売却済み原価（実績）</div><div class="v num">'+yen(t.soldCost)+'</div></div>'
+    +'</div>'
+    +(t.unalloc>0?'<p class="miss">未割り当て数量が '+t.unalloc+' 個あります。下の「売却予定の登録」で店舗持ち込み・郵送買取・フリマへ配分してください。</p>':"")
+    +(t.bought>0&&t.unalloc===0&&t.remain>0?'<p class="note"><span class="ok">配分完了</span>：残在庫すべてに売却予定が割り当てられています。</p>':"");
+
+  /* lot form */
+  var ed=lotEditId!=null?findLot(inv,lotEditId):null;
+  html+='<h3>'+(ed?"購入ロット #"+ed.id+" を編集":"購入ロット登録")+'</h3>'
+    +'<div class="lot-form">'
+    +'<label>購入日<input type="date" id="lt-date" value="'+(ed?esc(ed.date):todayISO())+'"></label>'
+    +'<label>購入数量（個）<input type="number" id="lt-qty" min="1" inputmode="numeric" value="'+(ed?ed.qty:"")+'" placeholder="例：4"></label>'
+    +'<label>1個あたりの購入価格（円）<input type="number" id="lt-unit" min="0" inputmode="numeric" value="'+(ed?ed.unit:"")+'" placeholder="例：9800"></label>'
+    +'<label>取得経費（送料・手数料など合計／円）<input type="number" id="lt-extra" min="0" inputmode="numeric" value="'+(ed?ed.extra:"0")+'"></label>'
+    +'<label>購入先<input type="text" id="lt-src" value="'+(ed?esc(ed.src):"")+'" placeholder="例：トレカキャンプ通販"></label>'
+    +'</div>'
+    +'<div class="lot-actions"><button type="button" class="mini-btn primary" id="lt-save">'+(ed?"ロットを更新":"ロットを登録")+'</button>'
+    +(ed?'<button type="button" class="mini-btn" id="lt-cancel">編集をやめる</button>':"")
+    +'<span class="note">取得原価合計＝購入価格×数量＋取得経費で計算します。</span></div>';
+
+  /* lot list */
+  html+='<h3>購入ロット一覧（古い順に自動選択されます）</h3>';
+  if(!lots.length) html+='<p class="note">購入ロットはまだ登録されていません。</p>';
+  lots.forEach(function(l){
+    var planned=lotPlanned(inv,l.id,null), avail=lotAvail(inv,l,null);
+    html+='<div class="lot-row"><div class="lot-head"><span class="lot-title">ロット #'+l.id+'<span class="num" style="font-weight:400;font-size:12px;color:var(--sub)"> ／ '+esc(l.date)+'購入</span></span>'
+      +'<span class="num" style="font-weight:800">'+yen(lotCost(l))+'<span style="font-size:11px;color:var(--faint);font-weight:600"> 取得原価合計</span></span></div>'
+      +'<div class="lot-meta">購入先：'+esc(l.src||"未入力")+'／購入 '+l.qty+'個 × '+yen(l.unit)+'＋取得経費 '+yen(l.extra)+'（1個あたり原価 約'+yen(Math.round(lotUnitCost(l)))+'）</div>'
+      +'<div class="lot-meta">残 '+lotRemain(l)+'個（売却済 '+l.sold+'個・売却に割り当てた原価 '+yen(Math.round(l.soldCost))+'）／売却予定に割当済 '+(planned)+'個／割当可能 '+(avail<0?0:avail)+'個</div>'
+      +'<div class="lot-actions"><button type="button" class="mini-btn" data-lotedit="'+l.id+'">編集</button>'
+      +'<button type="button" class="mini-btn danger" data-lotdel="'+l.id+'">削除</button></div></div>';
+  });
+
+  /* plan form */
+  var destOpts=[], seen={};
+  p.o.forEach(function(o){ if(o[8]===1){ var nm=SHOPS[o[0]][0]; if(!seen[nm]){ seen[nm]=1; destOpts.push(nm); } } });
+  ["メルカリ","ラクマ","Yahoo!フリマ","スニーカーダンク","その他"].forEach(function(nm){ if(!seen[nm]){ seen[nm]=1; destOpts.push(nm); } });
+  html+='<h3>売却予定の登録（数量配分）</h3>'
+    +'<p class="note">売却予定を登録しても在庫は減りません。ロットは初期状態で購入日の古い順（先入先出）に自動で割り当てます。特定のロットを使いたい場合は、下の「ロット手動指定」に数量を入力してください（合計を売却数量に合わせてください）。</p>'
+    +'<div class="lot-form">'
+    +'<label>売却方法<select id="pl-method"><option>店舗持ち込み</option><option>郵送買取</option><option>フリマ販売</option></select></label>'
+    +'<label>売却先（店舗名・フリマ名）<input type="text" id="pl-dest" list="pl-dest-list" placeholder="例：'+esc(destOpts[0]||"店舗名")+'"><datalist id="pl-dest-list">'
+    + destOpts.map(function(nm){ return '<option value="'+esc(nm)+'">'; }).join("") +'</datalist></label>'
+    +'<label>売却予定数量（個）<input type="number" id="pl-qty" min="1" inputmode="numeric" placeholder="例：2"></label>'
+    +'</div>';
+  if(lots.length){
+    html+='<div style="margin-top:8px"><div class="note" style="margin-bottom:4px">ロット手動指定（任意）：</div>';
+    lots.forEach(function(l){
+      var av=lotAvail(inv,l,null);
+      html+='<div class="lot-actions" style="margin-top:4px"><span style="font-size:12.5px;min-width:210px">ロット #'+l.id+'（'+esc(l.date)+'購入・割当可能 '+(av<0?0:av)+'個）</span><input type="number" class="pl-mq" data-lot="'+l.id+'" min="0" inputmode="numeric" placeholder="0"></div>';
+    });
+    html+='</div>';
+  }
+  html+='<div class="lot-actions"><button type="button" class="mini-btn primary" id="pl-add">売却予定を登録</button>'
+    +'<span class="note">割当可能数量の合計：'+totalAvail(inv,null)+'個</span></div>';
+
+  /* plans list + allocation summary */
+  html+='<h3 id="lot-plans">売却予定・配分状況</h3>';
+  var byDest={};
+  inv.plans.forEach(function(pl){
+    if(pl.status!=="active") return;
+    var k=pl.method+"／"+pl.dest, rem=pl.qty-pl.soldQty;
+    byDest[k]=(byDest[k]||0)+rem;
+  });
+  var dk=Object.keys(byDest);
+  if(dk.length){
+    html+='<div class="alloc-line">売却先ごとの割り当て：'+dk.map(function(k){ return esc(k)+" "+byDest[k]+"個"; }).join("／")+'／未割り当て '+t.unalloc+'個</div>';
+  } else {
+    html+='<p class="note">売却予定はまだ登録されていません。未割り当て '+t.unalloc+'個。</p>';
+  }
+  inv.plans.slice().reverse().forEach(function(pl){
+    var rem=pl.qty-pl.soldQty;
+    var statusLab=pl.status==="cancelled"?'<span class="bdg bad">キャンセル済み</span>':pl.status==="done"?'<span class="bdg conf">売却完了</span>':'<span class="bdg">予定中（残 '+rem+'個）</span>';
+    html+='<div class="lot-row'+(pl.status!=="active"?" plan-done":"")+'"><div class="lot-head"><span class="lot-title">予定 #'+pl.id+'：'+esc(pl.method)+'／'+esc(pl.dest)+'</span>'+statusLab+'</div>'
+      +'<div class="lot-meta">予定数量 '+pl.qty+'個（売却済 '+pl.soldQty+'個）／仮割り当て原価 '+yen(planProvCost(inv,pl))+'（成立時に実績へ確定）</div>'
+      +'<div class="alloc-line">ロット割り当て：'+esc(allocText(inv,pl.alloc))+'</div>';
+    if(pl.status==="active"){
+      html+='<div class="lot-actions"><span class="note">数量変更</span><input type="number" id="pq-'+pl.id+'" min="0" inputmode="numeric" value="'+pl.qty+'"><button type="button" class="mini-btn" data-planqty="'+pl.id+'">変更</button></div>'
+        +'<div class="lot-actions"><span class="note">売却先変更</span><select id="pm-'+pl.id+'"><option'+(pl.method==="店舗持ち込み"?" selected":"")+'>店舗持ち込み</option><option'+(pl.method==="郵送買取"?" selected":"")+'>郵送買取</option><option'+(pl.method==="フリマ販売"?" selected":"")+'>フリマ販売</option></select><input type="text" id="pd-'+pl.id+'" value="'+esc(pl.dest)+'"><button type="button" class="mini-btn" data-plandest="'+pl.id+'">振り替え</button></div>'
+        +'<div class="lot-actions"><span class="note">実売却登録</span><input type="number" id="ps-q-'+pl.id+'" min="1" inputmode="numeric" placeholder="数量"><input type="number" id="ps-p-'+pl.id+'" min="0" inputmode="numeric" placeholder="売却単価（任意）"><button type="button" class="mini-btn primary" data-plansell="'+pl.id+'">売却成立を登録</button>'
+        +'<button type="button" class="mini-btn danger" data-plancancel="'+pl.id+'">予定をキャンセル</button></div>';
+    }
+    html+='</div>';
+  });
+
+  /* direct sale */
+  html+='<h3>実売却の直接記録（売却予定なし）</h3>'
+    +'<p class="note">予定を経ずに成立した売却を記録します。在庫状況と矛盾する場合でも記録できます（矛盾がある場合は警告を表示します）。ロットは古い順に割り当てます。</p>'
+    +'<div class="lot-form">'
+    +'<label>売却方法<select id="ds-method"><option>店舗持ち込み</option><option>郵送買取</option><option>フリマ販売</option></select></label>'
+    +'<label>売却先<input type="text" id="ds-dest" list="pl-dest-list" placeholder="店舗名・フリマ名"></label>'
+    +'<label>売却数量（個）<input type="number" id="ds-qty" min="1" inputmode="numeric"></label>'
+    +'<label>売却単価（円・任意）<input type="number" id="ds-price" min="0" inputmode="numeric"></label>'
+    +'</div><div class="lot-actions"><button type="button" class="mini-btn primary" id="ds-add">実売却を記録</button></div>';
+
+  /* sales */
+  html+='<h3 id="lot-sales">売却実績</h3>';
+  if(!inv.sales.length) html+='<p class="note">売却実績はまだありません。</p>';
+  inv.sales.slice().reverse().forEach(function(s){
+    html+='<div class="lot-row"><div class="lot-head"><span class="lot-title">実績 #'+s.id+'：'+esc(s.method)+'／'+esc(s.dest)+'</span><span class="num" style="font-weight:800">'+s.qty+'個</span></div>'
+      +'<div class="lot-meta">'+esc(s.when)+'／割り当て原価 '+yen(s.cost)
+      +(s.amount!=null?'／売却額 '+yen(s.amount)+'／差額 <b class="num">'+yen(s.amount-s.cost)+'</b>':'／売却額 未入力')
+      +'</div><div class="alloc-line">ロット内訳：'+esc(s.breakdown.map(function(b){ return "ロット#"+b.lotId+" "+b.qty+"個（原価 "+yen(b.cost)+"）"; }).join("、"))+'</div></div>';
+  });
+
+  /* history */
+  html+='<h3>変更履歴</h3>';
+  if(!inv.history.length) html+='<p class="note">履歴はまだありません。</p>';
+  else {
+    html+='<ul class="hist-list">'+inv.history.map(function(h){ return '<li><span class="num">'+esc(h.t)+'</span> '+esc(h.text)+'</li>'; }).join("")+'</ul>';
+  }
+
+  /* data management */
+  html+='<h3 id="lot-data">データ管理（ロット情報）</h3>'
+    +'<p class="note">ロット・売却予定・実売却・履歴はこの端末のブラウザに自動保存されます。端末の変更やブラウザのデータ削除に備えて、バックアップの書き出しをおすすめします。復元すると現在のロット情報はバックアップの内容で置き換わります。</p>'
+    +'<div class="lot-actions"><button type="button" class="mini-btn" id="inv-export">バックアップを書き出す（JSON）</button>'
+    +'<label class="mini-btn" for="inv-import-file" style="cursor:pointer;display:inline-block">バックアップから復元</label>'
+    +'<input type="file" id="inv-import-file" accept=".json,application/json" style="display:none">'
+    +(invConfirmClear
+      ?'<button type="button" class="mini-btn danger" id="inv-clear2">本当に全データを削除する</button><button type="button" class="mini-btn" id="inv-clear-cancel">やめる</button>'
+      :'<button type="button" class="mini-btn danger" id="inv-clear">ロット情報をすべて削除</button>')
+    +'</div>';
+  html+='</div>';
+  zone.innerHTML=html;
+  bindLotPanel(p,inv);
+}
+
+/* ----- lot panel actions ----- */
+function applySaleToLot(l,qty){
+  var c=Math.round(qty*lotUnitCost(l));
+  l.sold+=qty; l.soldCost+=c;
+  return c;
+}
+function bindLotPanel(p,inv){
+  var zone=document.getElementById("lot-panel");
+  function done(ok,text){ setMsg(ok,text); refreshDetail(); }
+  var saveBtn=document.getElementById("lt-save");
+  if(saveBtn) saveBtn.addEventListener("click", function(){
+    var date=strVal("lt-date"), qty=numVal("lt-qty"), unit=numVal("lt-unit"), extra=numVal("lt-extra"), src=strVal("lt-src");
+    if(!date) return done(false,"購入日を入力してください。");
+    if(qty==null||qty<1||Math.floor(qty)!==qty) return done(false,"購入数量は1以上の整数で入力してください。");
+    if(unit==null||unit<0) return done(false,"1個あたりの購入価格を入力してください。");
+    if(extra==null||extra<0) return done(false,"取得経費を入力してください（なければ0）。");
+    if(lotEditId!=null){
+      var l=findLot(inv,lotEditId); if(!l) return;
+      if(qty<l.sold) return done(false,"ロット #"+l.id+" は売却済み "+l.sold+" 個があるため、購入数量を "+l.sold+" 個未満にはできません。");
+      var before="購入 "+l.qty+"個 × "+yen(l.unit)+"＋経費 "+yen(l.extra)+"（"+l.date+"／"+(l.src||"未入力")+"）";
+      l.date=date; l.qty=qty; l.unit=unit; l.extra=extra; l.src=src;
+      histAdd(inv,"ロット #"+l.id+" を編集："+before+" → 購入 "+qty+"個 × "+yen(unit)+"＋経費 "+yen(extra)+"（"+date+"／"+(src||"未入力")+"）。売却済み原価の実績 "+yen(Math.round(l.soldCost))+" は変更していません。");
+      lotEditId=null;
+      return done(true,"ロット #"+l.id+" を更新しました。");
+    }
+    var nl={id:++lotSeq,seq:lotSeq,date:date,qty:qty,unit:unit,extra:extra,src:src,sold:0,soldCost:0};
+    inv.lots.push(nl);
+    histAdd(inv,"購入ロット #"+nl.id+" を登録："+date+"購入／"+qty+"個 × "+yen(unit)+"＋取得経費 "+yen(extra)+"＝取得原価 "+yen(lotCost(nl))+"（購入先："+(src||"未入力")+"）");
+    done(true,"購入ロット #"+nl.id+" を登録しました（取得原価 "+yen(lotCost(nl))+"）。");
+  });
+  var cancelEdit=document.getElementById("lt-cancel");
+  if(cancelEdit) cancelEdit.addEventListener("click", function(){ lotEditId=null; setMsg(true,"ロットの編集をやめました。"); refreshDetail(); });
+  Array.prototype.forEach.call(zone.querySelectorAll("[data-lotedit]"), function(b){
+    b.addEventListener("click", function(){ lotEditId=parseInt(b.getAttribute("data-lotedit"),10); lotMsg=null; refreshDetail(); });
+  });
+  Array.prototype.forEach.call(zone.querySelectorAll("[data-lotdel]"), function(b){
+    b.addEventListener("click", function(){
+      var id=parseInt(b.getAttribute("data-lotdel"),10), l=findLot(inv,id); if(!l) return;
+      if(l.sold>0) return done(false,"ロット #"+id+" は売却済み "+l.sold+" 個があるため削除できません。");
+      if(lotPlanned(inv,id,null)>0) return done(false,"ロット #"+id+" は売却予定に割り当てられているため削除できません。先に予定を変更・キャンセルしてください。");
+      inv.lots=inv.lots.filter(function(x){ return x.id!==id; });
+      if(lotEditId===id) lotEditId=null;
+      histAdd(inv,"購入ロット #"+id+" を削除："+l.date+"購入／"+l.qty+"個（未売却・未割当だったため）");
+      done(true,"ロット #"+id+" を削除しました。");
+    });
+  });
+
+  var plAdd=document.getElementById("pl-add");
+  if(plAdd) plAdd.addEventListener("click", function(){
+    var method=strVal("pl-method"), dest=strVal("pl-dest"), qty=numVal("pl-qty");
+    if(!dest) return done(false,"売却先を入力してください。");
+    if(qty==null||qty<1||Math.floor(qty)!==qty) return done(false,"売却予定数量は1以上の整数で入力してください。");
+    var manual=[], msum=0;
+    Array.prototype.forEach.call(zone.querySelectorAll(".pl-mq"), function(inp){
+      var v=parseFloat(inp.value); if(isNaN(v)||v<=0) return;
+      manual.push({lotId:parseInt(inp.getAttribute("data-lot"),10),qty:v,sold:0}); msum+=v;
+    });
+    var alloc;
+    if(msum>0){
+      if(msum!==qty) return done(false,"ロット手動指定の合計 "+msum+" 個が売却予定数量 "+qty+" 個と一致しません。");
+      for(var i=0;i<manual.length;i++){
+        var l=findLot(inv,manual[i].lotId), av=l?lotAvail(inv,l,null):0;
+        if(!l||manual[i].qty>av) return done(false,"ロット #"+manual[i].lotId+" の割当可能数量は "+(av<0?0:av)+" 個です。"+manual[i].qty+" 個は割り当てできません。");
+      }
+      alloc=manual;
+    } else {
+      if(qty>totalAvail(inv,null)) return done(false,"割当可能数量は合計 "+totalAvail(inv,null)+" 個です。所有数量を超える割り当てはできません（売却済み・他の予定に割当済みの数量は使えません）。");
+      alloc=fifoAlloc(inv,qty,null);
+      if(!alloc) return done(false,"ロットへの割り当てに失敗しました。数量を確認してください。");
+    }
+    var pl={id:++planSeq,method:method,dest:dest,qty:qty,soldQty:0,alloc:alloc,status:"active"};
+    inv.plans.push(pl);
+    histAdd(inv,"売却予定 #"+pl.id+" を登録："+method+"／"+dest+" "+qty+"個（ロット割り当て："+allocText(inv,alloc)+"）。在庫は減らしていません。");
+    done(true,"売却予定 #"+pl.id+" を登録しました（"+method+"／"+dest+" "+qty+"個）。予定の登録だけでは在庫は減りません。");
+  });
+
+  Array.prototype.forEach.call(zone.querySelectorAll("[data-planqty]"), function(b){
+    b.addEventListener("click", function(){
+      var id=parseInt(b.getAttribute("data-planqty"),10), pl=findPlan(inv,id); if(!pl) return;
+      var nv=numVal("pq-"+id);
+      if(nv==null||nv<0||Math.floor(nv)!==nv) return done(false,"予定 #"+id+"：数量は0以上の整数で入力してください。");
+      if(nv<pl.soldQty) return done(false,"予定 #"+id+" は売却済み "+pl.soldQty+" 個があるため、"+pl.soldQty+" 個未満には変更できません（売却済み数量は復活しません）。");
+      if(nv===pl.qty) return done(true,"予定 #"+id+" の数量に変更はありません。");
+      var need=nv-pl.soldQty, kept=[];
+      pl.alloc.forEach(function(a){ if(a.sold>0) kept.push({lotId:a.lotId,qty:a.sold,sold:a.sold}); });
+      var add=fifoAlloc(inv,need,id);
+      if(need>0&&!add) return done(false,"予定 #"+id+"：割当可能数量が不足しています（他の予定・売却済みを除く割当可能は "+totalAvail(inv,id)+" 個）。元の予定は変更していません。");
+      var old=pl.qty, oldAlloc=allocText(inv,pl.alloc);
+      pl.alloc=kept.concat(add||[]); pl.qty=nv;
+      if(nv===pl.soldQty&&pl.soldQty>0) pl.status="done";
+      histAdd(inv,"売却予定 #"+id+" の数量変更："+old+"個 → "+nv+"個（ロット割り当て："+oldAlloc+" → "+allocText(inv,pl.alloc)+"）。"+(nv<old?"差分 "+(old-nv)+" 個を解放しました。":""));
+      done(true,"売却予定 #"+id+" の数量を "+old+"個 → "+nv+"個 に変更しました。");
+    });
+  });
+  Array.prototype.forEach.call(zone.querySelectorAll("[data-plandest]"), function(b){
+    b.addEventListener("click", function(){
+      var id=parseInt(b.getAttribute("data-plandest"),10), pl=findPlan(inv,id); if(!pl) return;
+      var nm=strVal("pm-"+id), nd=strVal("pd-"+id);
+      if(!nd) return done(false,"予定 #"+id+"：売却先を入力してください。");
+      if(nm===pl.method&&nd===pl.dest) return done(true,"予定 #"+id+" の売却先に変更はありません。");
+      var before=pl.method+"／"+pl.dest;
+      pl.method=nm; pl.dest=nd;
+      histAdd(inv,"売却予定 #"+id+" の売却先を変更："+before+" → "+nm+"／"+nd+"（旧割り当てを解放し、新しい売却先へ同じロット割り当てを振り替えました）");
+      done(true,"売却予定 #"+id+" の売却先を "+nm+"／"+nd+" へ振り替えました。");
+    });
+  });
+  Array.prototype.forEach.call(zone.querySelectorAll("[data-plancancel]"), function(b){
+    b.addEventListener("click", function(){
+      var id=parseInt(b.getAttribute("data-plancancel"),10), pl=findPlan(inv,id); if(!pl) return;
+      var rem=pl.qty-pl.soldQty;
+      pl.status = pl.soldQty>0 ? "done" : "cancelled";
+      histAdd(inv,"売却予定 #"+id+" をキャンセル："+pl.method+"／"+pl.dest+" の未売却分 "+rem+" 個を解放しました。"+(pl.soldQty>0?"売却済み "+pl.soldQty+" 個は実績として残り、復活しません。":""));
+      done(true,"売却予定 #"+id+" をキャンセルし、未売却分 "+rem+" 個を解放しました。");
+    });
+  });
+  Array.prototype.forEach.call(zone.querySelectorAll("[data-plansell]"), function(b){
+    b.addEventListener("click", function(){
+      var id=parseInt(b.getAttribute("data-plansell"),10), pl=findPlan(inv,id); if(!pl) return;
+      var q=numVal("ps-q-"+id), price=numVal("ps-p-"+id);
+      var rem=pl.qty-pl.soldQty;
+      if(q==null||q<1||Math.floor(q)!==q) return done(false,"予定 #"+id+"：実売却数量は1以上の整数で入力してください。");
+      if(q>rem) return done(false,"予定 #"+id+" の残り予定は "+rem+" 個です。"+q+" 個は登録できません。");
+      var need=q, cost=0, bd=[];
+      pl.alloc.forEach(function(a){
+        if(need<=0) return;
+        var can=a.qty-a.sold; if(can<=0) return;
+        var take=Math.min(can,need), l=findLot(inv,a.lotId); if(!l) return;
+        var c=applySaleToLot(l,take); a.sold+=take; cost+=c; need-=take;
+        bd.push({lotId:l.id,qty:take,cost:c});
+      });
+      pl.soldQty+=q;
+      if(pl.soldQty>=pl.qty) pl.status="done";
+      var s={id:++saleSeq,when:nowLab(),method:pl.method,dest:pl.dest,qty:q,cost:cost,amount:(price!=null&&price>=0)?price*q:null,breakdown:bd};
+      inv.sales.push(s);
+      histAdd(inv,"実売却を登録（予定 #"+id+"）："+pl.method+"／"+pl.dest+" "+q+"個／原価 "+yen(cost)+" を実績に確定し、在庫を "+q+" 個減らしました。");
+      done(true,"予定 #"+id+" の売却成立 "+q+" 個を登録しました。原価 "+yen(cost)+" を実績に確定し、在庫を減らしました。");
+    });
+  });
+
+  var dsAdd=document.getElementById("ds-add");
+  if(dsAdd) dsAdd.addEventListener("click", function(){
+    var method=strVal("ds-method"), dest=strVal("ds-dest"), q=numVal("ds-qty"), price=numVal("ds-price");
+    if(!dest) return done(false,"直接記録：売却先を入力してください。");
+    if(q==null||q<1||Math.floor(q)!==q) return done(false,"直接記録：売却数量は1以上の整数で入力してください。");
+    var t=invTotals(inv), need=q, cost=0, bd=[], warn="";
+    sortedLots(inv).forEach(function(l){
+      if(need<=0) return;
+      var rem=lotRemain(l); if(rem<=0) return;
+      var take=Math.min(rem,need), c=applySaleToLot(l,take);
+      cost+=c; need-=take; bd.push({lotId:l.id,qty:take,cost:c});
+    });
+    if(need>0){
+      var lots=sortedLots(inv), last=lots[lots.length-1];
+      if(last){ var c2=applySaleToLot(last,need); cost+=c2; bd.push({lotId:last.id,qty:need,cost:c2}); }
+      warn="所有数量を超える売却のため、残数量がマイナスになるロットがあります。実績としては記録しました。";
+    }
+    var s={id:++saleSeq,when:nowLab(),method:method,dest:dest,qty:q,cost:cost,amount:(price!=null&&price>=0)?price*q:null,breakdown:bd};
+    inv.sales.push(s);
+    histAdd(inv,"実売却を直接記録："+method+"／"+dest+" "+q+"個／原価 "+yen(cost)+"（残在庫 "+Math.max(0,t.remain)+" 個からの売却）"+(warn?" ※"+warn:""));
+    done(true,"実売却 "+q+" 個を記録しました（原価 "+yen(cost)+"）。"+warn);
+  });
+
+  var exBtn=document.getElementById("inv-export");
+  if(exBtn) exBtn.addEventListener("click", function(){
+    try{
+      var blob=new Blob([invExportText()],{type:"application/json"});
+      var url=URL.createObjectURL(blob);
+      var a=document.createElement("a");
+      a.href=url; a.download="card-market-lots-backup.json";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function(){ URL.revokeObjectURL(url); },2000);
+      done(true,"バックアップを書き出しました。ファイルは大切に保管してください。");
+    }catch(e){ done(false,"バックアップの書き出しに失敗しました。"); }
+  });
+  var imFile=document.getElementById("inv-import-file");
+  if(imFile) imFile.addEventListener("change", function(){
+    var f=imFile.files&&imFile.files[0]; if(!f) return;
+    var reader=new FileReader();
+    reader.onload=function(){
+      try{
+        var data=JSON.parse(String(reader.result||""));
+        if(!data||data.v!==1||!data.inv||typeof data.inv!=="object") throw new Error("bad format");
+        INV=sanitizeInv(data.inv);
+        if(typeof data.lotSeq==="number") lotSeq=data.lotSeq;
+        if(typeof data.planSeq==="number") planSeq=data.planSeq;
+        if(typeof data.saleSeq==="number") saleSeq=data.saleSeq;
+        if(!new URLSearchParams(location.search).has("cm"))migratePriorityInventory();
+        lotEditId=null; invConfirmClear=false;
+        persistInv();
+        setMsg(!invSaveErr, invSaveErr?"復元しましたが、ブラウザへの保存に失敗しました。":"バックアップからロット情報を復元しました。");
+        refreshDetail();
+      }catch(e){ done(false,"復元に失敗しました。バックアップファイルの内容を確認してください（現在のデータは変更していません）。"); }
+    };
+    reader.onerror=function(){ done(false,"ファイルの読み込みに失敗しました。"); };
+    reader.readAsText(f);
+  });
+  var clBtn=document.getElementById("inv-clear");
+  if(clBtn) clBtn.addEventListener("click", function(){ invConfirmClear=true; setMsg(false,"ロット情報をすべて削除しますか？この操作は取り消せません。削除する場合は「本当に全データを削除する」を押してください。"); refreshDetail(); });
+  var clCancel=document.getElementById("inv-clear-cancel");
+  if(clCancel) clCancel.addEventListener("click", function(){ invConfirmClear=false; setMsg(true,"削除をやめました。"); refreshDetail(); });
+  var cl2=document.getElementById("inv-clear2");
+  if(cl2) cl2.addEventListener("click", function(){
+    INV={}; lotSeq=0; planSeq=0; saleSeq=0; lotEditId=null; invConfirmClear=false;
+    persistInv();
+    setMsg(true,"ロット情報をすべて削除しました。");
+    refreshDetail();
+  });
+}
+
+/* ---------- HOME (C案) ---------- */
+function setHeader(mode){
+  var b=document.getElementById("brand-en"), h=document.getElementById("page-h1");
+  if(mode==="list"){
+    var label = listMode === "market" ? "相場" : listMode === "history" ? "価格推移" : listMode === "stock" ? "在庫・売却管理" : listMode === "box" ? "BOX相場" : listMode === "single" ? "シングル相場" : listMode === "compare" ? "店舗別買取比較" : listMode === "graded" ? "PSA・ARS相場" : "差益レーダー";
+    b.textContent = "CARD MARKET";
+    h.textContent = label;
+  } else if(mode==="home"){ if(b) b.textContent="CARD MARKET"; if(h) h.textContent="CARD MARKET"; }
+  else { if(b) b.textContent="‹ DIFFERENCE RADAR"; if(h) h.textContent="差益レーダー"; }
+}
+function buildHome(){
+  var byT={}, confT={}, todayT={};
+  P.forEach(function(p){
+    byT[p.t]=(byT[p.t]||0)+1;
+    if(p.h!=null) confT[p.t]=(confT[p.t]||0)+1;
+    if(p.newest===DATA.asOf) todayT[p.t]=(todayT[p.t]||0)+1;
+  });
+  var confAll=0, todayAll=0;
+  P.forEach(function(p){ if(p.h!=null) confAll++; if(p.newest===DATA.asOf) todayAll++; });
+  var hs=document.getElementById("home-stats");
+  hs.innerHTML=""
+    +'<div class="stat"><div class="k">連携商品数（5タイトル）</div><div class="v num">'+P.length.toLocaleString()+'</div><div class="d">データ取得日 '+DATA.asOf.replace(/-/g,"/")+'</div></div>'
+    +'<div class="stat"><div class="k">確定価格がある商品</div><div class="v num">'+confAll.toLocaleString()+'</div><div class="d">参考価格は含まない</div></div>'
+    +'<div class="stat"><div class="k">本日取得の価格がある商品</div><div class="v num">'+todayAll.toLocaleString()+'</div><div class="d">'+DATA.asOf.replace(/-/g,"/")+' 取得分</div></div>'
+    +'<div class="stat"><div class="k">店舗数</div><div class="v num">'+SHOPS.length.toLocaleString()+'</div><div class="d">地域未確認の店舗を含む</div></div>';
+  var tt=document.getElementById("home-titles");
+  tt.innerHTML="";
+  Object.keys(TITLES).forEach(function(k){
+    var b=document.createElement("button"); b.type="button"; b.className="title-card";
+    b.innerHTML='<div class="tn">'+esc(TITLES_FULL[k])+'</div>'
+      +'<div class="tc">商品 <b class="num">'+(byT[k]||0).toLocaleString()+'</b> 件<br>確定価格 <b class="num">'+(confT[k]||0).toLocaleString()+'</b> 件<br>本日取得 <b class="num">'+(todayT[k]||0).toLocaleString()+'</b> 件</div>'
+      +'<div class="go">このタイトルで相場を見る ›</div>';
+    b.addEventListener("click", function(){ goList({title:k}); });
+    tt.appendChild(b);
+  });
+  var refOnly=0, noPrice=0, endedN=0, noCode=0, noDate=0;
+  P.forEach(function(p){
+    if(p.h==null && p.ref!=null) refOnly++;
+    if(p.h==null && p.ref==null) noPrice++;
+    if(p.ended) endedN++;
+    if(!p.c) noCode++;
+    if(!p.newest) noDate++;
+  });
+  var alerts=[
+    {label:"本日（"+DATA.asOf.replace(/-/g,"/")+"）取得の価格がある商品", n:todayAll, act:function(){ goList({sort:"new"}); }},
+    {label:"参考価格のみ（確定価格なし）の商品", n:refOnly, act:function(){ goList({state:"reference"}); }},
+    {label:"現在価格がない商品（3日超・未取得を含む）", n:noPrice, act:function(){ goList({state:"waiting"}); }},
+    {label:"受付終了の価格を含む商品", n:endedN, act:function(){ goList({state:"ended"}); }},
+    {label:"商品識別未確認（商品番号なし）の商品", n:noCode, act:null},
+    {label:"取得日時が不明な商品", n:noDate, act:null}
+  ];
+  var az=document.getElementById("home-alerts"); az.innerHTML="";
+  alerts.forEach(function(a){
+    var b=document.createElement("button"); b.type="button";
+    b.className="alert-row"+(a.act?"":" static");
+    b.innerHTML='<span>'+esc(a.label)+'</span><span class="ac num">'+a.n.toLocaleString()+' <small>件</small></span>'+(a.act?'<span class="chev">›</span>':"");
+    if(a.act) b.addEventListener("click", a.act);
+    az.appendChild(b);
+  });
+  /* TODAY'S SELLING PLAN: 集計はこの端末に登録されたロット・売却予定のみ */
+  var planRows=[], lotProds=0, remainAll=0, unallocAll=0;
+  P.forEach(function(p, idx){
+    var inv=invPeek(p);
+    if(!inv || !inv.lots.length) return;
+    lotProds++;
+    var t=invTotals(inv);
+    remainAll+=t.remain; unallocAll+=t.unalloc;
+    inv.plans.forEach(function(pl){
+      if(pl.status!=="active") return;
+      planRows.push({idx:idx, name:p.n, method:pl.method, dest:pl.dest, rem:pl.qty-pl.soldQty});
+    });
+  });
+  var pz=document.getElementById("home-plan");
+  if(!lotProds){
+    pz.innerHTML='<div class="plan-box"><p class="note" style="margin:0">売却予定は未登録です。商品詳細画面の「購入ロット・数量配分」から購入ロットと売却予定を登録すると、ここに今日の売却プラン（売却先・数量）が表示されます。</p></div>';
+  } else {
+    var ph='<div class="plan-box"><p class="note" style="margin:0 0 4px">ロット登録商品 <b class="num">'+lotProds+'</b> 件 ／ 残在庫 <b class="num">'+remainAll+'</b> 個 ／ 未割り当て <b class="num">'+unallocAll+'</b> 個 ／ 売却予定 <b class="num">'+planRows.length+'</b> 件</p>';
+    if(!planRows.length) ph+='<p class="note">有効な売却予定はありません。未割り当ての在庫は商品詳細から売却先へ配分できます。</p>';
+    planRows.slice(0,10).forEach(function(r){
+      ph+='<button type="button" class="plan-row" data-pidx="'+r.idx+'"><span class="pn">'+esc(r.name)+'<span class="pm">'+esc(r.method)+' ／ '+esc(r.dest)+'</span></span><span class="pq num">残 '+r.rem+' 個</span></button>';
+    });
+    ph+='</div>';
+    pz.innerHTML=ph;
+    Array.prototype.forEach.call(pz.querySelectorAll("[data-pidx]"), function(b){
+      b.addEventListener("click", function(){ openDetail(parseInt(b.getAttribute("data-pidx"),10)); });
+    });
+  }
+  var rz=document.getElementById("home-regions"); rz.innerHTML="";
+  ["愛知","大阪","東京","全国"].forEach(function(reg){
+    var shopN=0; SHOPS.forEach(function(s){ if(s[1]===reg) shopN++; });
+    var prodN=0;
+    P.forEach(function(p){ if(p.h!=null && p.o.some(function(o){ return o[8]===1 && SHOPS[o[0]][1]===reg; })) prodN++; });
+    var b=document.createElement("button"); b.type="button"; b.className="title-card";
+    b.innerHTML='<div class="tn">'+esc(reg)+'</div><div class="tc">店舗 <b class="num">'+shopN+'</b> 店<br>確定価格がある商品 <b class="num">'+prodN.toLocaleString()+'</b> 件</div><div class="go">この地域で比較する ›</div>';
+    b.addEventListener("click", function(){ goList({region:reg}); });
+    rz.appendChild(b);
+  });
+}
+var listMode = "market";
+const el36=id=>document.getElementById(id),cache36=new Map(),box36=p=>boxModel.byProductId.get(p.id);
+const marketMode=()=>['market','box','single','graded','compare','history'].includes(listMode);
+const norm36=x=>String(x||'').normalize('NFKC').toLowerCase().replace(/\s/g,'');
+const searchHit=(p,q)=>norm36([p.n,p.c,p.s,p.r,box36(p)?.set].join(' ')).includes(norm36(q))||String(q).normalize('NFKC').trim().split(/\s+/).every(term=>[p.n,p.c,p.s,p.r,p.g,p.company,p.cond,box36(p)?.set].some(field=>norm36(field).includes(norm36(term))));
+function editions(reset=false){
+ const s=el36('edition'),v=reset?'':s.value, sets=new Map();
+ if(F.title)for(const p of P)if(p.t===F.title){
+  const b=box36(p),set=b?.set||p.s;
+  if(p.y==='box')sets.set('b'+p.n,p.n);
+  if(set)sets.set('s'+set,set)
+ }
+ s.disabled=!F.title;
+ s.replaceChildren(new Option(F.title?'すべて':'タイトルを選択',''));
+ for(const [k,n] of [...sets].sort((a,b)=>a[1].localeCompare(b[1],'ja')))s.add(new Option(n,k));
+ s.value=sets.has(v)?v:''
+}
+function editionMatch(p){
+ const v=el36('edition').value;
+ return !v||(v[0]==='b'?p.y==='box'&&p.n===v.slice(1):(box36(p)?.set||p.s)===v.slice(1))
+}
+el36('edition').onchange=()=>{shown=PAGE;renderList()};
+el36('run-search').onclick=()=>{F.q=el36('q').value;el36('q').blur();shown=PAGE;renderList();el36('rc').scrollIntoView({block:'center'})};
+el36('q').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)el36('run-search').click()};
+const meta36=o=>window.R3Prices?.records.get(o)||priorityMarket.offerInfo(o)||storeFeed.meta.get(o)||((o[9]||o[10])?{condition:o[10]||o[9]}:undefined);
+function inRegion36(o){
+ const r=meta36(o),shop=SHOPS[o[0]],area=r?.area||channels.area(shop[0],r?.region||shop[2])||(r?.officialSource?'未確認':shop[1]||'未確認');
+ if(F.method==='mail')return [1,2].includes(o[1])&&!F.region;
+ if(F.region&&o[1]===1)return false;
+ return (!F.region||area===F.region)&&(!F.method||F.method==='bring'&&[0,2].includes(o[1]))
+}
+function scoped36(p){return (box36(p)?.product.o||p.o).filter(inRegion36)}
+function fresh36(o){
+ const r=meta36(o);
+ if(o[4]===2||!(o[2]>0))return false;
+ if(storeFeed.meta.has(o)){
+  const info=channels.inspect(r,r.shopName,r.region);
+  return !info.blocked&&!r.homura&&!!r.url
+ }
+ if(r)return !channels.inspect({...r,stamp:Date.parse(r.observed)},r.shop,r.region).blocked&&priorityMarket.isFresh(r)&&Date.now()-Date.parse(r.observed)<259200000;
+ const m=packFeed?.offerInfo(o);
+ const age=Date.now()-Date.parse(m?.entry.seen||o[5]+'T00:00:00+09:00');
+ return age>=0&&age<259200000&&!!(m?m.active:o[8])
+}
+function confirmed36(o){return o[3]===0&&o[4]===1&&!!URLS[o[7]]&&fresh36(o)}
+function underCap(o){return F.cap===''||o[2]<=+F.cap}
+function latest36(rows){
+ let unique=new Map();
+ for(let o of rows){
+  let r=meta36(o),k=[o[0],o[1],o[3],r?.condition||'',r?.product||''].join('|'),t=Date.parse(r?.observed||o[5])||0;
+  let prev=unique.get(k);
+  if(!prev||prev.t<t)unique.set(k,{t,o});
+  else if(t===prev.t&&prev.o?.[2]!==o[2])prev.o=null
+ }
+ return [...unique.values()].map(x=>x.o).filter(Boolean).sort((a,b)=>b[2]-a[2])
+}
+function summary36(p){
+ if(cache36.has(p))return cache36.get(p);
+ let rows=scoped36(p),valid=latest36(rows),conf=valid.filter(confirmed36),refs=valid.filter(o=>o[3]===1&&fresh36(o));
+ let pick=F.state==='reference'?refs[0]:F.state==='confirmed'?conf[0]:conf[0]||refs[0];
+ const history=pick?null:rows.filter(o=>o[2]>0&&o[5]&&Date.parse(o[5])<=Date.now()).sort((a,b)=>b[5].localeCompare(a[5]))[0];
+ const value={pick,history,max:pick?pick[2]:Math.max(0,...rows.map(o=>o[2]))};
+ cache36.set(p,value);return value
+}
+const date36=t=>new Date(t).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});
+function marketCard(p,i){
+ let {pick:o,history:past}=summary36(p),b=box36(p),img=b?.image||p.priorityImage||(IMG[i]&&'assets/img/'+IMG[i]);
+ const r=o&&meta36(o),stamp=o&&(r?.observed?date36(r.observed):o[5]+' 時刻不明');
+ return '<article class="card" data-idx="'+i+'"><div class="quote36">'+(img?'<img loading="lazy" alt="'+esc(p.n)+'" src="'+esc(img)+'">':'<small>画像未確認</small>')+'<div><strong>'+esc(p.n)+'</strong><small>'+esc([b?.set||p.s,b?null:p.c,p.r,b?.conditionLabel||p.cond].filter(Boolean).join(' · '))+'</small>'+(o?'<small>'+(o[3]?'参考価格':'最高買取')+'</small><b>'+yen(o[2])+'</b><small>'+esc(SHOPS[o[0]][0])+(o[1]===3?'・方法未確認':'')+' ／ '+esc(stamp)+'</small>':past?'<small>履歴・現在額未確認</small><b>'+yen(past[2])+'</b><small>'+esc(SHOPS[past[0]][0])+' ／ '+esc(past[5])+'</small>':'<small>'+(scoped36(p).length?'履歴のみ・条件未確認':'価格未取得')+'</small>')+'</div></div></article>'
+}
+function sync36(){
+ const times=priceIntake.snapshot().approved.map(r=>Date.parse(r.checkedAt)).filter(Number.isFinite);
+ if(times.length)el36('asof-lab').textContent=date36(Math.max(...times))+' JST';
+ editions();if(listMode==='radar'){fillCandidates();drawRadar()}
+}
+el36('check-camp').hidden=Date.now()>=Date.parse('2026-12-17T01:07:00+09:00')||!!F.title&&F.title!=='pokemon';
+el36('camp-fee').oninput=e=>{el36('camp-net').textContent=e.target.value&&e.target.validity.valid?'未確認・想定純利益 '+yen(120-Number(e.target.value)):''};
+const trials=new Map(),costNames=['仕入れ単価','郵送料','共通手数料','店頭交通費','郵送梱包費','郵送振込手数料'];
+el36('charges').innerHTML=costNames.map((n,i)=>'<label>'+n+'（円）<input type="number" min="0" inputmode="numeric" id="cost'+i+'"></label>').join('');
+const utility=p=>/ボスの指令|エネルギー|リーリエの決心|ポフィン|ポケパッド|ハイパーボール|ネストボール|ふしぎなアメ|ナンジャモ|博士の研究|ポケモンいれかえ/.test(p.n);
+function paths37(p){
+ const ref=el36('source-kind').value==='reference',ops=latest36(p.o).filter(o=>underCap(o)&&(ref?o[3]===1&&fresh36(o):confirmed36(o)));
+ const local=ops.find(o=>!/らいおん|最低保証|センチ/.test(SHOPS[o[0]][0]+p.n)&&[0,2].includes(o[1])&&channels.area(SHOPS[o[0]][0],meta36(o)?.region||SHOPS[o[0]][2])==='愛知');
+ const mail=ops.find(o=>[1,2].includes(o[1])&&!/らいおん/.test(SHOPS[o[0]][0]));
+ return {local,mail}
+}
+function exit36(p){const o=paths37(p);return o.local||o.mail}
+function sale36(p,o){
+ const r=meta36(o);if(!r||p.y!=='single'||p.t!=='pokemon')return;
+ return checkedOffers.find(x=>x.productName===r.name&&x.code===r.code&&x.rarity===r.rarity&&norm36(x.series)===norm36(r.series)&&Date.now()-Date.parse(x.checkedAt)<259200000&&Date.parse(x.checkedAt)<=Date.now())
+}
+function fillCandidates(){
+ const select=el36('buy-product'),old=select.value,q=el36('buy-query').value;
+ const list=P.filter(p=>(!params.get("focus")||p.id===params.get("focus"))&&(!F.title||p.t===F.title)&&(!q||searchHit(p,q))&&exit36(p));
+ list.sort((a,b)=>Number(!!paths37(b).local)-Number(!!paths37(a).local)||Number(utility(b))-Number(utility(a))||Number(b.y==='box')-Number(a.y==='box'));
+ select.replaceChildren(new Option(list.length?'商品を選択（'+list.length+'件）':'対象の買取価格なし',''));
+ for(const p of list){let o=exit36(p);select.add(new Option([p.n,p.c,p.s,p.r,p.cond,SHOPS[o[0]][0],yen(o[2])].filter(Boolean).join(' '),p.id))}
+ if(list.some(p=>p.id===old))select.value=old;
+ const ref=el36('source-kind').value==='reference',op=el36('opportunities');
+ const available=list.map(p=>{let o=exit36(p);return {p,o,s:sale36(p,o)}}).filter(x=>x.s).sort((a,b)=>(b.o[2]-b.s.price)-(a.o[2]-a.s.price));
+ op.innerHTML=!list.length&&!ref?'<button class="chip" id="try-reference">参考価格で仕入れ候補を見る</button>':available.length?'<details><summary>販売在庫を確認した候補 '+available.length+'件</summary><small>受付・査定未確認。購入前に再確認してください。</small>'+available.map(({p,o,s})=>'<p><button class="chip" data-trial="'+esc(p.id)+'">'+esc(p.n+' '+s.rarity)+' '+yen(s.price)+' → '+yen(o[2])+'</button><br><a href="'+esc(s.saleUrl)+'" target="_blank" rel="noopener">'+esc(s.seller)+' '+esc(s.condition)+'</a> '+date36(s.checkedAt)+'</p>').join('')+'</details>':'';
+ if(el36('try-reference'))el36('try-reference').onclick=()=>{el36('source-kind').value='reference';el36('source-kind').onchange()};
+ op.querySelectorAll('[data-trial]').forEach(b=>b.onclick=()=>{select.value=b.dataset.trial;select.onchange();el36('estimate-form').open=true;el36('estimate-form').scrollIntoView()})
+}
+el36('buy-product').onchange=()=>{
+ let p=P.find(p=>p.id===el36('buy-product').value),o=p&&exit36(p),s=o&&sale36(p,o),cost=p&&buyPriceOf(p);
+ el36('cost0').value=s?.price??cost??'';
+ el36('notice').textContent=s?s.seller+' 状態A・'+date36(s.checkedAt)+'確認 ／ 売却条件は要確認':cost!=null?'在庫の平均原価を使用':'仕入れ単価と経費を入力してください。'
+};
+el36('source-kind').onchange=()=>{fillCandidates();el36('buy-product').onchange();drawRadar()};
+el36('buy-query').oninput=()=>{fillCandidates();el36('buy-product').onchange()};el36('priority').onchange=drawRadar;
+el36('estimate').onclick=()=>{
+ let p=P.find(p=>p.id===el36('buy-product').value),costs=costNames.map((_,i)=>el36('cost'+i).value);
+ if(!p||!exit36(p)||costs.some(v=>!v||!Number.isSafeInteger(+v)||+v<0)||+costs[0]<=0){el36('notice').textContent='商品を選び、仕入れ単価と全経費を円単位で入力してください。';return}
+ trials.set(p.id,costs.map(Number));el36('estimate-form').open=false;el36('notice').textContent=p.n+' を試算に追加しました。';drawRadar()
+};
+el36('clear-est').onclick=()=>{trials.clear();costNames.forEach((_,i)=>el36('cost'+i).value='');el36('notice').textContent='試算をクリアしました';drawRadar()};
+function drawRadar(){
+ let list=[],ref=el36('source-kind').value==='reference',priority=el36('priority').value;
+ for(let [id,[buy,...fees]] of trials){
+  let p=P.find(p=>p.id===id),o=p&&exit36(p);
+  if(!o||priority==='low'&&(p.y!=='single'||buy>320)||priority==='utility'&&!utility(p)||priority==='box'&&p.y!=='box')continue;
+  let paths=paths37(p),[ship,fee,travel,pack,transfer]=fees;
+  let options=[['愛知・店頭',paths.local,fee+travel],['郵送',paths.mail,ship+fee+pack+transfer]].filter(x=>x[1]).map(([label,price,cost])=>({label,o:price,cost,net:price[2]-cost,profit:price[2]-cost-buy}));
+  if(options.length)list.push({p,buy,options,...options[0]})
+ }
+ list.sort((a,b)=>Number(b.label==='愛知・店頭')-Number(a.label==='愛知・店頭')||b.profit-a.profit||a.buy-b.buy);
+ let total=list.reduce((s,r)=>s+Math.max(0,r.profit),0);
+ el36('progress').textContent=(ref?'未確認の試算 ／ ':'')+'黒字候補を各1点で '+yen(total)+' ・ 目標まで '+yen(Math.max(0,1000-total));
+ el36('rc').textContent=list.length+'件 '+(ref?'参考価格・売却未確認':'確定買取・仕入れ要確認');
+ el36('more-zone').innerHTML='';
+ el36('cards').innerHTML=list.map(({p,o,buy,cost,net,profit,label,options})=>'<article class="card calc36"><b>'+esc(p.n)+'</b><small>'+esc([p.c,p.r,p.s].join(' '))+'</small><dl>'+[['方法',label],['仕入れ価格',yen(buy)],['売却価格',yen(o[2])],['売却先',SHOPS[o[0]][0]],['経費',yen(cost)],['最終手取り',yen(net)]].map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl>想定純利益 <strong class="'+(profit>0?'positive36':'')+'">'+yen(profit)+'</strong>'+(options.length>1?'<p>郵送 '+esc(SHOPS[options[1].o[0]][0])+' '+yen(options[1].o[2])+' ／ 経費 '+yen(options[1].cost)+' ／ 手取り '+yen(options[1].net)+' ／ 純利益 '+yen(options[1].profit)+'</p>':'')+'<br><button class="chip" data-open="'+P.indexOf(p)+'">店舗比較</button></article>').join('')||'<div class="empty">算出済みの候補はありません。'+(!ref?'確定買取がない場合は「参考価格で試算」に切り替えてください。':'仕入れと経費を入力してください。')+'</div>';
+ el36('cards').querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>openDetail(+b.dataset.open))
+}
+
+function goList(opts){
+  listMode = (opts && (opts.mode || opts.type)) || "market";
+  resetFilters();
+  opts=opts||{};
+  if(opts.title) F.title=opts.title;
+  if(opts.type) F.type=opts.type;
+  if(opts.region) F.region=opts.region;
+  else if(listMode==='box'&&opts.method!=='mail'&&!params?.has('product'))F.region='愛知';
+  if(opts.state) F.state=opts.state;
+  if(opts.sort) F.sort=opts.sort;
+  if(opts.q!=null){ F.q=opts.q; var q=document.getElementById("q"); if(q) q.value=opts.q; }
+  if(opts.ownOnly) F.ownOnly=true;
+  if(opts.method) F.method=opts.method;
+  if(listMode==="radar"){F.sort="profit";fillCandidates()}
+  showTop();
+  renderFilters(); renderList();
+  window.scrollTo(0,0);
+}
+
+/* ---------- events ---------- */
+function setNav(k){
+  ["home","box","card","compare","more"].forEach(function(x){
+    var b=document.getElementById("nav-"+x);
+    if(b) b.classList.toggle("on", x===k);
+  });
+}
+function showHome(){
+  document.getElementById("app-header").style.display="";
+  var dm=document.getElementById("d-menu"); if(dm) dm.hidden=true;
+  document.getElementById("view-detail").hidden=true;
+  document.getElementById("view-admin").hidden=true;
+  document.getElementById("view-top").hidden=true;
+  document.getElementById("view-home").hidden=false;
+  setHeader("home");
+  buildHome();
+  setNav("home");
+}
+function showTop(){
+  document.getElementById("app-header").style.display="";
+  var dm=document.getElementById("d-menu"); if(dm) dm.hidden=true;
+  document.getElementById("view-detail").hidden=true;
+  document.getElementById("view-admin").hidden=true;
+  document.getElementById("view-home").hidden=true;
+  document.getElementById("view-top").hidden=false;
+  setHeader("list");
+  setNav(["radar","stock"].includes(listMode) ? "compare" : "box");
+}
+document.getElementById("q").addEventListener("input", function(e){ F.q=e.target.value; shown=PAGE; renderList(); });
+document.getElementById("sort").addEventListener("change", function(e){ F.sort=e.target.value; shown=PAGE; syncSortUI(); renderList(); });
+document.getElementById("f-region").addEventListener("change", function(e){ boxRegionChanged=true; F.region=e.target.value; shown=PAGE; renderList(); });
+document.getElementById("f-title-sel").addEventListener("change", function(e){ F.title=e.target.value; editions(true); shown=PAGE; renderList(); });
+document.getElementById("f-type-sel").addEventListener("change", function(e){ F.type=e.target.value; shown=PAGE; renderList(); });
+document.getElementById("f-method-sel").addEventListener("change", function(e){ F.method=e.target.value;if(F.method==='mail')F.region='';shown=PAGE; renderFilters(); renderList(); });
+document.getElementById("sort-price").addEventListener("click", function(){ F.sort="price"; shown=PAGE; syncSortUI(); renderList(); });
+document.getElementById("sort-profit").addEventListener("click", function(){ F.sort="profit"; shown=PAGE; syncSortUI(); renderList(); });
+document.getElementById("f-cap").addEventListener("input", function(e){ F.cap=e.target.value; shown=PAGE; renderList(); });
+document.getElementById("f-cap-clear").addEventListener("click", function(){ F.cap=""; shown=PAGE; syncBudgetUI(); renderList(); });
+document.getElementById("f-bmin").addEventListener("input", function(e){ F.bmin=e.target.value; shown=PAGE; renderList(); });
+document.getElementById("f-bmax").addEventListener("input", function(e){ F.bmax=e.target.value; shown=PAGE; renderList(); });
+document.getElementById("f-bunknown").addEventListener("click", function(){ F.bUnknown=!F.bUnknown; shown=PAGE; syncBudgetUI(); renderList(); });
+Array.prototype.forEach.call(document.querySelectorAll("#f-regchips .chip"), function(b){
+  b.addEventListener("click", function(){
+    var r=b.getAttribute("data-reg");
+    boxRegionChanged=true;
+    if(r==="__mail"){ F.method="mail"; F.region=""; }
+    else { F.region=r; if(F.method==="mail") F.method=""; }
+    shown=PAGE; renderFilters(); renderList();
+  });
+});
+function syncRegChips(){
+  Array.prototype.forEach.call(document.querySelectorAll("#f-regchips .chip"), function(b){
+    var r=b.getAttribute("data-reg");
+    var on = r==="__mail" ? (F.method==="mail") : (F.region===r && F.method!=="mail");
+    b.setAttribute("aria-pressed", on ? "true":"false");
+  });
+}
+document.getElementById("home-search-single").addEventListener("click", function(){
+  goList({type:"single", q:document.getElementById("home-q").value});
+});
+document.getElementById("home-search-all").addEventListener("click", function(){
+  goList({q:document.getElementById("home-q").value});
+});
+document.getElementById("home-q").addEventListener("keydown", function(e){
+  if(e.key==="Enter"){ e.preventDefault(); goList({type:"single", q:e.target.value}); }
+});
+Array.prototype.forEach.call(document.querySelectorAll("[data-qa]"), function(b){
+  b.addEventListener("click", function(){
+    var k=b.getAttribute("data-qa");
+    if(k==="box") goList({type:"box", sort:"release"});
+    else if(k==="single") goList({type:"single"});
+    else if(k==="graded") goList({type:"graded"});
+    else if(k==="radar") goList({});
+    else if(k==="stock") goList({ownOnly:true});
+    else if(k==="admin") document.getElementById("nav-more").click();
+  });
+});
+document.getElementById("back-btn").addEventListener("click", function(){
+  if(!focusOpenedFilters && params?.get("focus")===P[curIdx]?.id && params.has("from")){
+    if(document.referrer && new URL(document.referrer).origin===location.origin &&
+        /^\/offer-review(?:\.html)?$/.test(new URL(document.referrer).pathname)) history.back();
+    else {
+      var scope=boxScope();
+      location.href="offer-review.html?"+new URLSearchParams({product:P[curIdx].id,tab:params.get("from"),region:scope.region,method:scope.method});
+    }
+    return;
+  }
+  showTop(); renderList(); window.scrollTo(0,detailListScroll);
+});
+document.getElementById("admin-back").addEventListener("click", function(){ showTop(); renderList(); window.scrollTo(0,0); });
+document.getElementById("nav-home").addEventListener("click", function(){ location.href="index.html"; });
+document.getElementById("nav-box").addEventListener("click", function(){
+  var currentTitle = F.title || (mode==="shops" ? title : "");
+  location.href = currentTitle ? currentTitle.replace(/_/g,"-")+".html" : "market.html?mode=market";
+});
+document.getElementById("nav-card").addEventListener("click", function(){location.href="index.html#alerts";});
+document.getElementById("nav-compare").addEventListener("click", function(){
+  var currentTitle = F.title || (mode==="shops" ? title : "");
+  var query = new URLSearchParams({mode:"radar"});
+  if(currentTitle) query.set("title", currentTitle);
+  if(currentTitle==="dragon_ball" && requestedSeries) query.set("series", requestedSeries);
+  location.href = "market.html?"+query;
+});
+document.getElementById("nav-more").addEventListener("click", function(){
+  document.getElementById("app-header").style.display="";
+  setHeader("list");
+  document.getElementById("view-top").hidden=true;
+  document.getElementById("view-home").hidden=true;
+  document.getElementById("view-detail").hidden=true;
+  document.getElementById("view-admin").hidden=false;
+  setNav("more"); window.scrollTo(0,0);
+});
+var dMenuBtn=document.getElementById("d-menu-btn"), dMenu=document.getElementById("d-menu");
+if(dMenuBtn && dMenu){
+  dMenuBtn.addEventListener("click", function(){
+    dMenu.hidden=!dMenu.hidden;
+    dMenuBtn.setAttribute("aria-expanded", dMenu.hidden?"false":"true");
+  });
+  Array.prototype.forEach.call(dMenu.querySelectorAll("[data-target]"), function(b){
+    b.addEventListener("click", function(){
+      dMenu.hidden=true; dMenuBtn.setAttribute("aria-expanded","false");
+      var target=document.getElementById(b.getAttribute("data-target"));
+      if(target) target.scrollIntoView();
+    });
+  });
+}
+var hdr=document.getElementById("app-header");
+window.addEventListener("scroll", function(){ hdr.classList.toggle("compact", (window.scrollY||0)>40); }, {passive:true});
+
+/* move management / data-check blocks out of TOP into the admin view */
+var adminZone=document.getElementById("admin-zone");
+adminZone.appendChild(document.getElementById("stats"));
+adminZone.appendChild(document.getElementById("integrity"));
+
+buildStats();
+var params = new URLSearchParams(location.search);
+if(params.has("cm")) {
+  if([2,12,13,14,56,57].includes(+params.get('cm'))){
+    const ext=document.createElement('script');
+    ext.src='common-master-extension.js';
+    ext.onload=startApproved;
+    ext.onerror=()=>{document.body.textContent='商品マスターの取得に失敗しました。再読み込みしてください。'};
+    document.head.append(ext);
+  }else startApproved();
+  function startApproved(){
+    if(params.get('archive')==='1'||params.get('sources')==='1'){
+      const inc=document.createElement('script')
+      inc.src='mochi7.js'
+      inc.onload=inc.onerror=launchR7
+      document.head.append(inc)
+    }else launchR7()
+  }
+  function launchR7(){window.approvedMarket({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,todayISO,P,SHOPS,IMG,TITLES,esc,box36,meta36,latest36,confirmed36,fresh36,invPeek,invTotals,searchHit});}
+  return;
+}
+var mode = params.get("mode");
+var series = params.get("series");
+var requestedSeries = ["fusion_world","super_divers"].includes(series) ? series : "";
+var type = ["box","single","graded"].includes(mode) ? mode : "";
+if(mode==="box" && params.get("include")==="packs") type="sealed";
+var title = Object.hasOwn(TITLES, params.get("title")) ? params.get("title") : "";
+var region = ["愛知","大阪","東京"].includes(params.get("region")) ? params.get("region") : "";
+goList({mode:mode, type:type, title:title, region:region,
+  method:["mail","bring"].includes(params.get("method"))?params.get("method"):"",
+  ownOnly:mode==="stock", sort:mode==="box"?"release":mode==="compare"?"price":undefined,
+  q:params.get("q") || ""});
+var target = P.findIndex(function(product){
+  var wanted=params.get("product") || (mode==="radar" ? params.get("focus") : "");
+  return product.id===wanted || product.priorityAliases?.includes(wanted);
+});
+if(target >= 0) openDetail(target);
+if(mode==="more") document.getElementById("nav-more").click();
+if(mode==="shops"){
+  document.getElementById("page-h1").textContent="店舗検索";
+  document.getElementById("view-top").hidden=true;
+  var view=document.getElementById("shop-view");
+  view.hidden=false;
+  storeScreen(el36('shop-query'),el36('shop-results'),title);
+}
+window.addEventListener("cm-shared-prices",function(){
+  boxModel=window.buildPokemonBoxData(DATA,window.packFeed);
+  sync36();
+  if(!document.getElementById("view-top").hidden) renderList();
+  else if(!document.getElementById("view-detail").hidden && curIdx>=0 && !document.activeElement?.matches("input,select,textarea")) renderDetail();
+});
+if(window.packFeed){
+  window.addEventListener("storage", function(event){ if(event.key===window.packFeed.key) location.reload(); });
+  window.setInterval(function(){
+    var sharedChanged=window.packFeed.refresh();
+    var priorityChanged=window.priorityMarket?.refresh(DATA);
+    if(!sharedChanged&&!priorityChanged&&!marketMode()) return;
+    if(!document.getElementById("view-top").hidden) renderList();
+    else if(!document.getElementById("view-detail").hidden && curIdx>=0 && !document.activeElement?.matches("input,select,textarea") && (marketMode()||window.packFeed.isLoose(P[curIdx]))) renderDetail();
+  }, 60000);
+}
+})();
+</script>
+</body>
+</html>

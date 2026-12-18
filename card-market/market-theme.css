@@ -1,0 +1,54 @@
+/* CARD MARKET HOME approved design baseline */
+:root {
+  --bg: #0f121b;
+  --panel: #191e29;
+  --panel2: #232a37;
+  --line: #303642;
+  --ink: #f4f6fa;
+  --sub: #a8afbb;
+  --faint: #9ba6b7;
+  --plat: #c8d0de;
+  --accent: #87b9ff;
+  --accent-ink: #87b9ff;
+  --good: #67dcb1;
+  --warn: #e9c778;
+  --bad: #f88388;
+  --chip: #232a37;
+  --chip-on: #87b9ff;
+  --chip-on-ink: #0f121b;
+  --ref: #c5a1f8;
+  --blue: #87b9ff;
+  --page-gutter: clamp(12px, 3.2vw, 20px);
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+}
+
+.wrap, .head-in {
+  padding-inline: var(--page-gutter);
+}
+
+#app-header, .bnav { background: var(--bg); }
+
+.card, .panel, .stat { border-radius: 14px; }
+
+.bnav button {
+  color: #9ba6b7;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+
+.bnav button.on { color: var(--accent); }
+
+.bnav svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.85;
+}
+
+:where(a, button, input, select, summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

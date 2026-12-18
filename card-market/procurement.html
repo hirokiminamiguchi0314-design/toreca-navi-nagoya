@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta name="robots" content="noindex,nofollow"><script src="lock.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>仕入れレーダー | CARD MARKET</title>
+<link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="procurement.css">
+<script defer src="procurement-data.js"></script>
+<script defer src="procurement-buyback.js"></script>
+<script defer src="priority-buyback.js"></script>
+<script src="intake-feed.js" defer></script>
+<script defer src="buyback-acceptance.js"></script>
+<script defer src="priority-market.js"></script>
+<script defer src="procurement-match.js"></script>
+<script defer src="procurement-terms.js"></script>
+<script defer src="procurement-guarantees.js"></script>
+<script defer src="pokemon-box-catalog.js"></script>
+<script defer src="procurement-catalog.js"></script>
+<script defer src="procurement-plan.js"></script>
+<script defer src="priority-stores.js"></script>
+<script defer src="procurement.js"></script>
+</head>
+<body>
+<div class="screen procurement">
+<header><a href="index.html">‹ HOME</a><h1>仕入れレーダー</h1></header>
+<main>
+<section class="proc-panel" aria-label="仕入れ条件">
+<form id="proc-search">
+<div class="proc-grid">
+<label>タイトル<select id="search-title"></select></label>
+<label>商品名・略称・型番・レアリティ<input id="query" type="search" autocomplete="off"></label>
+<label>予算上限（円）<input id="budget" type="number" inputmode="numeric" min="0" step="1" value="10000"></label>
+<label>商品種別<select id="type"></select></label>
+<label>販売エリア<select id="area"></select></label>
+<label>探索方向<select id="direction"><option value="sale">販売価格から買取先を探す</option><option value="buy">高価買取から販売元を逆引き</option></select></label>
+<label>販売価格帯<select id="band"></select></label>
+<label>販売種別<select id="sale-kind"></select></label>
+</div>
+<label>BOX・収録弾<select id="search-series" size="5"></select></label>
+<div class="proc-actions"><button type="submit">検索</button><button type="reset">条件リセット</button></div>
+</form>
+</section>
+<section id="set-catalog" class="proc-panel" hidden aria-labelledby="set-heading">
+<h2 id="set-heading"></h2><div id="set-items"></div>
+<button type="button" id="set-more" hidden>収録カードをさらに表示</button>
+</section>
+<p id="proc-status" role="status"></p>
+<details id="buy-first" class="proc-panel" open>
+<summary>買取先行検索・店頭仕入れ試算</summary>
+<p id="buy-first-count" class="proc-meta"></p>
+<div id="buy-first-items"></div>
+<button id="buy-first-more" type="button">さらに表示</button>
+</details>
+<details class="proc-panel">
+<summary>店舗別の買取受付条件</summary>
+<form id="buyback-acceptance-form">
+<label>店舗<select name="store"></select></label>
+<div class="proc-grid">
+<label>買取受付の扱い<select name="status"><option value="unknown">未確認</option><option value="reviewed">条件確認済み（価格は参考扱い）</option><option value="ended">終了</option></select></label>
+<label>営業時間<input name="openHours" maxlength="100"></label>
+<label>買取受付時間<input name="buyHours" maxlength="100"></label>
+<label>受付開始（日本時間）<input name="start" type="datetime-local"></label>
+<label>受付終了（日本時間）<input name="end" type="datetime-local"></label>
+<label>数量上限（点）<input name="limit" type="number" min="1" max="1000000" inputmode="numeric"></label>
+<label>事前受付<select name="advance"><option value="unknown">未確認</option><option value="yes">可</option><option value="no">不可</option></select></label>
+<label>確認元URL<input name="source" type="url"></label>
+</div>
+<button type="submit">受付条件を共有保存</button>
+<p id="acceptance-message" class="proc-meta" role="status"></p>
+</form>
+</details>
+<div id="store-check" class="proc-meta" hidden></div>
+<section class="proc-panel" aria-labelledby="basket-label">
+<h2 id="basket-label">まとめ買い試算</h2>
+<div class="proc-grid">
+<label>目標純利益（円）<input id="target-profit" type="number" value="1000" min="0" max="100000000" inputmode="numeric"></label>
+<label>送料（売買の合計・円）<input id="shipping" type="number" min="0" max="100000000" inputmode="numeric" placeholder="未確認"></label>
+<label>交通費（円）<input id="travel" type="number" min="0" max="100000000" inputmode="numeric" placeholder="未確認"></label>
+<label>手数料（円）<input id="fees" type="number" min="0" max="100000000" inputmode="numeric" placeholder="未確認"></label>
+<label>利用ポイント（円相当）<input id="points-used" type="number" min="0" max="100000000" value="0" inputmode="numeric"></label>
+<label>獲得ポイント（円相当）<input id="points-earned" type="number" min="0" max="100000000" value="0" inputmode="numeric"></label>
+</div>
+<div id="basket-items"></div><p id="basket-result" role="status"></p>
+</section>
+<details class="proc-panel" id="schedule">
+<summary>通販・売却日程</summary>
+<form id="schedule-form">
+<div class="proc-grid">
+<label>購入予定日<input type="date" id="plan-purchase"></label>
+<label>発送予定日<input type="date" id="plan-dispatch"></label>
+<label>到着予定日<input type="date" id="plan-arrival"></label>
+<label>売却予定日<input type="date" id="plan-sale"></label>
+<label>査定予定日<input type="date" id="plan-appraisal"></label>
+<label>入金予定日<input type="date" id="plan-payment"></label>
+</div>
+<p id="plan-capital"></p>
+<div id="plan-risk"></div>
+<button type="submit">日程と仕入れ計画を保存</button>
+<p id="plan-status" role="status"></p>
+</form>
+</details>
+<section aria-labelledby="profit-label"><h2 id="profit-label">利益候補</h2><div id="profit"></div></section>
+<section aria-labelledby="field-label"><h2 id="field-label">現地調査候補</h2><div id="field"></div></section>
+<section aria-labelledby="review-label"><h2 id="review-label">要確認候補</h2><div id="review"></div></section>
+<details class="proc-panel"><summary id="loss-label">赤字商品</summary><div id="loss"></div></details>
+<details class="proc-panel"><summary id="unknown-label">買取未確認商品</summary><div id="unknown"></div></details>
+<details class="proc-panel">
+<summary>店舗別の想定減額率（標準30％）</summary>
+<label>買取店<select id="assessment-shop"></select></label>
+<label>想定減額率<select id="assessment-rate"><option value="30">30％</option><option value="20">20％</option><option value="10">10％</option><option value="0">減額なし</option></select></label>
+<p id="assessment-status" class="proc-meta" role="status">実査定は店舗で確認してください。</p>
+</details>
+<details class="proc-panel">
+<summary>公式情報を手動登録</summary>
+<form id="manual">
+<div class="proc-grid">
+<label>商品名・型番・状態<input name="name" required maxlength="160"></label>
+<label>商品種別<select name="type" required></select></label>
+<label>カードタイトル<select name="title" required></select></label>
+<label>商品番号<input name="code" maxlength="60"></label>
+<label>収録弾コード<input name="series" maxlength="60"></label>
+<label>レアリティ<input name="rarity" maxlength="40"></label>
+<label>販売品の状態<input name="condition" maxlength="80"></label>
+<label>販売店<input name="seller" required maxlength="100"></label>
+<label>販売種別<select name="saleKind"></select></label>
+<label>販売終了日時（日本時間）<input type="datetime-local" name="saleUntil"></label>
+<label>販売エリア<select name="area" required></select></label>
+<label>販売元の公式URL<input type="url" name="saleUrl" required></label>
+<label>販売単価（税込・円）<input type="number" name="price" min="1" max="100000000" required></label>
+<label>購入可能在庫（表示数）<input type="number" name="stock" min="0" max="1000000"></label>
+<label>買取店<input name="buyer" maxlength="100"></label>
+<label>買取エリア<select name="buyArea"></select></label>
+<label>買取元の公式URL<input type="url" name="buyUrl"></label>
+<label>買取価格種別<select name="buyKind"><option value="individual">個別買取</option><option value="guarantee">最低保証</option></select></label>
+<label>買取状況<select name="buyStatus"><option value="unknown">未確認</option><option value="ended">受付終了</option><option value="excluded">買取対象外</option></select></label>
+<label>買取上限数量<input type="number" name="buyLimit" min="1" max="1000000"></label>
+<label>買取単価（円）<input type="number" name="buy" min="0" max="100000000"></label>
+<label>売買経費合計（送料・手数料・交通費など、円）<input type="number" name="cost" min="0" max="100000000"></label>
+</div>
+<label>販売・買取条件（数量・状態・期限など）<textarea name="terms" maxlength="500"></textarea></label>
+<label>受付期限（日本時間）<input type="datetime-local" name="until"></label>
+<label class="proc-check"><input type="checkbox" name="verified"> 公式情報で同一商品・状態・在庫・買取受付・上限数量・経費を確認した</label>
+<button type="submit">この端末に登録</button>
+<p id="manual-status" role="status"></p>
+</form>
+</details>
+</main>
+</div>
+</body>
+</html>

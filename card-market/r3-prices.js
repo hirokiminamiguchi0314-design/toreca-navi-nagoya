@@ -1,0 +1,153 @@
+'use strict'
+window.R3Prices=(()=>{
+ const records=new WeakMap(),held=[],ttl=259200000
+ const jan={"4521329462448": "product_4b00eca06337d065e8ac", "4521329462233": "product_b05079f0c583ae88ec81", "4521329431932": "product_2a54c7f20649624568b8", "4521329346038": "product_2c33f2afc91d09a4b033", "4521329361239": "product_4d36cbdb592d87334310", "4521329346182": "product_ac7e72621ef782a45959"}
+ const norm=x=>String(x||'').normalize('NFKC').replace(/\s+/g,' ').trim().toLowerCase()
+ const condAlias={'未開封':'未明記','シュリンク付':'シュリンク有','シュリンクあり':'シュリンク有','シュリンクなし':'シュリンク無','シュリンク無し':'シュリンク無'};
+ function condMatch(pc,rc){const a=norm(pc),b=norm(rc);if(a===b)return true;const list=String(pc||'').split(/[・\/]/).map(norm);if(list.includes(b))return true;const rb=condAlias[b]||b;return list.includes(rb);}
+ function matches(p,r){
+   if(norm(p.n)!==norm(r.name))return false
+   if(p.y==='pack'||p.y==='carton')return r.product===p.id||(condMatch(p.cond,r.condition)&&(jan[r.code]===p.id||r.code===p.n))
+   if(!r.code)return false
+   if(p.y==='box')return r.product===p.id||(condMatch(p.cond,r.condition)&&(jan[r.code]===p.id||r.code===p.n||(r.officialSource==='torecabank'&&r.url==='https://store.torecabank.com/mail_buy_list'&&r.method==='mail_in'&&r.code==='5645'&&p.id===jan['4521329462448'])))
+   if(['psa','ars'].includes(p.y)&&norm(r.condition)!==norm(p.y+p.g))return false
+   if(r.rarity&&p.r&&norm(r.rarity)!==norm(p.r))return false
+   const parts=norm(p.c).split(' ')
+   return parts.at(-1)===norm(r.code)&&(!r.series||parts.length===1||norm(r.series)===parts[0])
+ }
+ function attach(data,rows){
+   const byId=new Map(data.products.map(p=>[p.id,p]))
+   for(const r of rows){
+     const p=byId.get(r.product)
+     if(!p||p.t!==r.title||p.y!==r.type||r.masterStatus!=='existing'||!matches(p,r)||!Number.isSafeInteger(r.price)||r.price<=0){
+       held.push(r.product);continue
+     }
+     const stamp=Date.parse(r.observed)
+     if(!Number.isFinite(stamp)||!/^https:\/\//.test(r.url))continue
+     let sid=data.shops.findIndex(s=>s[0]===r.shop)
+     if(sid<0)sid=data.shops.push([r.shop,r.region||'未確認',r.region||'未確認'])-1
+     let uid=data.urls.indexOf(r.url)
+     if(uid<0)uid=data.urls.push(r.url)-1
+     const method=({bring_in:0,mail_in:1,both:2})[r.method]??3
+     const day=new Date(stamp+32400000).toISOString().slice(0,10)
+     const o=[sid,method,r.price,r.state==='confirmed'?0:r.state==='reference'?1:2,r.acceptance==='accepting'?1:['ended','closed'].includes(r.acceptance)?2:0,day,0,uid,0]
+     records.set(o,{...r,stamp,accept:r.acceptance,shopName:r.shop})
+     p.o.push(o)
+   }
+ }
+ function reference(o,r,now){
+   if(!r)return false
+   const at=r.stamp||Date.parse(r.observed),checked=r.checked||Date.parse(r.checkedAt)
+   if(!(at<=now&&now-at<ttl&&checked<=now&&now-checked<ttl)||r.conflict||r.issue||r.superseded||r.expiry&&r.expiry<=now)return false
+   if(['ended','paused','excluded','closed'].includes(r.acceptance||r.accept)||buybackAcceptance.state(r,now)!=='unknown')return false
+   return r.homura===true&&r.accept==='accepting'&&r.url||r.state==='reference'&&o[3]===1&&!!r.url
+ }
+ function latest(rows,meta,time){
+   const buckets=new Map()
+   for(const o of rows){
+     const r=meta(o),at=time(o)
+     if(!Number.isFinite(at)||at>Date.now()||r?.superseded)continue
+     const key=JSON.stringify([o[0],o[1],r?.condition||'',r?.unit||(['psa','ars','single'].includes(r?.type)?'枚':''),r?.homura?'conditional':'price'])
+     const previous=buckets.get(key)
+     if(!previous||at>previous.at)buckets.set(key,{o,at})
+     else if(at===previous.at&&(previous.o?.[2]!==o[2]||previous.o?.[3]!==o[3]||previous.o?.[4]!==o[4]))previous.o=null
+   }
+   return [...buckets.values()].map(x=>x.o).filter(Boolean).sort((a,b)=>b[2]-a[2]||time(b)-time(a))
+ }
+ // One authoritative view for listings, calculations, store comparison and alerts.
+ const meta=o=>records.get(o)||window.priorityMarket?.offerInfo(o)||window.storeFeed?.meta.get(o)
+ const stamp=o=>meta(o)?.stamp||Date.parse(meta(o)?.observed||window.packFeed?.offerInfo(o)?.entry?.seen||o[5]+'T00:00:00+09:00')
+ const region=o=>{
+   const r=meta(o),s=DATA.shops[o[0]]
+   const raw=r?.region||s[2]||s[1]||''
+   return r?.area||channels.area(s[0],raw)||(/^(愛知|大阪|東京)$/.test(raw)?raw:'未確認')
+ }
+ const local=o=>!!o&&region(o)==='愛知'&&[0,2].includes(o[1])
+ const order=(a,b)=>Number(local(b))-Number(local(a))||b[2]-a[2]||stamp(b)-stamp(a)
+ function classify(p,o,now=Date.now()){
+   const r=meta(o),s=DATA.shops[o[0]],t=stamp(o)
+   if(!s||!Number.isSafeInteger(o[2])||o[2]<=0||!Number.isFinite(t)||t>now||r?.product&&r.product!==p.id)return '未確認'
+   const gate=r&&buybackAcceptance.state(r,now)
+   if(['failed','error'].includes(r?.state))return '取得失敗'
+   if(r?.state==='ended')return '受付終了'
+   if(r?.expiry&&now>=r.expiry)return '期限切れ'
+   if(o[4]===2||gate==='ended'||['ended','closed','paused','excluded'].includes(r?.acceptance||r?.accept)||r?.expiry&&now>=r.expiry)return '受付終了'
+   if(gate==='scheduled')return '受付前'
+   if(now-t>=ttl||r?.superseded)return '期限切れ'
+   if(r?.conflict||r?.issue||r?.masterStatus==='pending')return '未確認'
+   if(r?.homura||r?.state==='reference')return reference(o,r,now)?'参考価格':'未確認'
+   if(r&&r.state!=='confirmed')return '未確認'
+   if(!r&&o[3]===1&&o[8])return '参考価格'
+   if(![0,1,2].includes(o[1])||!DATA.urls[o[7]])return '未確認'
+   if(r){
+     const accept=r.acceptance||r.accept,checked=r.checked||Date.parse(r.checkedAt)
+     if(accept!=='accepting'||!r.condition||/未確認|未記載|未明記|不明/.test(r.condition)||!r.url||!(checked<=now&&now-checked<ttl))return '未確認'
+     const info=channels.inspect({...r,accept,stamp:t},s[0],r.region||s[2])
+     if(info.blocked||info.flags.length)return '未確認'
+   }else return '未確認'
+   return '確定価格'
+ }
+ function historic(p,o){
+   const r=meta(o),t=stamp(o),checked=r?.checked||Date.parse(r?.checkedAt)
+   if(!r||r.homura||r.state!=='confirmed'||(r.product||r.p)!==p.id||!r.url||!r.condition||/未確認|不明|未記載|未明記/.test(r.condition))return false
+   if(r.issue||r.conflict||r.masterStatus==='pending'||!Number.isSafeInteger(o[2])||o[2]<=0||![0,1,2].includes(o[1]))return false
+   return (r.acceptance||r.accept)==='accepting'&&t<=checked&&checked<=Date.now()&&checked-t<ttl&&(!r.expiry||checked<r.expiry)
+ }
+ function offers(p,{shop='',area='',method=''}={}){
+   const now=Date.now()
+   const rows=p.o.filter(o=>!records.get(o)?.historyOnly&&DATA.shops[o[0]]&&(!shop||String(o[0])===shop)&&(!area||region(o)===area)&&(!method||(method==='unknown'?o[1]===3:[method==='mail'?1:0,2].includes(o[1]))))
+   const all=latest(rows,meta,stamp),valid=[],refs=[],other=[]
+   for(const o of all){
+     const state=classify(p,o,now)
+     if(state==='確定価格')valid.push(o)
+     else if(state==='参考価格')refs.push(o)
+     else other.push({o,state})
+   }
+   if(!area&&method!=='mail'){valid.sort(order);refs.sort(order)}
+   return {all,valid,refs,other}
+ }
+ const syncState={phase:'価格を取得中',received:0,latest:0,count:0,held:0}
+ let previous=''
+ const archiveKey='cm44-confirmed-history-v1'
+ function restoreHistory(data){
+   try{
+     const rows=JSON.parse(localStorage.getItem(archiveKey)||'[]')
+     if(Array.isArray(rows))attach(data,rows.filter(r=>r.state==='confirmed'&&r.historyOnly))
+   }catch{syncState.history='履歴読込失敗'}
+ }
+ function retain(data){
+   const days=new Map()
+   for(const p of data.products)for(const o of p.o){
+     const r=records.get(o)
+     if(!r||!historic(p,o)||(!r.historyOnly&&!offers(p).valid.includes(o)))continue
+     const key=JSON.stringify([p.id,r.shop,r.region,r.method,r.condition,r.unit,r.terms,r.limit,r.grade,r.foil,o[5]])
+     if(!days.has(key)||days.get(key).stamp<r.stamp)days.set(key,{...r,historyOnly:true})
+   }
+   if(days.size)try{localStorage.setItem(archiveKey,JSON.stringify([...days.values()]))}catch{syncState.history='履歴保存失敗'}
+ }
+ function replace(data,feed){
+   if(!Array.isArray(feed?.prices))return false
+   const id=JSON.stringify([feed.prices,feed.acceptance,feed.patrol])
+   const changed=id!==previous
+   if(changed){
+     for(const p of data.products)for(let i=p.o.length-1;i>=0;i--)if(records.has(p.o[i]))p.o.splice(i,1)
+     held.length=0
+     attach(data,feed.prices)
+     restoreHistory(data)
+     retain(data)
+     previous=id
+   }
+   Object.assign(syncState,{phase:changed?'取得完了':'更新なし',received:Date.now(),count:feed.prices.length-held.length,held:(feed.heldCount||0)+held.length,latest:feed.prices.reduce((t,r)=>Math.max(t,Date.parse(r.checkedAt)||0),0)})
+   return changed
+ }
+ function info(){
+   const fmt=t=>new Date(t).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})
+   const x=syncState
+   return x.phase+(x.history?' ／ '+x.history:'')+(x.held?' ／ 照合保留 '+x.held+'件':'')+(x.received?'　最終同期 '+fmt(x.received)+' JST':'')+(x.latest?' ／ 巡回確認 '+fmt(x.latest):'')
+ }
+ function notify(){window.dispatchEvent(new Event('cm-price-status'))}
+ window.addEventListener('cm-shared-prices',()=>{replace(DATA,priceIntake.snapshot());notify()})
+ window.addEventListener('cm-price-failed',()=>{syncState.phase='取得失敗';notify()})
+ window.addEventListener('cm-price-same',()=>{syncState.phase='更新なし';syncState.received=Date.now();notify()})
+ return {historic,records,held,attach,reference,latest,meta,stamp,region,local,classify,offers,info,syncState,replace}
+})()

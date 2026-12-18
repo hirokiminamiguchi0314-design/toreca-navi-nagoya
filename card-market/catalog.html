@@ -1,0 +1,12 @@
+<!doctype html><html lang="ja"><head>
+<meta name="robots" content="noindex,nofollow"><script src="lock.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#030913"><title>BOX MARKET | CARD MARKET</title><link rel="stylesheet" href="market-ui.css"></head>
+<body><div id="browse"><header class="top"><a href="index.html" id="back" aria-label="HOME"></a><div><h1 id="headline">BOX MARKET</h1><small id="sub">BOX 買取相場一覧</small></div><button id="notify" aria-label="通知"></button></header>
+<main id="main"><div id="controls"><nav id="areas"></nav><nav id="titles"></nav><form id="query"><div class="search"><button class="glass" aria-label="検索" title="検索"></button><input type="search" placeholder="BOX名で検索（例：アビスアイ）" aria-label="商品名検索" id="q"></div><button type="button" aria-expanded="false" aria-label="詳細絞り込み" id="filter"></button></form>
+<div id="refine" hidden><label>発売年度<select id="years"></select></label><label>収録弾<select id="series"></select></label><label>買取上限（円）<input id="ceiling" type="number" min="0" value="" inputmode="numeric"></label><label>種別<select id="type"><option value="box">BOX</option><option value="single">シングル</option><option value="pack">パック</option><option value="graded">鑑定品</option></select></label><label class="check"><input id="includeOld" type="checkbox">未取得も表示</label><label class="check"><input id="only" type="checkbox">お気に入りのみ</label><button id="reset">リセット</button><button class="on" id="apply">適用</button></div>
+<div class="toolbar"><nav id="trends"></nav><button id="settings" aria-label="表示メニュー"></button></div></div>
+<div id="summary" aria-live="polite" class="sr"></div><section id="list"></section><button id="more">さらに表示</button></main>
+<section id="extra" class="forms"></section>
+<dialog id="menu"><form method="dialog"><button>閉じる</button></form><div id="menuItems"></div></dialog>
+</div>
+<dialog id="sheet"><header class="top"><button id="close" aria-label="一覧へ戻る"></button><strong>商品詳細</strong><button id="star" aria-label="お気に入り"></button></header><div id="detail"></div></dialog>
+<script src="intake-feed.js"></script><script src="id-alias-map.js"></script><script src="common-data.js"></script><script src="engine.js"></script><script src="channels.js"></script><script src="quotes.js"></script><script src="series-map.js"></script><script src="common-ui.js"></script><script src="chart.js"></script><script src="catalog.js"></script></body></html>

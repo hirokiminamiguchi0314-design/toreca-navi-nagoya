@@ -1,0 +1,9 @@
+.batch-picker {display:grid;gap:.75rem;padding:1rem;border:1px dashed currentColor;border-radius:.75rem;margin-block:.75rem}
+.batch-picker input {width:100%;min-height:44px}
+#batch-start,#batch-approve,#batch-retry {width:100%;min-height:48px}
+#batch-progress {width:100%;margin-top:.75rem}
+#batch-results article {margin-block:.75rem}
+#batch-results summary {cursor:pointer;padding-block:.65rem}
+#batch-results img {display:block;width:min(100%,38rem);height:auto;margin-block:.75rem}
+#batch-results input,#batch-results select {font-size:16px}
+#batch-results fieldset {min-width:0;margin:.65rem 0}

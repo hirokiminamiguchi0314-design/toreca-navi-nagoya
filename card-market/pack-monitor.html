@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta name="robots" content="noindex,nofollow"><script src="lock.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>バラパック買取の確認 | CARD MARKET</title>
+<link rel="stylesheet" href="home.css">
+<style>
+.screen{padding-bottom:20px}h1{font-size:24px}form{display:grid;gap:10px}label{display:grid;gap:4px}
+input,select,textarea,button{color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:9px;font:inherit}
+a{color:var(--blue)}li{margin-bottom:8px}fieldset{border:1px solid var(--line);border-radius:8px}
+</style>
+<script src="id-alias-map.js"></script><script src="market-data.js" defer></script>
+<script src="pokemon-box-catalog.js" defer></script>
+<script src="market-shared-feed.js" defer></script>
+<script src="pack-feed.js" defer></script>
+<script src="pack-monitor.js" defer></script>
+</head>
+<body><div class="screen">
+<header><a href="pokemon-box.html">‹ BOX MARKET</a><h1>バラパック買取の確認</h1></header>
+<main>
+<section><h2>重点取得店舗</h2>
+<p><a href="market.html?mode=radar&amp;title=pokemon&amp;unit=loose">差益レーダーでバラパックを表示</a></p>
+<p>公式Xの自動取得は未接続です。MUSE巡回履歴と公開済みの共通データを表示します。</p>
+<ul id="pack-shops"></ul>
+<h3>保存データの照合結果</h3>
+<ul>
+<li>買取ひよこ：バラパックの確認済み記録なし。</li>
+<li>買取EXPO：30th CELEBRATIONパックの候補1件。二次資料のため、単価と条件は未確認。<a href="https://www.instalker.org/kaitoriexpo" rel="noopener" target="_blank">保存時の出典</a></li>
+<li>買取らいおん：統一パックの履歴1件。バラパックの最高値・通知からは除外。<a href="https://www.instalker.org/raion_card" rel="noopener" target="_blank">保存時の出典</a></li>
+</ul>
+</section>
+<section><h2>公式投稿を確認して登録</h2>
+<p>投稿本文と添付の買取表を照合してください。サーチ済みの扱いが明記されていない場合は「未確認」を選びます。入力した確認結果を取込用JSONとして出力します。共通データへの反映後は、別端末も同じ結果と通知を参照します。</p>
+<form id="pack-form">
+<label>店舗<select name="shop" required></select></label>
+<label>共通商品ID<select name="product" required></select></label>
+<label>受付状況<select name="status"><option value="unknown">未確認</option><option value="open">受付中</option><option value="paused">受付停止</option><option value="closed">受付終了</option></select></label>
+<label>買取方法<select name="method"><option value="3">未確認</option><option value="0">持ち込み</option><option value="1">郵送</option><option value="2">両方</option><option value="all">全方法の受付終了・停止</option></select></label>
+<label>サーチ済み買取<select name="searched"><option value="unknown">未確認</option><option value="accepted">可</option><option value="rejected">不可</option></select></label>
+<label>1パック単価（円）<input name="price" type="number" min="1" step="1"></label>
+<label>最低買取数量<input name="min" type="number" min="1" step="1"></label>
+<label>数量上限<input name="max" type="number" min="1" step="1"></label>
+<label>重量条件<input name="weight"></label>
+<label>送料条件<input name="shipping"></label>
+<label>その他の買取条件<textarea name="terms"></textarea></label>
+<label>投稿日時（日本時間）<input name="posted" type="datetime-local" required></label>
+<label>取得日時（日本時間）<input name="seen" type="datetime-local" required></label>
+<label>受付期限（日本時間）<input name="until" type="datetime-local"></label>
+<label>公式Xの投稿URL<input name="source" type="url" required></label>
+<label>添付画像のURL<input name="attachment" type="url"></label>
+<button>取込用JSONをダウンロード</button>
+<button id="pack-export-old" type="button" hidden>以前このブラウザで登録したデータを出力</button>
+<p id="pack-result" role="status"></p>
+</form></section>
+<section id="alerts"><h2>価格上昇・下落通知</h2><ul id="pack-notices"></ul></section>
+<section><h2>共通データの確認履歴</h2><ul id="pack-history"></ul></section>
+</main></div></body></html>

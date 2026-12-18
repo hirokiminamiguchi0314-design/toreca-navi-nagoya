@@ -1,0 +1,6 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>端末バックアップ</title><link rel="stylesheet" href="ui.css"><header>
+<meta name="robots" content="noindex,nofollow"><script src="lock.js"></script><strong>CARD MARKET</strong><a href="catalog.html">共通相場</a></header>
+<h1>端末バックアップ</h1><p id="site"></p><p>このサイトと今のブラウザに保存されたデータが対象です。別のURLや本番サイトのデータは読み取れません。ほかのタブを閉じ、作業中は編集を止めてください。</p>
+<article><h2>1　書き出し</h2><p>在庫・購入と売却の履歴、仕入れ計画、資金設定、登録原本、手動修正をまとめます。暗号化されていないため、ご本人だけが開ける場所に保存してください。</p><button class="gold" id="save">一括バックアップを作成</button> <a id="dl" hidden>ファイルを保存</a></article>
+<article><h2>2　ファイル検査</h2><p>書き出したファイルを選択してください。保存版34のロットJSONは件数確認のみです。検査だけでは端末に書き込みません。</p><input type="file" id="pick" accept=".json,application/json"><output id="report"></output></article>
+<article><h2>3　空の端末へ復元</h2><p>ご自身で作成したファイルだけを使用してください。既存の対象データがあれば停止します。復元後に内容を再照合します。</p><button id="restore" disabled>検査済みデータを復元</button></article><output id="msg" role="status"></output><script src="backup.js"></script></html>

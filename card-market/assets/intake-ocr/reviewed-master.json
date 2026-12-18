@@ -1,0 +1,61 @@
+{
+  "shop": "トレカマスター大須万松寺通店",
+  "shopId": "tcg_master_osu",
+  "url": "https://x.com/TCG_Master_Osu/status/2130852988537446464",
+  "posted": "2026-12-10T02:31:56.458Z",
+  "terms": "店頭持ち込み。1枚から受付、各タイトルの規定枚数に達し次第終了。上限枚数・残枠・商品状態による実査定は店舗で要確認。",
+  "rowsPerImage": 25,
+  "attachments": [
+    {
+      "file": "master-1.jpg",
+      "url": "https://pbs.twimg.com/media/HZJO2zsaAAA4wE7?format=jpg&name=orig",
+      "sha256": "0eb1097804365b2ea436de9f4696d4ef08b66871cee1bc6ae4ae51fb0ddf2107"
+    },
+    {
+      "file": "master-2.jpg",
+      "url": "https://pbs.twimg.com/media/HZJO37UaQAAF0gM?format=jpg&name=orig",
+      "sha256": "4f65ef2b7cd1cc1001182429d27a6066880039e59ebc242f4996af48c97d61cf"
+    },
+    {
+      "file": "master-3.jpg",
+      "url": "https://pbs.twimg.com/media/HZJO4u-a8AA9DWe?format=jpg&name=orig",
+      "sha256": "8d10d2ea672e8265a69fa9d7ece223e5de7932119aabf61deed92ed814000a44"
+    },
+    {
+      "file": "master-4.jpg",
+      "url": "https://pbs.twimg.com/media/HZJO5RvbkAAZ5h9?format=jpg&name=orig",
+      "sha256": "0d80e811871aab3c094b234b76227f6b29c0a2cdfdd8ca85535c90f537c198d1"
+    }
+  ],
+  "corrections": [
+    {
+      "row": 93,
+      "previousCode": "030/071",
+      "code": "030/070",
+      "evidence": "原本4枚目の18枠目を拡大再確認。公式サーナイトV詳細と一致。"
+    }
+  ],
+  "ocrLayout": {
+    "imageSize": [
+      840,
+      1188
+    ],
+    "columns": 5,
+    "rows": 5,
+    "offset": [
+      30,
+      160
+    ],
+    "step": [
+      157,
+      197
+    ],
+    "priceBox": [
+      18,
+      160,
+      154,
+      195
+    ],
+    "ink": "red"
+  }
+}

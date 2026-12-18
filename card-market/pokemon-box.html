@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta name="robots" content="noindex,nofollow"><script src="lock.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>BOX MARKET | POKÉMON MARKET</title>
+<link rel="stylesheet" href="home.css">
+<link rel="stylesheet" href="pokemon-box.css">
+<script src="id-alias-map.js"></script><script src="market-data.js" defer></script>
+<script src="priority-buyback.js" defer></script>
+<script src="intake-feed.js" defer></script>
+<script src="buyback-acceptance.js" defer></script>
+<script src="priority-market.js" defer></script>
+<script src="pokemon-box-catalog.js" defer></script>
+<script src="market-shared-feed.js" defer></script>
+<script src="pack-feed.js" defer></script>
+<script src="pokemon-box-data.js" defer></script>
+<script src="pokemon-box.js" defer></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<path id="chevron" d="m9 5 7 7-7 7"/>
+<path id="bell" d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>
+<g id="gear"><path d="M9 3h6l1 3 3 1 2 4-2 2v4l-4 3-3-1-3 1-4-3v-4l-2-2 2-4 3-1Z"/><circle cx="12" cy="12" r="3"/></g>
+<g id="watch"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m4 14 5-5 4 5 4-6 3 2"/></g>
+<path id="up" d="m3 17 6-6 4 4 7-8m-6 0h6v6"/>
+<path id="down" d="m3 7 6 6 4-4 7 8m-6 0h6v-6"/>
+<g id="radar"><circle cx="12" cy="12" r="9"/><path d="M16 9a5 5 0 1 1-7-1m3 4 7-8"/><circle cx="12" cy="12" r="1.4"/></g>
+<path id="ticket" d="M3 5h18v4a3 3 0 0 0 0 6v4H3v-4a3 3 0 0 0 0-6zm9 3v1m0 3v1m0 3v1"/>
+<path id="shop" d="M3 9h18l-3-5H6Zm1 4v7h16v-7M3 9v2a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0V9M10 20v-5h4v5"/>
+<path id="chart" d="M3 21v-5m5 5v-8m5 8v-5m5 5V9M3 12l5-5 5 3 8-7"/>
+<path id="cube" d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>
+<g id="bag"><rect x="4" y="7" width="16" height="14" rx="2"/><path d="M9 7V6a3 3 0 0 1 6 0v1"/></g>
+<g id="data"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 4 14 4 14 0V6M5 12c0 4 14 4 14 0"/></g>
+<path id="home" d="M3 11l9-8 9 8v10h-6v-7H9v7H3z"/>
+<path id="more" d="M4 8h16M4 16h10"/>
+<path id="layers" d="M3 9 7 5h10l4 4H3Zm0 4h18M5 17h14"/>
+<path id="shield" d="m12 3 8 3v5c0 5-4 8-8 10-4-2-8-5-8-10V6l8-3Zm-3 9 2 2 4-5"/>
+</defs>
+</svg>
+<div class="screen">
+<header>
+  <div class="brand">
+    <a class="home-link" href="pokemon.html"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#chevron"/></svg>POKÉMON MARKET</a>
+    <div class="icons">
+      <a class="icon-button" href="index.html#alerts" aria-label="通知"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#bell"/></svg></a>
+      <a class="icon-button" href="market.html?mode=more" aria-label="設定・管理"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#gear"/></svg></a>
+    </div>
+  </div>
+  <h1>BOX MARKET</h1>
+  <p class="market-subtitle">ポケモンカード BOX相場</p>
+  <div class="status"><span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#watch"/></svg>市場監視</span><span id="snapshot">保存データ —</span></div>
+</header>
+<main>
+  <form id="box-filters" aria-label="BOX相場の検索と絞り込み">
+    <input id="box-query" type="search" aria-label="BOX名・収録弾で検索" placeholder="BOX名・収録弾で検索">
+    <fieldset class="choices four">
+      <legend class="visually-hidden">商品状態</legend>
+      <label><input type="radio" name="condition" value="" checked><span>すべて</span></label>
+      <label><input type="radio" name="condition" value="sealed"><span>シュリンクあり</span></label>
+      <label><input type="radio" name="condition" value="unwrapped"><span>シュリンクなし</span></label>
+      <label><input type="radio" name="condition" value="pack"><span>バラパック</span></label>
+    </fieldset>
+    <fieldset class="choices">
+      <legend class="visually-hidden">買取方法</legend>
+      <label><input type="radio" name="method" value="" checked><span>すべて</span></label>
+      <label><input type="radio" name="method" value="bring"><span>持ち込み</span></label>
+      <label><input type="radio" name="method" value="mail"><span>郵送買取</span></label>
+    </fieldset>
+    <div class="selects">
+      <label>持ち込みの地域<select id="box-region"><option value="">全都道府県</option></select></label>
+      <label>並び替え<select id="box-order">
+        <option value="release">発売日が新しい順</option>
+        <option value="price">買取価格が高い順</option>
+        <option value="rise">上昇率が大きい順</option>
+        <option value="fall">下落率が大きい順</option>
+        <option value="updated">更新日時が新しい順</option>
+      </select></label>
+    </div>
+    <label class="favorite-filter"><input id="only-favorites" type="checkbox"> お気に入りのみ</label>
+    <p class="box-note">地域指定は持ち込みだけに適用。郵送買取は全国・送料控除前です。最高値は取得から72時間以内の確定価格です。取得時刻が不明な価格は、取得日だけで72時間以内と確認できる場合に集計します。</p>
+  </form>
+  <p id="box-results-status" class="box-note" role="status">保存データを読み込んでいます。</p>
+  <div id="box-results"></div>
+  <button id="box-more" type="button" hidden>さらに表示</button>
+</main>
+<nav aria-label="メインナビゲーション">
+  <a href="index.html"><svg class="icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#home"/></svg>HOME</a>
+  <a href="pokemon.html" aria-current="page"><svg class="icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#chart"/></svg>相場</a>
+  <a href="market.html?mode=radar&amp;title=pokemon"><svg class="icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#radar"/></svg>差益</a>
+  <a href="index.html#alerts"><svg class="icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#bell"/></svg>通知</a>
+  <a href="market.html?mode=more"><svg class="icon " viewBox="0 0 24 24" aria-hidden="true"><use href="#more"/></svg>その他</a>
+</nav>
+</div>
+<dialog id="box-comparison" aria-labelledby="comparison-title">
+  <h2 id="comparison-title">店舗比較</h2>
+  <p id="comparison-product"></p>
+  <div id="comparison-offers"></div>
+  <form method="dialog"><button class="close">閉じる</button></form>
+</dialog>
+<template id="box-card">
+  <article class="box-card">
+    <div class="card-head">
+      <div class="product-image">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#cube"/></svg>
+        <span>画像未確認</span>
+      </div>
+      <div class="product-info">
+        <div class="product-top"><p data-field="set"></p><button class="favorite" type="button" aria-pressed="false">☆</button></div>
+        <h2 data-field="name"></h2>
+        <p data-field="condition"></p>
+        <p data-field="release"></p>
+        <p data-field="best-label"></p>
+        <strong class="best-price" data-field="best"></strong>
+        <p data-field="shop"></p>
+        <p data-field="reference" hidden></p>
+      </div>
+    </div>
+    <div class="price-pair">
+      <div><span data-field="bring-label"></span><strong data-field="bring"></strong></div>
+      <div><span>全国の郵送最高値</span><strong data-field="mail"></strong><small>送料控除前</small></div>
+    </div>
+    <div class="card-meta"><span data-field="updated"></span><span data-field="change"></span></div>
+    <div class="card-actions"><button type="button" class="compare">店舗比較</button><a class="detail">商品詳細</a></div>
+  </article>
+</template>
+</body>
+</html>
