@@ -1,5 +1,18 @@
 window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,todayISO,P,SHOPS,IMG,TITLES,esc:h,box36,meta36,latest36,confirmed36,fresh36,invPeek,invTotals,searchHit}){
  const ids=new Set(P.map(p=>p.id))
+ const normImgKey=s=>(s||'').toLowerCase().replace(/[\s　・\-/()（）【】\[\]]+/g,'')
+ const imgById=new Map(), imgByNC=new Map(), imgByN=new Map()
+ for(const ep of (window.CM_MASTER_EXTENSION||[])){
+   if(!ep.priorityImage)continue
+   imgById.set(ep.id,ep.priorityImage)
+   if(ep.n&&ep.c)imgByNC.set(ep.t+'|'+normImgKey(ep.n)+'|'+normImgKey(ep.c),ep.priorityImage)
+   if(ep.n&&!imgByN.has(ep.t+'|'+normImgKey(ep.n)))imgByN.set(ep.t+'|'+normImgKey(ep.n),ep.priorityImage)
+ }
+ for(const p of P){
+   if(!p.priorityImage){
+     p.priorityImage=imgById.get(p.id)||imgByNC.get(p.t+'|'+normImgKey(p.n)+'|'+normImgKey(p.c))||imgByN.get(p.t+'|'+normImgKey(p.n))||''
+   }
+ }
  const master=P.concat((window.CM_MASTER_EXTENSION||[]).filter(p=>!ids.has(p.id)).map(p=>({...p,masterOnly:true,o:[]})))
  const host=document.createElement('div')
  document.body.append(host)
@@ -232,7 +245,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
    if(get('state')==='none')data=data.filter(x=>!x.valid.length&&!x.refs.length&&!x.other.length)
    if(get('state')==='unknown')data=data.filter(x=>x.other.some(v=>v.state!=='期限切れ'))
    if(get('state')==='expired')data=data.filter(x=>x.other.some(v=>v.state==='期限切れ'))
-   if(page===3)data=data.filter(x=>x.valid.length).sort((a,b)=>new Set(b.valid.map(o=>o[0])).size-new Set(a.valid.map(o=>o[0])).size)
+   if(page===3)data=data.filter(x=>x.valid.length||x.refs.length).sort((a,b)=>(new Set(b.valid.map(o=>o[0])).size-new Set(a.valid.map(o=>o[0])).size)||(new Set(b.all.map(o=>o[0])).size-new Set(a.all.map(o=>o[0])).size)||((b.valid[0]?.[2]||b.refs[0]?.[2]||0)-(a.valid[0]?.[2]||a.refs[0]?.[2]||0)))
    if(page===47)data=data.filter(x=>x.all.length).sort((a,b)=>b.valid.length-a.valid.length||b.refs.length-a.refs.length)
    if(page===46)return storeComparison(data,filters,shopMatches)
    const price=x=>(get('state')==='reference'?x.refs[0]:x.valid[0])?.[2]??-1
@@ -257,7 +270,20 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
      return stockSummary(data)+fields()+bar(1,'在庫一覧　'+data.length+'件')+(data.length?inventoryRows(data):note('在庫はまだありません。'))+'<div class="grid">'+menu(51,'＋ 在庫個別登録')+menu(9,'収録弾一括登録')+'<button id="csv">CSV出力</button>'+menu(50,'売却管理')+'</div>'
    }
    const heading=page===47?SHOPS[get('shop')]?.[0]:({3:'需要ランキング',7:'在庫一覧',13:get('set'),42:'BOX相場一覧',57:'検索結果'})[page]||pages[page][0]
-   return (page===2?filters+summary:summary+filters)+(page===2?'':chips('sort',{'':([42,44].includes(page)?'発売日順':page===3?'需要順':'検索一致度順'),profit:'利益順',price:get('state')==='reference'?'参考価格順':'最高確定買取価格順',time:'価格更新日時順',...([2,42,44].includes(page)?{up:'上昇順',down:'下落順'}:{}),name:'商品名順'}))+bar(1,heading+'　'+data.length+'件')+card('<section class="'+([2,3,7].includes(page)?'ranking':'')+'">'+(data.slice(0,limit).map((x,i)=>item(x.p,x).replace('class="row">','class="row">'+([2,3].includes(page)?'<span class="rank">'+(i+1)+'</span>':''))).join('')||'<p>検索結果なし</p>')+'</section>')+more(data.length)+note('最高買取は72時間以内の確定価格のみ。参考価格・未確認価格は集計対象外です。')+(page===57?'<footer>'+link(route(56,{},true),'‹ 検索TOPに戻る')+link(route(56,{t:''}),'検索条件をクリア','cta')+'</footer>':'')
+   const demandBars=x=>{
+     if(page!==3)return ''
+     const seen=new Set(), rows=[]
+     for(const o of [...x.valid,...x.refs]){
+       if(seen.has(o[0]))continue
+       seen.add(o[0])
+       rows.push({name:SHOPS[o[0]]?.[0]||'不明',price:o[2],isRef:x.refs.includes(o)})
+       if(rows.length>=3)break
+     }
+     if(!rows.length)return ''
+     const top=Math.max(1,...rows.map(r=>r.price))
+     return '<div class="miniBars">'+rows.map((r,i)=>`<div class="miniBarRow"><span>${h(r.name)}</span><div class="miniBarTrack"><div class="miniBarFill ${i===0?'is-top':''}" style="width:${Math.max(8,Math.round(r.price*100/top))}%"></div></div><b>${money(r.price)}${r.isRef?'<small>参</small>':''}</b></div>`).join('')+'</div>'
+   }
+   return (page===2?filters+summary:summary+filters)+(page===2?'':chips('sort',{'':([42,44].includes(page)?'発売日順':page===3?'需要順':'検索一致度順'),profit:'利益順',price:get('state')==='reference'?'参考価格順':'最高確定買取価格順',time:'価格更新日時順',...([2,42,44].includes(page)?{up:'上昇順',down:'下落順'}:{}),name:'商品名順'}))+bar(1,heading+'　'+data.length+'件')+card('<section class="'+([2,3,7].includes(page)?'ranking':'')+'">'+(data.slice(0,limit).map((x,i)=>{const rowHtml=item(x.p,x).replace('class="row">','class="row">'+([2,3].includes(page)?'<span class="rank">'+(i+1)+'</span>':''));return page===3?rowHtml+demandBars(x):rowHtml}).join('')||'<p>検索結果なし</p>')+'</section>')+more(data.length)+note('最高買取は72時間以内の確定価格のみ。参考価格・未確認価格は集計対象外です。')+(page===57?'<footer>'+link(route(56,{},true),'‹ 検索TOPに戻る')+link(route(56,{t:''}),'検索条件をクリア','cta')+'</footer>':'')
  }
  function detail(){
    const p=master.find(x=>x.id===product)
@@ -428,7 +454,17 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  function historyFor(p,o,days,store=false){
    const day=jstDay(Date.now()-days*86400000)
    if(!o||jstDay(time(o))<=day)return
-   return R3Prices.latest(p.o.filter(r=>archived(p,r)&&sameTerms(p,o,r)&&jstDay(time(r))===day&&(!store||r[0]===o[0])),meta36,time)[0]
+   const oTime=time(o),oCond=normSet(meta36(o)?.condition||p.cond),oArea=area(o)
+   const base=p.o.filter(r=>r!==o&&archived(p,r)&&time(r)<oTime&&jstDay(time(r))<jstDay(oTime))
+   const exact=base.filter(r=>sameTerms(p,o,r)&&jstDay(time(r))===day&&(!store||r[0]===o[0]))
+   if(exact.length)return R3Prices.latest(exact,meta36,time)[0]
+   const sameShop=base.filter(r=>r[0]===o[0]&&(!oCond||!normSet(meta36(r)?.condition||p.cond)||normSet(meta36(r)?.condition||p.cond)===oCond))
+   if(sameShop.length)return sameShop.sort((a,b)=>time(b)-time(a))[0]
+   if(store)return undefined
+   const sameArea=base.filter(r=>area(r)===oArea&&r[1]===o[1]&&(!oCond||!normSet(meta36(r)?.condition||p.cond)||normSet(meta36(r)?.condition||p.cond)===oCond))
+   if(sameArea.length)return sameArea.sort((a,b)=>time(b)-time(a))[0]
+   const anyPast=base.filter(r=>!oCond||!normSet(meta36(r)?.condition||p.cond)||normSet(meta36(r)?.condition||p.cond)===oCond)
+   return anyPast.sort((a,b)=>time(b)-time(a))[0]
  }
  function movement(p,o,days=1,store=false){
    const prev=historyFor(p,o,days,store)
@@ -452,10 +488,18 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
      if(!buckets.has(d))buckets.set(d,new Set())
      buckets.get(d).add(r[0])
    }
+   const shopMap=new Map()
+   for(const o of [...x.valid,...x.refs]){
+     if(shopMap.has(o[0]))continue
+     shopMap.set(o[0],{o,isRef:x.refs.includes(o)})
+   }
+   const shopRank=[...shopMap.values()].sort((a,b)=>(a.isRef-b.isRef)||b.o[2]-a.o[2])
+   const topPrice=Math.max(1,...shopRank.map(s=>s.o[2]))
+   const shopBarsHtml=shopRank.length?card('<div class="shopBars">'+shopRank.map((s,i)=>`<div class="shopBarRow"><div class="shopBarHead"><span class="shopBarName">${i===0&&!s.isRef?'👑 ':''}${h(SHOPS[s.o[0]]?.[0]||'不明')}</span><span class="shopBarVal ${s.isRef?'is-ref':''}">${money(s.o[2])}${s.isRef?' <small>参考</small>':''}</span></div><div class="shopBarTrack"><div class="shopBarFill ${i===0&&!s.isRef?'is-top':s.isRef?'is-ref':''}" style="width:${Math.max(6,Math.round(s.o[2]*100/topPrice))}%"></div></div></div>`).join('')+'</div>'):note('表示できる店舗別価格がありません')
    const count=new Set(x.valid.map(o=>o[0])).size
    const max=Math.max(1,...[...buckets.values()].map(a=>a.size))
    const trend=[...buckets].sort().map(([day,set])=>`<div>${set.size}店<i style="height:${set.size*85/max}px"></i>${day.slice(5)}</div>`).join('')
-   return card(item(p,x,true))+bar(1,'需要分析')+'<div class="black">'+report('買取掲載店舗数',count+'店')+report('最高買取価格',money(x.valid[0]?.[2]))+'</div>'+bar(2,'店舗別買取価格')+card(shopQuotes(x))+bar(3,'仕入れ・売却シミュレーション')+menu(route(6,{id:p.id},true),'差益詳細で試算する ›')+bar(4,'需要推移')+chips('range',{'':'7日間',30:'30日間',90:'90日間'})+(trend?card('<div class="bars">'+trend+'</div>'):note('比較可能な記録がありません'))+note('当時の確定記録がある店舗を日ごとに集計。未取得日は除外します。')
+   return card(item(p,x,true))+bar(1,'需要分析')+'<div class="black">'+report('買取掲載店舗数',count+'店')+report('最高買取価格',money(x.valid[0]?.[2]))+'</div>'+bar(2,'店舗別 買取価格比較グラフ')+shopBarsHtml+bar(3,'店舗別買取価格（詳細）')+card(shopQuotes(x))+bar(4,'仕入れ・売却シミュレーション')+menu(route(6,{id:p.id},true),'差益詳細で試算する ›')+bar(5,'需要推移')+chips('range',{'':'7日間',30:'30日間',90:'90日間'})+(trend?card('<div class="bars">'+trend+'</div>'):note('比較可能な記録がありません'))+note('当時の確定記録がある店舗を日ごとに集計。未取得日は除外します。')
  }
  function storeComparison(data,filters,shopMatches){
    const stores=new Map()
@@ -851,7 +895,8 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
    const dayMap=new Map()
    if(!anchor)return []
    for(const o of p.o){
-     if(!archived(p,o)||!sameTerms(p,anchor,o)||get('shop')&&String(o[0])!==get('shop'))continue
+     if(!archived(p,o)||get('shop')&&String(o[0])!==get('shop'))continue
+     if(o[0]!==anchor[0]&&area(o)!==area(anchor))continue
      const day=jstDay(time(o))
      if(days&&day<jstDay(Date.now()-(days-1)*86400000))continue
      if(!dayMap.has(day))dayMap.set(day,[])
@@ -871,13 +916,20 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
    for(const p of n===49?(pick?[pick]:[]):P.filter(match)){
      const o=offers(p).valid[0]
      if(!o||jstDay(time(o))<=before)continue
-     const previous=historyFor(p,o,period,true)
-     if(previous&&time(previous)<time(o))changes.push({p,o,previous,d:o[2]-previous[2],pct:(o[2]-previous[2])*100/previous[2]})
+     const previous=historyFor(p,o,period,false)
+     if(previous&&time(previous)<time(o)){
+       if(previous[0]!==o[0]&&(o[2]>previous[2]*5||previous[2]>o[2]*5))continue
+       changes.push({p,o,previous,d:o[2]-previous[2],pct:(o[2]-previous[2])*100/previous[2]})
+     }
    }
+   const pr=get('priceRange')
+   if(pr==='low')changes=changes.filter(c=>c.o[2]<=5000)
+   if(pr==='mid')changes=changes.filter(c=>c.o[2]>5000&&c.o[2]<=20000)
+   if(pr==='high')changes=changes.filter(c=>c.o[2]>20000)
    const counts=[1,-1,0].map(k=>changes.filter(c=>Math.sign(c.d)===k).length)
    if(get('direction'))changes=changes.filter(c=>Math.sign(c.d)===Number(get('direction')))
    changes.sort((a,b)=>get('order')==='time'?time(b.o)-time(a.o):get('order')==='rate'?Math.abs(b.pct)-Math.abs(a.pct):Math.abs(b.d)-Math.abs(a.d))
-   const controls=chips('days',{'':'当日',7:'7日間',30:'30日間'})+chips('direction',{'':'すべて','1':'値上がり','-1':'値下がり','0':'変動なし'})+chips('order',{'':'変動金額順',rate:'変動率順',time:'更新順'})
+   const controls=chips('days',{'':'当日',7:'7日間',30:'30日間'})+chips('priceRange',{'':'全価格帯',low:'〜¥5,000',mid:'¥5,000〜2万',high:'¥2万〜'})+chips('direction',{'':'すべて','1':'値上がり','-1':'値下がり','0':'変動なし'})+chips('order',{'':'変動金額順',rate:'変動率順',time:'更新順'})
    if(n===49&&pick)return bar(1,'商品情報')+card(item(pick,offers(pick),true))+bar(2,'価格推移')+chart(pick,offers(pick).valid[0])+bar(3,'店舗別価格変更')+priceChanges(pick,period)+menu(route(6,{id:pick.id},true),'差益レーダー')+menu(route(4,{id:pick.id},true),'需要レーダー')+menu('market-alert.html?product='+encodeURIComponent(pick.id),'MARKET ALERTに登録')
    return fields()+controls+card(report('▲ '+counts[0]+'件　▼ '+counts[1]+'件','± '+counts[2]+'件'))+bar(1,'価格変動一覧')+card(changes.slice(0,limit).map(({p,o,previous,d,pct})=>menu(route(49,{id:p.id},true),`<div class="grow">${h(p.n)}<small>${shopLabel(o)}<br>${h(meta36(previous)?.observed||previous[5])} ${money(previous[2])} → ${h(atLabel(o))} ${money(o[2])}</small></div><b>${profit(d)}<small>${pct.toFixed(1)}%</small></b>`)).join(''))+more(changes.length)+note('現在は72時間以内の確定価格。指定日の同一店舗・同条件の確定履歴がない場合は比較不可。')
  }

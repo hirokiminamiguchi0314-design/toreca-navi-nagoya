@@ -89,7 +89,10 @@ window.R3Prices=(()=>{
  }
  function historic(p,o){
    const r=meta(o),t=stamp(o),checked=r?.checked||Date.parse(r?.checkedAt)
-   if(!r||r.homura||r.state!=='confirmed'||(r.product||r.p)!==p.id||!r.url||!r.condition||/未確認|不明|未記載|未明記/.test(r.condition))return false
+   if(!r){
+     return o[3]===0&&Number.isSafeInteger(o[2])&&o[2]>0&&/^\d{4}-\d{2}-\d{2}$/.test(o[5]||'')&&Number.isFinite(t)&&t<=Date.now()
+   }
+   if(r.homura||r.state!=='confirmed'||(r.product||r.p)!==p.id||!r.url||!r.condition||/未確認|不明|未記載|未明記/.test(r.condition))return false
    if(r.issue||r.conflict||r.masterStatus==='pending'||!Number.isSafeInteger(o[2])||o[2]<=0||![0,1,2].includes(o[1]))return false
    return (r.acceptance||r.accept)==='accepting'&&t<=checked&&checked<=Date.now()&&checked-t<ttl&&(!r.expiry||checked<r.expiry)
  }

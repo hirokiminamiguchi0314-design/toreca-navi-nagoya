@@ -20,3 +20,19 @@ dialog{border:var(--line);background:#faf5e7;color:#171525;border-radius:12px;wi
 #archiveSearch input[type=search],#archiveSearch button{grid-column:1/-1}
 #archiveSearch label,#archiveSearch input,#archiveSearch~select{min-width:0;max-width:100%;box-sizing:border-box}
 #archiveSearch~.card{overflow-wrap:anywhere;min-width:0}
+.shopBars{display:flex;flex-direction:column;gap:8px;padding:6px 0}
+.shopBarRow{display:flex;flex-direction:column;gap:3px;font-size:12px}
+.shopBarHead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.shopBarName{font-weight:600;color:#271e38;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shopBarVal{font-weight:700;color:#6435ce;white-space:nowrap}
+.shopBarVal.is-ref{color:#7c6d94;font-weight:600}
+.shopBarTrack{height:10px;border-radius:999px;background:#efe9da;overflow:hidden}
+.shopBarFill{height:100%;border-radius:999px;background:linear-gradient(90deg,#8b5cf6,#6435ce)}
+.shopBarFill.is-top{background:linear-gradient(90deg,#ec4899,#6435ce)}
+.shopBarFill.is-ref{background:repeating-linear-gradient(45deg,#c4b5fd,#c4b5fd 6px,#ddd6fe 6px,#ddd6fe 12px)}
+.miniBars{margin-top:6px;display:flex;flex-direction:column;gap:3px}
+.miniBarRow{display:grid;grid-template-columns:minmax(0,110px) 1fr auto;align-items:center;gap:6px;font-size:10px;color:#534760}
+.miniBarTrack{height:6px;border-radius:999px;background:#efe9da;overflow:hidden}
+.miniBarFill{height:100%;border-radius:999px;background:#7c4dff}
+.miniBarFill.is-top{background:#6435ce}
+
