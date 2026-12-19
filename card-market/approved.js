@@ -50,8 +50,8 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  const chips=(k,items)=>'<div class="chips">'+Object.entries(items).sort(([a],[b])=>Number(b==='')-Number(a==='')).map(([v,label])=>`<button type="button" data-key="${k}" data-value="${h(v)}" class="${get(k)===v?'active':''}">${h(label)}</button>`).join('')+'</div>'
  const select=(k,label,items)=>`<select aria-label="${label}" data-key="${k}"><option value="">${label}：すべて</option>${[...new Set(items.filter(Boolean))].sort().map(x=>`<option ${get(k)===x?'selected':''}>${h(x)}</option>`).join('')}</select>`
  const nav=[[1,'⌂','HOME'],[56,'⌕','検索'],[46,'▦','店舗'],[5,'↗','差益'],[7,'▤','在庫']]
- const side='<aside><b></b>'+titles.map((t,i)=>link(route([1,2,3,5,7,12,42,44,46,48,56,57].includes(page)?page:1,{t:title===t?'':t,id:'',set:'',shop:''},true),`<i>0${i+1}</i><span>${['ポケカ','ワンピース','遊戯王','ユニアリ','ＤＢ'][i]}</span>`,title===t?'on':'')).join('')+'</aside>'
- const bottom='<nav>'+nav.map(([n,i,label])=>link(route(n),`<b>${i}</b>${label}`,page===n||page===57&&n===56||page===47&&n===46?'on':'')).join('')+'</nav>'
+ const side='<aside><b></b>'+titles.map((t,i)=>link(route([1,2,3,5,7,8,9,10,11,12,42,44,46,48,56,57].includes(page)?page:1,{t:title===t?'':t,id:'',set:'',shop:''},true),`<i>0${i+1}</i><span>${['ポケカ','ワンピース','遊戯王','ユニアリ','ＤＢ'][i]}</span>`,title===t?'on':'')).join('')+'</aside>'
+ const bottom='<nav>'+nav.map(([n,i,label])=>link(route(n),`<b>${i}</b>${label}`,page===n||(n===7&&[8,9,10,11].includes(page))||page===57&&n===56||page===47&&n===46?'on':'')).join('')+'</nav>'
  const brand=`<div class="flex"><a class="brand" href="${route(1)}">CARD MARKET<sub>TRADING CARD PRICE & INVENTORY</sub></a>${link(route(56),'⌕')}　${link('market-alert.html','♧')}</div>`
  const menu=(n,label)=>link(typeof n==='number'?route(n):n,label,'row')
  function homePrices(){
@@ -684,6 +684,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
    return chips('state',{'':'確定価格のみ',all:'未取得も含む',confirmed:'確定価格あり',reference:'参考価格あり',unknown:'未確認・受付終了',expired:'期限切れ',none:'価格未取得'})+chips('t',{'':'全タイトル',...TITLES})+chips('method',{'':'店頭＋郵送',bring:'店頭のみ',mail:'郵送のみ',unknown:'方法未確認'})+'<div class="chips">'+select('set','収録弾',master.map(setOf))+select('rare','レアリティ',master.map(p=>p.r))+select('cond','状態',master.map(p=>p.cond))+'</div>'
  }
  function stepNav(){
+   if(page>=9&&page<=11&&!archiveMode)return bulkSteps()
    const groups=[[9,11,['カード選択','購入情報','内容確認']],[15,17,['商品選択','売却情報','確認・登録']],[20,25,['商品選択','振り分け','ルート','経費','利益','比較']],[51,53,['商品選択','購入情報','登録確認']]]
    const flow=groups.find(([a,b])=>page>=a&&page<=b)
    if(!flow)return ''
@@ -735,23 +736,35 @@ const invLotPlanned=(inv,id)=>(inv.plans||[]).filter(pl=>pl.status==='active').r
    const refs=uniq([...xb.refs,...xm.refs]).sort((a,b)=>b[2]-a[2]||time(b)-time(a))
    return {xb,xm,valid,refs,vb:valid[0]||null,rb:valid[0]?null:(refs[0]||null)}
  }
+ function invKnown(inv){
+   let knownQty=0,knownCost=0,unknownQty=0
+   for(const l of (inv?.lots||[])){
+     const qty=Math.max(0,(l.qty||0)-(l.sold||0))
+     if(!qty)continue
+     const cost=lotCost(l)-(l.soldCost||0)
+     if(l.unitKnown===false||l.unit==null)unknownQty+=qty
+     else{knownQty+=qty;knownCost+=cost}
+   }
+   return {knownQty,knownCost:Math.round(knownCost),unknownQty,allKnown:unknownQty===0}
+ }
  function invInfo(p){
    const inv=invPeek(p);if(!inv)return null
-   const t=invTotals(inv)
+   const t=invTotals(inv),k=invKnown(inv)
    const b=invBest(p),top=b.vb||b.rb||null,ref=!b.vb&&!!b.rb
-   const unitCost=t.remain>0?Math.round(t.remainCost/t.remain):null
+   const unitCost=k.knownQty>0?Math.round(k.knownCost/k.knownQty):null
    const evalUnit=top?top[2]:null
-   const gainTotal=evalUnit!=null&&t.remain>0?evalUnit*t.remain-t.remainCost:null
-   const gainUnit=evalUnit!=null&&unitCost!=null?evalUnit-unitCost:null
-   const gainRate=gainTotal!=null&&t.remainCost>0?Math.round(gainTotal*100/t.remainCost):null
-   return {inv,t,b,top,ref,unitCost,evalUnit,gainTotal,gainUnit,gainRate}
+   const gainTotal=evalUnit!=null&&t.remain>0&&k.allKnown?evalUnit*t.remain-k.knownCost:null
+   const gainUnit=evalUnit!=null&&unitCost!=null&&k.allKnown?evalUnit-unitCost:null
+   const gainRate=gainTotal!=null&&k.knownCost>0?Math.round(gainTotal*100/k.knownCost):null
+   return {inv,t,k,b,top,ref,unitCost,evalUnit,gainTotal,gainUnit,gainRate}
  }
  function invHero(prods){
-   let qty=0,cost=0,val=0,valCost=0,valQty=0,missing=0,planned=0
+   let qty=0,cost=0,val=0,valCost=0,valQty=0,missing=0,planned=0,unknown=0
    for(const p of prods){
-     const t=invTotals(invPeek(p));qty+=t.remain;cost+=t.remainCost;planned+=t.planned
+     const iv=invPeek(p),t=invTotals(iv),k=invKnown(iv)
+     qty+=t.remain;cost+=k.knownCost;planned+=t.planned;unknown+=k.unknownQty
      const b=invBest(p)
-     if(b.vb&&t.remain>0){val+=t.remain*b.vb[2];valCost+=t.remainCost;valQty+=t.remain}
+     if(b.vb&&t.remain>0&&k.allKnown){val+=t.remain*b.vb[2];valCost+=k.knownCost;valQty+=t.remain}
      else if(t.remain>0)missing+=t.remain
    }
    const gain=valQty?val-valCost:null
@@ -767,7 +780,7 @@ const invLotPlanned=(inv,id)=>(inv.plans||[]).filter(pl=>pl.status==='active').r
        cell(`<span class="invHIco">${invIco.trend}</span>`,'想定利益',gain!=null?`<em class="${gain>0?'':gain<0?'dn':''}">${invSigned(gain)}</em>`:'—',rate!=null?`<small class="invHeroRate">（利益率 ${(rate>0?'+':'')+rate}%）</small>`:'','hot')+
        cell(`<span class="invHIco">${invIco.layers}</span>`,'売却予定数',`${planned.toLocaleString('ja-JP')}<span>点</span>`)+ 
      `</div>`+
-     (missing?`<small class="invHeroNote">確定相場なし ${missing.toLocaleString('ja-JP')}点は評価・利益の対象外 ／ 評価額は${h(invArea())}店頭・全国郵送の最高確定買取（72時間以内）基準</small>`:`<small class="invHeroNote">評価額は${h(invArea())}店頭・全国郵送の最高確定買取（72時間以内）基準</small>`)+ 
+     (missing||unknown?`<small class="invHeroNote">${missing?`確定相場なし ${missing.toLocaleString('ja-JP')}点`:''}${missing&&unknown?' ／ ':''}${unknown?`原価不明 ${unknown.toLocaleString('ja-JP')}点`:''}は評価・利益の対象外 ／ 評価額は${h(invArea())}店頭・全国郵送の最高確定買取（72時間以内）基準</small>`:`<small class="invHeroNote">評価額は${h(invArea())}店頭・全国郵送の最高確定買取（72時間以内）基準</small>`)+ 
    `</div>`
  }
  function invFilters(){
@@ -961,7 +974,7 @@ const invLotPlanned=(inv,id)=>(inv.plans||[]).filter(pl=>pl.status==='active').r
    `</section>`
    const stats=`<div class="black invdStats" data-bg="INVENTORY">`+
      `<div class="invdStat"><small>所持数</small><b>${remain}<span>${unitWord}</span></b></div>`+
-     `<div class="invdStat"><small>取得原価 / ${unitWord}</small><b>${money(info.unitCost)}</b></div>`+
+     `<div class="invdStat"><small>取得原価 / ${unitWord}</small><b>${info.unitCost!=null?money(info.unitCost):'—'}</b></div>`+
      `<div class="invdStat"><small>評価額 / ${unitWord}</small><b>${info.evalUnit!=null?money(info.evalUnit):'—'}</b></div>`+
      `<div class="invdStat"><small>想定利益 / ${unitWord}</small><b class="${info.gainUnit==null?'':info.gainUnit>0?'gain':info.gainUnit<0?'loss':''}">${info.gainUnit!=null?invSigned(info.gainUnit):'—'}</b></div>`+
      `<div class="invdStat accent"><small>想定利益合計</small><b class="${info.gainTotal==null?'':info.gainTotal>0?'gain':info.gainTotal<0?'loss':''}">${info.gainTotal!=null?invSigned(info.gainTotal):'—'}</b></div>`+
@@ -980,8 +993,8 @@ const invLotPlanned=(inv,id)=>(inv.plans||[]).filter(pl=>pl.status==='active').r
          `<span class="invLotDate">${h(String(l.date||'未記録').replaceAll('-','/'))}</span>`+
          `<span class="invLotSrc"><em>${h(l.src||'未入力')}</em></span>`+
          `<span class="invLotQ">${l.qty}</span>`+
-         `<span class="invLotU">${money(l.unit)}</span>`+
-         `<span class="invLotT">${money(lotCost(l))}</span>`+
+         `<span class="invLotU">${l.unitKnown===false?'原価不明':money(l.unit)}</span>`+
+         `<span class="invLotT">${l.unitKnown===false?'—':money(lotCost(l))}</span>`+
          `<span class="invLotR">${rem}${pl>0?`<small>予定${pl}</small>`:''}</span>`+
          `<a class="invLotEdit" href="${h(route(8,{id:p.id,lot:l.id,flow:started()},true))}" aria-label="ロット #${l.id} を編集">${invIco.pencil}</a>`+
        `</div>`+(l.proof?`<div class="invLotProof">${proofView(l.proof)}</div>`:'')
@@ -1541,19 +1554,22 @@ function detail(){
    const profitView=page===6&&!!pick&&!archiveMode
    const invList=page===7&&!archiveMode
    const invView=page===8&&!!pick&&!archiveMode
+   const bulkMode=page>=9&&page<=11&&!archiveMode
    const [name,en]=alertMode?['アラート','MARKET ALERT']:(pages[page]||['抽選・予約管理','LOTTERY & RESERVATION'])
-   document.title=name+' | CARD MARKET'
+   document.title=(bulkMode?'在庫追加':name)+' | CARD MARKET'
    const compact=[2,3,4,5,6,7,8,9,10,11,12,13,14].includes(page)
    const body=page===46&&get('sources')?sourcePanel():archiveMode?archiveRows():workflow(page)??(page===1?home():page===56?searchTop():[43,45,14,4].includes(page)?detail():pages[page]?listings():note('情報未取得'))
-   const header=alertMode?alertHeader():compact?(page===3&&!archiveMode?demandRadarHeader(name,en):profitList?profitRadarHeader(name,en):profitView?profitDetailHeader(name,en):invList?invListHeader():invView?invDetailHeader():page===2||page===3?pageHeader(name,en):`<header class="light"><div class="flex"><button id="back">‹</button><div class="grow"><h1>${h(page===2&&title?TITLES[title]+' ｜ '+name:name)}</h1><strong>${en}</strong></div>${link(route(1),'⌂')}</div></header>`):`<header data-bg="${en}">${brand}<br><div class="flex"><div class="grow"><h1>${name}</h1><strong>${en}</strong><small>${h(query||TITLES[title]||'全タイトル')}　${h((get('region')||'全国')+' ／ '+({bring:'店頭',mail:'郵送',unknown:'方法未確認'}[get('method')]||'全方法'))}</small></div><div class="side"><small>GLOBAL</small>${page>=56?'検索':page>=51||page===7||page===8?'在庫':page===50||page>=15&&page<=28?'売却':page>=32&&page<=40?'抽選':page===46||page===47?'比較':page===44||page===45?'鑑定':'相場'}</div></div></header>`
+   const header=alertMode?alertHeader():compact?(page===3&&!archiveMode?demandRadarHeader(name,en):profitList?profitRadarHeader(name,en):profitView?profitDetailHeader(name,en):invList?invListHeader():invView?invDetailHeader():bulkMode?bkHeader():page===2||page===3?pageHeader(name,en):`<header class="light"><div class="flex"><button id="back">‹</button><div class="grow"><h1>${h(page===2&&title?TITLES[title]+' ｜ '+name:name)}</h1><strong>${en}</strong></div>${link(route(1),'⌂')}</div></header>`):`<header data-bg="${en}">${brand}<br><div class="flex"><div class="grow"><h1>${name}</h1><strong>${en}</strong><small>${h(query||TITLES[title]||'全タイトル')}　${h((get('region')||'全国')+' ／ '+({bring:'店頭',mail:'郵送',unknown:'方法未確認'}[get('method')]||'全方法'))}</small></div><div class="side"><small>GLOBAL</small>${page>=56?'検索':page>=51||page===7||page===8?'在庫':page===50||page>=15&&page<=28?'売却':page>=32&&page<=40?'抽選':page===46||page===47?'比較':page===44||page===45?'鑑定':'相場'}</div></div></header>`
    const detailView=!archiveMode&&!!product&&[2,4,14,43,45].includes(page)
-   const movedMeta=((page===2||page===3||page===5)&&!archiveMode)||profitView||detailView||alertMode||invList||invView
-   app.innerHTML=side+'<main class="'+(page===1?'home':compact?'compact':'')+(page===2||page===3?' spage':'')+(page===3&&!archiveMode?' drpage':'')+(profitList?' prpage':'')+(profitView?' pdpage':'')+(invList?' invpage':'')+(invView?' invdpage':'')+(detailView?' dpage':'')+(alertMode?' alpage':'')+'">'+(page===1?'':header)+stepNav()+(movedMeta?'':'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div>'+historyEntrance())+body+'</main>'+bottom
+   const movedMeta=((page===2||page===3||page===5)&&!archiveMode)||profitView||detailView||alertMode||invList||invView||bulkMode
+   app.innerHTML=side+'<main class="'+(page===1?'home':compact?'compact':'')+(page===2||page===3?' spage':'')+(page===3&&!archiveMode?' drpage':'')+(profitList?' prpage':'')+(profitView?' pdpage':'')+(invList?' invpage':'')+(invView?' invdpage':'')+(bulkMode?' bkpage':'')+(detailView?' dpage':'')+(alertMode?' alpage':'')+'">'+(page===1?'':header)+stepNav()+(movedMeta?'':'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div>'+historyEntrance())+body+'</main>'+bottom
    updateHints()
  }
  function change(k,v){
    const changes={[k]:v};if(archiveMode&&['region','hmethod','htype','origin','t'].includes(k))changes.hshop=null
    if(page===7&&k!=='ip')changes.ip=null
+   if(page===9&&['t','set','rare','cond','cat','sort'].includes(k))changes.pg=null
+   if(page===9&&k==='t')changes.rare=''
    if(app.querySelector('input[type=search]'))changes.q=app.querySelector('input[type=search]').value.trim()
    if(k==='method'&&v==='mail'&&get('method')!=='mail'&&!u.has('chosenRegion')&&page!==47)changes.region=''
    if(k==='region')changes.chosenRegion='1'
@@ -1597,9 +1613,45 @@ function detail(){
    }
    if(b.id==='bulkApply'){
      const f=b.closest('form')
-     if(!f.common.value)return
-     f.querySelectorAll('[data-bulk]').forEach(el=>{el.value=f.common.value})
-     Object.assign(draft,Object.fromEntries(new FormData(f)));sessionStorage.setItem(draftKey,JSON.stringify(draft));return
+     if(!f)return
+     const eff=Object.fromEntries(new FormData(f))
+     Object.assign(draft,{bdate:eff.bdate||'',bsrc:eff.bsrc||'',bunit:eff.bunit??'',bstate:eff.bstate||''})
+     for(const id of bkChosenIds()){
+       if(draft.bdate)draft['d'+id]=draft.bdate
+       if(draft.bsrc)draft['s'+id]=draft.bsrc
+       if(String(draft.bunit??'')!=='')draft['u'+id]=draft.bunit
+       if(draft.bstate)draft['st'+id]=draft.bstate
+     }
+     try{sessionStorage.setItem(draftKey,JSON.stringify(draft))}catch{}
+     const y=scrollY;render();scrollTo(0,y)
+     return
+   }
+   if(d.bkstep){
+     e.preventDefault()
+     const id=d.bkid,delta=Number(d.bkstep)
+     const inp=app.querySelector('[name="q'+id+'"]')
+     if(!inp)return
+     const next=Math.max(1,Math.round(Number(inp.value)||1)+delta)
+     inp.value=String(next);draft['q'+id]=String(next)
+     try{sessionStorage.setItem(draftKey,JSON.stringify(draft))}catch{}
+     return
+   }
+   if('bkclear'in d||'bkclearfields'in d){
+     e.preventDefault()
+     for(const id of bkChosenIds())for(const k of ['q','u','d','s','st','ex'])delete draft[k+id]
+     if('bkclear'in d){draft.chosenIds=[];delete draft.lines}
+     if('bkclearfields'in d){delete draft.bdate;delete draft.bsrc;delete draft.bunit;delete draft.bstate}
+     try{sessionStorage.setItem(draftKey,JSON.stringify(draft))}catch{}
+     const y=scrollY;render();scrollTo(0,y)
+     return
+   }
+   if('bkclearall'in d){
+     e.preventDefault()
+     for(const id of bkChosenIds())for(const k of ['q','u','d','s','st','ex'])delete draft[k+id]
+     draft.chosenIds=[];delete draft.lines;delete draft.proof
+     try{sessionStorage.removeItem(draftKey);sessionStorage.removeItem('cm44-flow-9')}catch{}
+     location.assign(route(9,{flow:null},true))
+     return
    }
    if(d.star){const f=favorites();if(f.has(d.star))f.delete(d.star);else f.add(d.star);localStorage.setItem(prefKey,JSON.stringify([...f]));render();return}
    if(b.id==='csv'){exportStock();return}
@@ -1756,11 +1808,11 @@ function detail(){
    check(Number.isSafeInteger(id)&&!inv.lots.some(l=>l.id===id),'ロット番号要確認')
    const certs=(line.cert||'').trim().split(/\s+/).filter(Boolean)
    check(!Object.values(db.inv).some(v=>v.lots.some(l=>l.certs?.some(k=>certs.includes(k)))),'登録済みの鑑定番号です')
-   const lot={proof:line.proof,certs,id,seq:id,date:line.date,qty:num(line.qty,1),unit:num(line.unit),extra:num(line.extra),src:line.src,sold:0,soldCost:0,memo:line.memo||'',receipt:line.receipt||'',fees:line.fees}
+   const lot={proof:line.proof,certs,id,seq:id,date:line.date,qty:num(line.qty,1),unit:line.unit==null?null:num(line.unit),extra:num(line.extra),src:line.src,sold:0,soldCost:0,memo:line.memo||'',receipt:line.receipt||'',fees:line.fees}
    num(lotCost(lot))
    inv.lots.push(lot);inv.history.unshift({t:todayISO(),text:'購入ロット #'+id+' を登録'})
  }
- async function save(update,next){
+ async function save(update,next,opts={}){
    check(navigator.locks,'排他制御を利用できないため保存を保留しました')
    await navigator.locks.request(preview,()=>{
      check(localStorage.getItem(preview)===snapshot&&localStorage.getItem('cm-inv-v1')===source,'別画面で更新されました。再読み込みしてください')
@@ -1771,7 +1823,9 @@ function detail(){
      check(token&&!db.operations.includes(token),'登録済み、または手順が無効です')
      update(db)
      db.operations.push(token)
-     localStorage.setItem(preview,JSON.stringify(db))
+     const out=JSON.stringify(db)
+     localStorage.setItem(preview,out)
+     if(opts.real)localStorage.setItem('cm-inv-v1',out)
      sessionStorage.removeItem(draftKey)
      location.replace(route(next))
    })
@@ -1779,26 +1833,328 @@ function detail(){
  Object.assign(pages,{8:['在庫詳細','INVENTORY DETAIL'],9:['収録弾一括登録','BULK ENTRY'],10:['収録弾一括登録','BULK ENTRY'],11:['登録内容確認','BULK ENTRY'],15:['すぐ売却','SELL NOW'],16:['すぐ売却','SELL NOW'],17:['すぐ売却','SELL NOW'],18:['売却先比較','SELL COMPARISON'],19:['比較結果','SELL COMPARISON'],26:['売却履歴','SELL HISTORY'],27:['売却詳細','SELL DETAIL'],28:['売却集計','SELL SUMMARY'],48:['PRICE RADAR','PRICE RADAR TOP'],49:['価格変動詳細','PRICE RADAR DETAIL'],50:['売却管理','SELL MANAGEMENT'],51:['在庫個別登録','STOCK ENTRY'],52:['在庫個別登録','STOCK ENTRY'],53:['在庫個別登録','STOCK ENTRY']})
  ;['複数店舗売却','店舗振り分け','売却ルート確認','経費設定','利益確認','プラン比較'].forEach((name,i)=>pages[20+i]=[name,'MULTI STORE SELL'])
  ;['抽選・予約','抽選・予約詳細','自分の抽選・予約','手動登録','予約詳細','支払予定','カレンダー','購入・受取','抽選・予約設定'].forEach((name,i)=>pages[32+i]=[name,'LOTTERY & RESERVATION'])
+// ===== BULK REGISTER (cm=9/10/11) : ideal design =====
+let bkTopCache=new Map(), bkSetIdxCache=new Map()
+addEventListener('cm-shared-prices',()=>{bkTopCache=new Map()})
+const bkNorm=x=>String(x||'').normalize('NFKC').toLowerCase().replace(/\s+/g,'')
+const bkTitle=()=>title||'pokemon'
+const bkRar=r=>{const v=String(r||'').trim();return (!v||v==='未確認'||/[\/\s]/.test(v))?'':v}
+const bkCode=p=>{const c=String(p.c||'');const sc=String(p.setCode||'');return sc&&c.toLowerCase().startsWith(sc.toLowerCase()+' ')?c.slice(sc.length+1):c||'No.未確認'}
+const bkPageSize=12
+function bkTop(p){
+  if(!p)return {v:null,r:null}
+  if(bkTopCache.has(p.id))return bkTopCache.get(p.id)
+  const uniq=a=>a.filter((o,i)=>a.indexOf(o)===i)
+  let res={v:null,r:null}
+  if(!p.masterOnly&&(p.o||[]).length){
+    const xb=R3Prices.offers(p,{area:'愛知',method:'bring'})
+    const xm=R3Prices.offers(p,{method:'mail',area:''})
+    const valid=uniq([...xb.valid,...xm.valid]).sort((a,b)=>b[2]-a[2]||time(b)-time(a))
+    const refs=uniq([...xb.refs,...xm.refs]).sort((a,b)=>b[2]-a[2]||time(b)-time(a))
+    res={v:valid[0]||null,r:valid[0]?null:(refs[0]||null)}
+  }
+  bkTopCache.set(p.id,res);return res
+}
+function bkSetList(t){
+  if(bkSetIdxCache.has(t))return bkSetIdxCache.get(t)
+  const m=new Map()
+  for(const p of P){
+    if(p.y!=='single'||p.t!==t)continue
+    const s=setOf(p);if(!s)continue
+    let o=m.get(s)
+    if(!o){o={name:s,count:0,rel:''};m.set(s,o)}
+    o.count++
+    const rel=p.rel||released(p)||''
+    if(rel>o.rel)o.rel=rel
+  }
+  const arr=[...m.values()].sort((a,b)=>String(b.rel).localeCompare(String(a.rel))||b.count-a.count||a.name.localeCompare(b.name,'ja'))
+  bkSetIdxCache.set(t,arr);return arr
+}
+const bkSetCards=(t,set)=>P.filter(p=>p.y==='single'&&p.t===t&&setOf(p)===set)
+function bkSetArt(setName,cards){
+  const cat=window.pokemonBoxCatalog||{}
+  const n=bkNorm(setName)
+  const codes=new Set(cards.map(p=>bkNorm(p.setCode)).filter(Boolean))
+  for(const [k,v] of Object.entries(cat)){
+    if(!v||!v.boxImage)continue
+    const kk=bkNorm(k)
+    if(kk===n||codes.has(bkNorm(v.set))||(n.length>2&&(n.includes(kk)||kk.includes(n))))return v.boxImage
+  }
+  const box=P.find(p=>p.y==='box'&&p.priorityImage&&bkNorm(p.n).includes(n))
+  if(box)return box.priorityImage
+  return cards.find(p=>p.priorityImage)?.priorityImage||''
+}
+const bkQtyOf=id=>{const v=Math.round(Number(draft['q'+id]));return Number.isSafeInteger(v)&&v>0?v:1}
+const bkChosenIds=()=>(draft.chosenIds||[]).filter((id,i,a)=>byId.has(id)&&a.indexOf(id)===i)
+function bkSelInfo(){const ids=bkChosenIds();return {ids,n:ids.length,q:ids.reduce((s,id)=>s+bkQtyOf(id),0)}}
+function bkSyncSel(){
+  if(page!==9)return
+  const {n,q}=bkSelInfo()
+  for(const el of app.querySelectorAll('[data-bkselcount]'))el.textContent='選択中：'+n+'件（合計'+q+'枚）'
+  for(const el of app.querySelectorAll('.bkCard')){const cb=el.querySelector('input[name="chosen"]');if(cb)el.classList.toggle('on',cb.checked)}
+  const cta=app.querySelector('.bkCta');if(cta)cta.disabled=n===0
+}
+function bkHeader(){
+  return `<header class="light singleHead invHead bkHead">`+
+    `<div class="shRow"><button id="back" class="shBack" aria-label="戻る">‹</button>`+
+      `<div class="shTtl invTtl bkTtl"><h1>在庫追加<small class="bkKakko">（収録弾から一括登録）</small></h1><span class="bkEn">BULK REGISTER</span></div>`+
+      `<a class="shHome" href="${h(route(1))}" aria-label="HOME">${prHomeSvg}</a></div>`+
+    `<div class="shSub invSub bkSub"><small>収録弾のカード一覧から、複数カードを選択して<br>まとめて在庫に登録できます</small></div>`+
+  `</header>`
+}
+function bulkSteps(){
+  const defs=[['STEP1','収録弾・カード選択'],['STEP2','購入情報入力'],['STEP3','登録内容確認']]
+  const cur=page-8
+  return `<ol class="bkSteps">`+defs.map(([st,label],i)=>{
+    const n=i+1
+    const state=n<cur?'done':n===cur?'cur':'todo'
+    const sub=n<cur?'済':n>cur?'未完了':(cur===2?'入力中':'')
+    return `<li class="bkStep ${state}">`+
+      `<i class="bkStepNo">${n<cur||(n===cur&&n===1)?'✓':n}</i>`+
+      `<span class="bkStepT"><b>${st}</b>${h(label)}${sub?`<small>${sub}</small>`:''}</span>`+
+    `</li>`
+  }).join('')+`</ol>`
+}
+const bkModeTabs=()=>`<div class="bkMode">`+
+  `<a href="${h(route(51))}">✓ 個別登録</a>`+
+  `<a class="on" href="${h(route(9,{},true))}">✓ 収録弾から一括登録</a>`+
+`</div>`
+function bkPager(total,cur){
+  const pages=Math.ceil(total/bkPageSize)
+  if(pages<=1)return ''
+  const href=n=>route(9,{pg:n===1?null:String(n)},true)
+  const nums=[]
+  for(let n=1;n<=pages;n++){
+    if(n===1||n===pages||Math.abs(n-cur)<=1)nums.push(n)
+    else if(nums[nums.length-1]!=='…')nums.push('…')
+  }
+  return `<div class="bkPager">`+
+    (cur>1?`<a href="${h(href(cur-1))}" aria-label="前のページ">‹</a>`:'<span class="off">‹</span>')+
+    nums.map(n=>n==='…'?'<span class="dots">…</span>':`<a href="${h(href(n))}" class="${n===cur?'on':''}"${n===cur?' aria-current="page"':''}>${n}</a>`).join('')+
+    (cur<pages?`<a href="${h(href(cur+1))}" aria-label="次のページ">›</a>`:'<span class="off">›</span>')+
+  `</div>`
+}
+function bulkStep1(){
+  const t=bkTitle(), sets=bkSetList(t)
+  const tabs=bkModeTabs()
+  if(!sets.length)return tabs+note('このタイトルの収録弾データは未登録です。')
+  const curSet=(get('set')&&sets.find(s=>s.name===get('set')))||sets[0]
+  const setName=curSet.name
+  const all=bkSetCards(t,setName)
+  const rarCount=new Map();for(const p of all){const r=bkRar(p.r);if(r)rarCount.set(r,(rarCount.get(r)||0)+1)}
+  const rareOrder=['SAR','SR','AR','UR','RR','R','U','C','MUR','MA','ACE']
+  const rarKeys=[...rarCount.keys()].sort((a,b)=>{const ia=rareOrder.indexOf(a),ib=rareOrder.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib)||rarCount.get(b)-rarCount.get(a)||a.localeCompare(b)})
+  const catOf=p=>String(p.category||'').trim()
+  const catCount=new Map();for(const p of all){const c=catOf(p);catCount.set(c,(catCount.get(c)||0)+1)}
+  const catOrder=['ポケモン','トレーナーズ','グッズ','サポート','スタジアム','エネルギー']
+  const catKeys=[...catCount.keys()].sort((a,b)=>{const ia=catOrder.indexOf(a),ib=catOrder.indexOf(b);return (ia<0?90:ia)-(ib<0?90:ib)||catCount.get(b)-catCount.get(a)})
+  const rare=get('rare'),cat=get('cat')
+  let cards=all.slice()
+  if(rare)cards=cards.filter(p=>p.r===rare)
+  if(cat)cards=cards.filter(p=>(cat==='__none__'?catOf(p)==='':catOf(p)===cat))
+  if(query){
+    const words=query.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean)
+    cards=cards.filter(p=>words.every(w=>searchHit(p,w)||String(p.c||'').toLowerCase().includes(w)||String(p.n||'').toLowerCase().includes(w)))
+  }
+  const numOf=p=>{const m=String(p.c||'').replace(/^[A-Za-z0-9]+ /,'').match(/^(\d+)/);return m?Number(m[1]):99999}
+  const sort=get('sort')||''
+  if(sort==='name')cards.sort((a,b)=>a.n.localeCompare(b.n,'ja')||numOf(a)-numOf(b))
+  else if(sort==='price')cards.sort((a,b)=>{const bv=bkTop(b),av=bkTop(a);return (bv.v?bv.v[2]:bv.r?bv.r[2]:-1)-(av.v?av.v[2]:av.r?av.r[2]:-1)||numOf(a)-numOf(b)})
+  else if(sort==='numd')cards.sort((a,b)=>numOf(b)-numOf(a)||String(a.c).localeCompare(String(b.c)))
+  else cards.sort((a,b)=>numOf(a)-numOf(b)||String(a.c).localeCompare(String(b.c))||a.n.localeCompare(b.n,'ja'))
+  const total=cards.length
+  const pages=Math.max(1,Math.ceil(total/bkPageSize))
+  const cur=Math.min(pages,Math.max(1,Number(get('pg'))||1))
+  const rows=cards.slice((cur-1)*bkPageSize,cur*bkPageSize)
+  const chosen=new Set(bkChosenIds())
+  const sel=bkSelInfo()
+  const art=bkSetArt(setName,all)
+  const rarSummary=rarKeys.slice(0,4).map(r=>h(r)+' '+rarCount.get(r)).join(' / ')
+  const titleSel=`<select data-key="t" aria-label="タイトル">`+titles.map(k=>`<option value="${h(k)}" ${k===t?'selected':''}>${h(TITLES[k])}</option>`).join('')+`</select>`
+  const setSel=`<select data-key="set" aria-label="収録弾">`+sets.map(s=>`<option value="${h(s.name)}" ${s.name===setName?'selected':''}>${h(s.name)}（全${s.count}種）</option>`).join('')+`</select>`
+  const rareChips=chips('rare',{'':'すべて',...Object.fromEntries(rarKeys.map(r=>[r,r]))})
+  const catSel=`<label class="bkMini"><small>タイプ</small><select data-key="cat" aria-label="タイプ">`+[['','すべて'],...catKeys.map(c=>[c===''?'__none__':c,c===''?'未確認':c])].map(([v,l])=>`<option value="${h(v)}" ${(cat||'')===v?'selected':''}>${h(l)}</option>`).join('')+`</select></label>`
+  const sortSel=`<label class="bkMini"><small>並び替え</small><select data-key="sort" aria-label="並び替え">`+[['','カード番号▲'],['numd','カード番号▼'],['price','最高買取順'],['name','カード名順']].map(([v,l])=>`<option value="${v}" ${sort===v?'selected':''}>${h(l)}</option>`).join('')+`</select></label>`
+  const grid=rows.map(p=>{
+    const on=chosen.has(p.id)
+    const pos=positions.get(p),img=p.priorityImage||(IMG[pos]&&'assets/img/'+IMG[pos])
+    const iv=invPeek(p),own=iv?invTotals(iv).remain:0
+    const top=bkTop(p)
+    const price=top.v?'最高買取 '+money(top.v[2]):top.r?'参考 '+money(top.r[2]):'最高買取 —'
+    return `<label class="bkCard${on?' on':''}">`+
+      `<input type="checkbox" name="chosen" value="${h(p.id)}" ${on?'checked':''} aria-label="${h(p.n)} を選択">`+
+      `<span class="bkImg">${img?`<img loading="lazy" src="${h(img)}" alt="">`:`<span class="art">画像なし</span>`}</span>`+
+      `<span class="bkNo">${h(bkCode(p))}</span>`+
+      `<b class="bkName">${h(p.n)}</b>`+
+      (bkRar(p.r)?`<em class="bkRar">${h(bkRar(p.r))}</em>`:'')+
+      `<small class="bkPrice">${price}</small>`+
+      `<small class="bkOwn">所持 ${own}枚</small>`+
+    `</label>`
+  }).join('')||`<p class="bkEmpty">該当するカードがありません</p>`
+  return tabs+
+    `<div class="bkSels">`+
+      `<label class="bkSel"><small>タイトル</small>${titleSel}</label>`+
+      `<label class="bkSel"><small>収録弾（パック・シリーズ）</small>${setSel}</label>`+
+    `</div>`+
+    `<section class="black bkHero" data-bg="BULK REGISTER">`+
+      `<div class="bkHeroImg">${art?`<img src="${h(art)}" alt="">`:'<span class="art">パック</span>'}</div>`+
+      `<div class="bkHeroInfo"><h2 class="bkHeroName">${h(setName)}</h2>`+
+        `<div class="bkHeroMeta"><span><small>発売日</small><b>${h(curSet.rel?curSet.rel.replaceAll('-','/'):'未確認')}</b></span>`+
+        `<span><small>収録枚数</small><b>全${all.length}種</b></span></div>`+
+        (rarSummary?`<small class="bkHeroRar">${rarSummary} など</small>`:'')+
+      `</div></section>`+
+    rareChips+
+    `<div class="bkFilterRow">${catSel}${sortSel}<form class="sSearch bkSearch" role="search"><span class="sIco" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><input type="search" aria-label="検索" placeholder="カード名・番号で検索" value="${h(query)}"></form></div>`+
+    `<div class="bkListHead"><b>全${total}件</b><span data-bkselcount>選択中：${sel.n}件（合計${sel.q}枚）</span><button type="button" class="bkClear" data-bkclear>選択クリア</button></div>`+
+    `<form class="flow bkForm">`+
+      `<div class="bkGrid">${grid}</div>`+
+      bkPager(total,cur)+
+      `<div class="bkDock"><div class="bkBar"><span class="bkBarIco" aria-hidden="true">✓</span><span data-bkselcount>選択中：${sel.n}件（合計${sel.q}枚）</span><button type="button" class="bkClear on" data-bkclear>選択クリア</button></div>`+
+      `<button type="submit" class="bkCta" ${sel.n===0?'disabled':''}>次へ：購入情報入力 <span aria-hidden="true">→</span></button></div>`+
+    `</form>`
+}
+let bkSrcCache=null
+function bkSrcDatalist(){
+  if(!bkSrcCache){
+    const base=['自宅在庫','メルカリ','ヤフオク','フリマ','ポケモンセンター','ホビーステーション','楽天','Amazon']
+    bkSrcCache=[...new Set([...base,...SHOPS.map(s=>s[0])])]
+  }
+  return `<datalist id="bkSrcList">`+bkSrcCache.map(s=>`<option value="${h(s)}"></option>`).join('')+`</datalist>`
+}
+const bkStateOpts=cur=>{const list=['未確認','美品','微傷','傷あり'];const all=list.includes(cur)?list:[cur,...list];return all.map(s=>`<option ${cur===s?'selected':''}>${h(s)}</option>`).join('')}
+function bulkStep2(){
+  const sel=bkSelInfo(),ids=sel.ids
+  if(!sel.n)return note('商品が選択されていません。')+menu(route(9,{flow:get('flow')}),'収録弾・カード選択へ戻る')
+  const drafts=ids.map(id=>byId.get(id))
+  const val=(k,id,def='')=>{const v=draft[k+id];return v===undefined||v===null?def:v}
+  const thumbs=drafts.slice(0,4).map(p=>{const pos=positions.get(p),img=p.priorityImage||(IMG[pos]&&'assets/img/'+IMG[pos]);return img?`<img loading="lazy" src="${h(img)}" alt="">`:''}).join('')
+  const picked=ids.map(id=>{const p=byId.get(id);return `<li><span>${h(p.n)}</span><b>${bkQtyOf(id)}枚</b></li>`}).join('')
+  const bstate=draft.bstate??'美品'
+  const lines=drafts.map(p=>{
+    const id=p.id
+    const qty=val('q',id,'1'),date=val('d',id,todayISO()),src=val('s',id,''),unit=val('u',id,''),st=val('st',id,'未確認'),ex=val('ex',id,'')
+    const pos=positions.get(p),img=p.priorityImage||(IMG[pos]&&'assets/img/'+IMG[pos])
+    return `<article class="bkLine">`+
+      `<div class="bkLineTop">`+
+        `<span class="bkLineImg">${img?`<img loading="lazy" src="${h(img)}" alt="">`:'<span class="art">画像なし</span>'}</span>`+
+        `<div class="bkLineMain">`+
+          `<b>${h(p.n)}</b>`+
+          `<div class="bkLineSub"><small>${h(bkCode(p))}</small>${bkRar(p.r)?`<em class="bkRar">${h(bkRar(p.r))}</em>`:''}</div>`+
+          `<div class="bkQtyRow"><small>枚数</small>`+
+            `<button type="button" data-bkstep="-1" data-bkid="${h(id)}" aria-label="枚数を減らす">−</button>`+
+            `<input name="q${h(id)}" type="number" inputmode="numeric" min="1" step="1" value="${h(qty)}" aria-label="${h(p.n)} の枚数">`+
+            `<button type="button" data-bkstep="1" data-bkid="${h(id)}" aria-label="枚数を増やす">＋</button>`+
+          `</div>`+
+        `</div>`+
+      `</div>`+
+      `<div class="bkFields">`+
+        `<label>購入日<input name="d${h(id)}" type="date" value="${h(date)}"></label>`+
+        `<label>購入先<input name="s${h(id)}" type="text" list="bkSrcList" placeholder="選択" value="${h(src)}"></label>`+
+        `<label>取得単価<span class="bkYen"><i>¥</i><input name="u${h(id)}" type="number" inputmode="numeric" min="0" step="1" placeholder="未入力" value="${h(unit)}"></span></label>`+
+        `<label>状態<select name="st${h(id)}">${bkStateOpts(st)}</select></label>`+
+      `</div>`+
+      `<label class="bkExRow">経費（任意）<span class="bkYen"><i>¥</i><input name="ex${h(id)}" type="number" inputmode="numeric" min="0" step="1" placeholder="0" value="${h(ex)}"></span></label>`+
+    `</article>`
+  }).join('')
+  return `<form class="flow bkForm">`+
+    `<div class="bkChosen"><div class="bkChosenRow">`+
+      `<span class="bkChosenIco" aria-hidden="true">▤</span>`+
+      `<div class="bkChosenL"><small>選択中のカード</small><b>${sel.n}件 <span>合計 ${sel.q}枚</span></b></div>`+
+      `<div class="bkThumbs">${thumbs}</div>`+
+    `</div><details class="bkPick"><summary>内訳を見る ›</summary><ul>${picked}</ul></details></div>`+
+    `<section class="bkBulk">`+
+      `<h3 class="bkSect"><span class="bkSectIco" aria-hidden="true">⛁</span>一括入力<small>（選択中の${sel.n}件に同じ内容を設定）</small></h3>`+
+      `<div class="bkBulkGrid">`+
+        `<label>購入日<input name="bdate" type="date" value="${h(draft.bdate||'')}"></label>`+
+        `<label>購入先<input name="bsrc" type="text" list="bkSrcList" placeholder="選択してください" value="${h(draft.bsrc||'')}"></label>`+
+        `<label>購入単価<span class="bkYen"><i>¥</i><input name="bunit" type="number" inputmode="numeric" min="0" step="1" placeholder="例: 12000（任意）" value="${h(draft.bunit??'')}"></span></label>`+
+        `<label>状態<select name="bstate">${['美品','微傷','傷あり','未確認'].map(s=>`<option ${bstate===s?'selected':''}>${s}</option>`).join('')}</select></label>`+
+      `</div>`+
+      `<button type="button" id="bulkApply" class="bkApply">✓ 一括反映</button>`+
+    `</section>`+
+    `<div class="bkNote"><b>補足</b><ul><li>購入先はシングルの仕入れ先です</li><li>購入単価が未入力のカードは「原価不明」として登録します</li><li>状態・購入日・購入先は後から個別に編集できます</li></ul></div>`+
+    `<div class="bkEditHead"><h3>個別編集<small>（${sel.n}件）</small></h3><button type="button" class="bkClear" data-bkclearfields>🗑 全てクリア</button></div>`+
+    lines+
+    bkSrcDatalist()+
+    `<footer class="bkFoot"><button type="button" id="back" class="bkBack">‹ 戻る</button><button type="submit" class="cta bkNext">次へ：登録内容確認 ›</button></footer>`+
+  `</form>`
+}
+function bulkStep3(){
+  const lines=draft.lines||[]
+  if(!lines.length)return note('登録内容がありません。')+menu(route(9,{flow:get('flow')}),'収録弾・カード選択へ戻る')
+  const items=lines.map(l=>({l,p:byId.get(l.id),top:bkTop(byId.get(l.id))})).filter(x=>x.p)
+  if(!items.length)return note('商品照合保留のため登録できません。')+menu(route(9,{flow:get('flow')}),'収録弾・カード選択へ戻る')
+  const totalQty=sum(lines,l=>l.qty)
+  const known=items.filter(x=>x.l.unitKnown!==false)
+  const unknownQty=sum(items.filter(x=>x.l.unitKnown===false),x=>x.l.qty)
+  const costKnown=sum(known,x=>x.l.qty*x.l.unit+(x.l.extra||0))
+  const extraTotal=sum(lines,l=>l.extra||0)
+  const priced=items.filter(x=>x.top.v)
+  const takeTotal=sum(priced,x=>x.l.qty*x.top.v[2])
+  const pricedKnown=priced.filter(x=>x.l.unitKnown!==false)
+  const profitKnown=pricedKnown.length?sum(pricedKnown,x=>x.l.qty*x.top.v[2]-(x.l.qty*x.l.unit+(x.l.extra||0))):null
+  const sets=[...new Set(items.map(x=>setOf(x.p)).filter(Boolean))]
+  const setLabel=sets.length===1?sets[0]:sets.length>1?sets.length+'収録弾':'収録弾未確認'
+  const art=sets.length===1?bkSetArt(sets[0],items.map(x=>x.p)):(items.find(x=>x.p.priorityImage)?.p.priorityImage||'')
+  const noPrice=items.length-priced.length
+  const rows=items.map(({l,p})=>{
+    const pos=positions.get(p),img=p.priorityImage||(IMG[pos]&&'assets/img/'+IMG[pos])
+    const unknown=l.unitKnown===false
+    return `<article class="bkCfm">`+
+      `<span class="bkCfmChk" aria-hidden="true">✓</span>`+
+      `<span class="bkCfmImg">${img?`<img loading="lazy" src="${h(img)}" alt="">`:'<span class="art">画像なし</span>'}</span>`+
+      `<div class="bkCfmMain">`+
+        `<div class="bkCfmTop"><b>${h(p.n)}</b><small>${h(bkCode(p))}</small>${bkRar(p.r)?`<em class="bkRar">${h(bkRar(p.r))}</em>`:''}</div>`+
+        `<div class="bkCfmMeta">`+
+          `<span><small>枚数</small><b>${l.qty}</b></span>`+
+          `<span><small>購入日</small><b>${h(String(l.date||'').replaceAll('-','/')||'—')}</b></span>`+
+          `<span><small>購入先</small><b>${h(l.src||'未入力')}</b></span>`+
+          `<span><small>状態</small><b>${h(l.memo||'未確認')}</b></span>`+
+        `</div>`+
+        (l.extra>0?`<small class="bkCfmEx">経費 ${money(l.extra)}</small>`:'')+
+      `</div>`+
+      `<div class="bkCfmR">${unknown?'<em class="bkUnknown">原価不明</em>':`<small>小計</small><b>${money(l.qty*l.unit+(l.extra||0))}</b>`}</div>`+
+    `</article>`
+  }).join('')
+  return `<form class="flow bkForm">`+
+    `<section class="black bkHero bkHeroCfm" data-bg="BULK REGISTER">`+
+      `<div class="bkHeroImg">${art?`<img src="${h(art)}" alt="">`:'<span class="art">パック</span>'}</div>`+
+      `<div class="bkHeroInfo">`+
+        `<small class="bkHeroKicker">登録内容確認</small>`+
+        `<span class="bkHeroEn">CONFIRM</span>`+
+        `<h2 class="bkHeroName sm">${h(setLabel)}</h2>`+
+        `<div class="bkHeroStats"><div><small>選択カード数</small><b>${items.length}<span>件</span></b></div><div><small>登録枚数合計</small><b>${totalQty}<span>枚</span></b></div></div>`+
+      `</div>`+
+    `</section>`+
+    `<div class="bkSumHead"><h2>登録予定の内訳</h2><span>SUMMARY</span></div>`+
+    `<div class="bkStats">`+
+      `<div class="bkStat"><i class="bkStatIco" aria-hidden="true">⛁</i><small>取得原価合計<em>（入力済みのみ）</em></small><b>${money(costKnown)}</b></div>`+
+      `<div class="bkStat"><i class="bkStatIco" aria-hidden="true">ⓘ</i><small>原価不明</small><b>${unknownQty}<span>枚</span></b></div>`+
+      `<div class="bkStat"><i class="bkStatIco" aria-hidden="true">▥</i><small>想定買取額<em>（最高買取基準）</em></small><b>${priced.length?money(takeTotal):'—'}</b></div>`+
+      `<div class="bkStat"><i class="bkStatIco" aria-hidden="true">↗</i><small>想定利益<em>（入力済みのみ）</em></small><b class="${profitKnown==null?'':profitKnown>0?'gain':profitKnown<0?'loss':''}">${profitKnown==null?'—':invSigned(profitKnown)}</b></div>`+
+    `</div>`+
+    `<div class="bkSumFoot"><span>経費合計 <b>${money(extraTotal)}</b></span><span>買取価格未取得 <b>${noPrice}件</b></span></div>`+
+    `<div class="bkCfmHead"><b>確認リスト <span>${items.length}件</span></b><small>内容をご確認の上、一括で登録します</small></div>`+
+    rows+
+    `<div class="bkNote"><b>補足</b><ul><li>原価不明は利益確定に含めない</li><li>状態・購入日・購入先は後から個別編集可能</li><li>想定買取額は最高確定買取（72時間以内・愛知店頭／全国郵送）基準</li></ul></div>`+
+    `<label class="bkProof">レシート・証憑（任意）<input id="proofFile" type="file" accept="image/jpeg,image/png,image/heic,image/heif,image/webp"></label>`+
+    `<small class="bkProofNote">原本はこの端末のブラウザに保存します。画像の内容は手動で確認してください。</small>`+
+    proofView(draft.proof)+
+    `<footer class="bkFoot bkFoot3"><button type="button" id="back" class="bkBack">‹ 戻る</button><button type="button" class="bkGhost" data-bkclearall>選択内容をクリア</button><button type="submit" class="cta bkSubmit">＋ 一括で在庫に登録</button></footer>`+
+  `</form>`
+}
  function workflow(n){
    if(n===2&&product)return detail()
    if(n===5||n===6)return margins(n)
    if(n>=32&&n<=40)return reservation(n)
    if(n===48||n===49)return n===49&&!pick?alertPage():radar(n)
-   if(n===9&&get('set')){
-     const items=P.filter(p=>p.y==='single'&&setOf(p)===get('set')&&(!title||title===p.t))
-     return form(bar(1,get('set'))+card(items.map(p=>'<label class="row"><input type="checkbox" name="chosen" value="'+h(p.id)+'" '+(draft.chosenIds?.includes(p.id)?'checked':'')+'> '+h(p.n+' '+p.c+' '+p.r)+'</label>').join('')),'購入情報へ')
-   }
-   if(n===51||n===9){
+   if(n===9)return bulkStep1()
+   if(n===10)return bulkStep2()
+   if(n===11)return bulkStep3()
+   if(n===51){
      const hits=P.filter(match)
-     const rows=n===9?[...new Set(hits.filter(p=>p.y==='single').map(setOf).filter(Boolean))]:hits
-     return fields()+bar(1,n===9?'収録弾選択':'商品選択')+card(rows.slice(0,limit).map(x=>n===9?menu(go(9,{set:x}),h(x)):menu(go(52,{id:x.id}),h([x.n,x.c,x.r,x.cond,x.g].join(' '))+' ›')).join(''))+more(rows.length)
+     return fields()+bar(1,'商品選択')+card(hits.slice(0,limit).map(x=>menu(go(52,{id:x.id}),h([x.n,x.c,x.r,x.cond,x.g].join(' '))+' ›')).join(''))+more(hits.length)
    }
-   if(n===10){
-     const rows=(draft.chosenIds||[]).map(id=>byId.get(id)).filter(Boolean)
-     if(!rows.length)return note('商品を選択してください')
-     return form(bar(1,'一括入力')+card(input('date','購入日','date',todayISO())+input('src','購入先','text')+input('common','共通単価','number','',0,false)+'<button id="bulkApply" type="button">一括反映</button>')+bar(2,'個別編集')+rows.map(p=>card('<b>'+h(p.n+' '+p.c+' '+p.r)+'</b><div class="grid">'+input('q'+p.id,'数量','number',1,1)+input('u'+p.id,'単価').replace('<input ','<input data-bulk ')+'</div>'+input('src'+p.id,'購入先（共通と異なる場合）','text','',0,false)+input('date'+p.id,'購入日（共通と異なる場合）','date','',0,false)+input('memo'+p.id,'状態メモ','text',p.cond,0,false))).join(''),'登録内容確認')
-   }
-   if(n===11)return batchSummary()
    if([8,52,53].includes(n)&&!pick)return note('商品未照合・登録保留')
    if(n===8)return inventoryDetail(pick)
    if(n===52&&get('rid')&&!draft.receiptKey)return note('予約詳細から受取手続きを開始してください')
@@ -2372,13 +2728,40 @@ function detail(){
      },7)
      if(n===9){
        d.chosenIds=new FormData(form).getAll('chosen')
-       check(d.chosenIds.length,'商品を選択してください');step(10)
+       check(d.chosenIds.length,'商品を選択してください')
+       const oldKey=draftKey
+       let flow=get('flow')
+       if(!flow||flow===String(page))flow=crypto.randomUUID()
+       sessionStorage.setItem('cm44-flow-'+flow,JSON.stringify(d))
+       if(oldKey!=='cm44-flow-'+flow)sessionStorage.removeItem(oldKey)
+       location.assign(route(10,{flow},true))
+       return
      }
      if(n===10){
-       d.lines=d.chosenIds.map(id=>({id,qty:num(d['q'+id],1),unit:num(d['u'+id]),src:d['src'+id]?.trim()||d.src,date:d['date'+id]||d.date,extra:0,memo:d['memo'+id]}))
-       check(d.lines.length,'数量を入力してください');step(11)
+       check(d.chosenIds?.length,'商品を選択してください')
+       d.lines=d.chosenIds.map(id=>{
+         check(byId.has(id),'商品照合保留')
+         const raw=String(d['u'+id]??'').trim()
+         const known=raw!==''
+         const unit=known?num(raw):null
+         const ex=String(d['ex'+id]??'').trim()
+         return {id,qty:num(d['q'+id],1),unit,unitKnown:known,extra:ex===''?0:num(ex),src:String(d['s'+id]??'').trim(),date:d['d'+id]||todayISO(),memo:String(d['st'+id]??'').trim()}
+       })
+       check(d.lines.length,'数量を入力してください')
+       step(11)
+       return
      }
-     if(n===11){check(lines.length,'選択なし');await save(db=>lines.forEach(l=>addLot(db,byId.get(l.id),l)),7)}
+     if(n===11){
+       check(lines.length,'選択なし')
+       const proof=d.proof
+       await save(db=>lines.forEach(l=>{
+         const p=byId.get(l.id)
+         check(p,'商品照合保留')
+         addLot(db,p,{...l,proof:l.proof||proof,fees:l.fees||{},extra:l.extra||0})
+         if(l.unitKnown===false){const lot=db.inv[l.id].lots.at(-1);lot.unitKnown=false;if(!lot.memo)lot.memo='原価不明'}
+       }),7,{real:true})
+       return
+     }
      if(n===52){if(d.cert){const ids=d.cert.trim().split(/\s+/);check(ids.length===Number(d.qty)&&new Set(ids).size===ids.length,'鑑定番号の件数・重複を確認してください')}num(num(d.qty,1)*num(d.unit)+costs());step(53)}
      if(n===53&&!get('rid'))await save(db=>addLot(db,pick,{...d,extra:costs(),fees:Object.fromEntries(fees.map(k=>[k,+d[k]]))}),7)
      if([15,18,20].includes(n)){
@@ -2498,6 +2881,14 @@ function detail(){
  })
 
 
+ app.addEventListener('change',e=>{
+   if(page===9&&e.target.matches&&e.target.matches('input[name="chosen"]')){
+     const f=e.target.closest('form.flow')
+     if(f)draft.chosenIds=new FormData(f).getAll('chosen')
+     try{sessionStorage.setItem(draftKey,JSON.stringify(draft))}catch{}
+     bkSyncSel()
+   }
+ })
  history.scrollRestoration='manual'
  addEventListener('pagehide',()=>history.replaceState({limit,y:scrollY},''))
  limit=history.state?.limit||limit
