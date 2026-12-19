@@ -1634,6 +1634,7 @@ function detail(){
      const next=Math.max(1,Math.round(Number(inp.value)||1)+delta)
      inp.value=String(next);draft['q'+id]=String(next)
      try{sessionStorage.setItem(draftKey,JSON.stringify(draft))}catch{}
+     bkSyncStep2()
      return
    }
    if('bkclear'in d||'bkclearfields'in d){
@@ -1886,6 +1887,19 @@ function bkSetArt(setName,cards){
 }
 const bkQtyOf=id=>{const v=Math.round(Number(draft['q'+id]));return Number.isSafeInteger(v)&&v>0?v:1}
 const bkChosenIds=()=>(draft.chosenIds||[]).filter((id,i,a)=>byId.has(id)&&a.indexOf(id)===i)
+function bkSyncStep2(){
+  if(page!==10)return
+  const lines=[...app.querySelectorAll('.bkLine')]
+  let n=0,q=0;const items=[]
+  for(const ln of lines){
+    const nm=ln.querySelector('.bkLineMain>b')?.textContent||''
+    const v=Math.round(Number(ln.querySelector('input[name^="q"]')?.value))
+    const qty=Number.isSafeInteger(v)&&v>0?v:1
+    n++;q+=qty;items.push('<li><span>'+h(nm)+'</span><b>'+qty+'枚</b></li>')
+  }
+  for(const el of app.querySelectorAll('[data-bks2count]'))el.innerHTML=n+'件 <span>合計 '+q+'枚</span>'
+  const ul=app.querySelector('.bkPick ul');if(ul)ul.innerHTML=items.join('')
+}
 function bkSelInfo(){const ids=bkChosenIds();return {ids,n:ids.length,q:ids.reduce((s,id)=>s+bkQtyOf(id),0)}}
 function bkSyncSel(){
   if(page!==9)return
@@ -2059,7 +2073,7 @@ function bulkStep2(){
   return `<form class="flow bkForm">`+
     `<div class="bkChosen"><div class="bkChosenRow">`+
       `<span class="bkChosenIco" aria-hidden="true">▤</span>`+
-      `<div class="bkChosenL"><small>選択中のカード</small><b>${sel.n}件 <span>合計 ${sel.q}枚</span></b></div>`+
+      `<div class="bkChosenL"><small>選択中のカード</small><b data-bks2count>${sel.n}件 <span>合計 ${sel.q}枚</span></b></div>`+
       `<div class="bkThumbs">${thumbs}</div>`+
     `</div><details class="bkPick"><summary>内訳を見る ›</summary><ul>${picked}</ul></details></div>`+
     `<section class="bkBulk">`+
@@ -2876,6 +2890,7 @@ function bulkStep3(){
    if(page===9)draft.chosenIds=new FormData(f).getAll('chosen')
    const data=Object.fromEntries(new FormData(f))
    Object.assign(draft,data);sessionStorage.setItem(draftKey,JSON.stringify(draft))
+   if(page===10&&e.target.closest&&e.target.closest('.bkQtyRow'))bkSyncStep2()
    const output=f.querySelector('output')
    if(output)output.textContent=Object.values(data).length&&[data.qty,data.unit,...(page===52?fees.map(k=>data[k]):[data.credit??data.paid])].every(v=>v!=='')?money(data.qty*data.unit+(page===52?sum(fees,k=>+data[k]):-(data.credit??data.paid))):'未入力'
  })

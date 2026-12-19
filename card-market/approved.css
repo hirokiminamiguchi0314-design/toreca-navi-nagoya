@@ -830,7 +830,9 @@ h2.invdName:before,h2.invdName:after{display:none;content:none}
 .invdpage .note{border-radius:12px}
 @media(max-width:350px){.invHead h1{font-size:23px}.invHead .invEn{font-size:10px}.invThead,.invRow{grid-template-columns:38px minmax(0,1fr) 28px 48px 62px 8px}.invImg img,.invImg .art{width:38px;height:54px}.invdStat>b{font-size:11px}}
 /* ===== BULK REGISTER (cm=9/10/11) : ideal design ===== */
-.bkpage{padding-top:0;padding-bottom:calc(218px + env(safe-area-inset-bottom))}
+.bkpage{padding-top:0;padding-bottom:calc(200px + env(safe-area-inset-bottom))}
+.bkpage input[type=number]::-webkit-inner-spin-button,.bkpage input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.bkpage input[type=number]{-moz-appearance:textfield;appearance:textfield}
 header.bkHead .bkTtl{display:flex;align-items:baseline;gap:4px;min-width:0;white-space:nowrap;overflow:hidden}
 header.bkHead h1{font-size:15.5px;font-weight:800;letter-spacing:-.01em;line-height:1.25;display:inline;white-space:nowrap;overflow:visible;text-overflow:clip}
 .bkKakko{display:inline!important;font-size:8.5px!important;font-weight:700;color:#3f3a33;letter-spacing:-.01em;margin:0 2px 0 0}
