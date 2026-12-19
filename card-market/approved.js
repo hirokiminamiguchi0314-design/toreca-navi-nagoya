@@ -52,7 +52,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  const select=(k,label,items)=>`<select aria-label="${label}" data-key="${k}"><option value="">${label}：すべて</option>${[...new Set(items.filter(Boolean))].sort().map(x=>`<option ${get(k)===x?'selected':''}>${h(x)}</option>`).join('')}</select>`
  const nav=[[1,'⌂','HOME'],[56,'⌕','検索'],[46,'▦','店舗'],[5,'↗','差益'],[7,'▤','在庫']]
  const side='<aside><b></b>'+titles.map((t,i)=>link(route([1,2,3,5,7,8,9,10,11,12,13,14,42,44,46,48,56,57].includes(page)?page:1,{t:title===t?'':t,id:'',set:'',shop:''},true),`<i>0${i+1}</i><span>${['ポケカ','ワンピース','遊戯王','ユニアリ','ＤＢ'][i]}</span>`,title===t?'on':'')).join('')+'</aside>'
- const bottom='<nav>'+nav.map(([n,i,label])=>link(route(n),`<b>${i}</b>${label}`,page===n||(n===7&&([8,9,10,11].includes(page)||(page>=15&&page<=17)||[26,27,28,50].includes(page)||(page>=32&&page<=40)))||(page===57||page===12||page===13||page===14)&&n===56||page===47&&n===46||(page>=18&&page<=19)&&n===5||(page>=20&&page<=25)&&n===1?'on':'')).join('')+'</nav>'
+ const bottom='<nav>'+nav.map(([n,i,label])=>link(route(n),`<b>${i}</b>${label}`,page===n||(n===7&&([8,9,10,11].includes(page)||(page>=15&&page<=17)||[26,27,28,50].includes(page)||(page>=32&&page<=40)||(page>=51&&page<=53)))||(page===57||page===12||page===13||page===14)&&n===56||page===47&&n===46||(page>=18&&page<=19)&&n===5||(page>=20&&page<=25)&&n===1?'on':'')).join('')+'</nav>'
  const brand=`<div class="flex"><a class="brand" href="${route(1)}">CARD MARKET<sub>TRADING CARD PRICE & INVENTORY</sub></a>${link(route(56),'⌕')}　${link('market-alert.html','♧')}</div>`
  const menu=(n,label)=>link(typeof n==='number'?route(n):n,label,'row')
  function homePrices(){
@@ -685,6 +685,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
    return chips('state',{'':'確定価格のみ',all:'未取得も含む',confirmed:'確定価格あり',reference:'参考価格あり',unknown:'未確認・受付終了',expired:'期限切れ',none:'価格未取得'})+chips('t',{'':'全タイトル',...TITLES})+chips('method',{'':'店頭＋郵送',bring:'店頭のみ',mail:'郵送のみ',unknown:'方法未確認'})+'<div class="chips">'+select('set','収録弾',master.map(setOf))+select('rare','レアリティ',master.map(p=>p.r))+select('cond','状態',master.map(p=>p.cond))+'</div>'
  }
  function stepNav(){
+   if(page>=51&&page<=53&&!archiveMode)return ''
    if(page>=15&&page<=25&&!archiveMode)return ''
    if(page>=9&&page<=11&&!archiveMode)return bulkSteps()
    const groups=[[9,11,['カード選択','購入情報','内容確認']],[15,17,['商品選択','売却情報','確認・登録']],[20,25,['商品選択','振り分け','ルート','経費','利益','比較']],[51,53,['商品選択','購入情報','登録確認']]]
@@ -1565,14 +1566,15 @@ function detail(){
    const msMode=page>=20&&page<=25&&!archiveMode&&!(page===25&&get('plan'))
    const shMode=[26,27,28,50].includes(page)&&!archiveMode
    const ltMode=page>=32&&page<=40&&!archiveMode
+   const stMode=page>=51&&page<=53&&!archiveMode
    const [name,en]=alertMode?['アラート','MARKET ALERT']:(pages[page]||['抽選・予約管理','LOTTERY & RESERVATION'])
    document.title=(bulkMode?'在庫追加':name)+' | CARD MARKET'
    const compact=[2,3,4,5,6,7,8,9,10,11,12,13,14].includes(page)
    const body=page===46&&get('sources')?sourcePanel():archiveMode?archiveRows():workflow(page)??(cdTop?cdTopPage():cdSet?cdSetPage():cdDetail?cdDetailPage():page===1?home():page===56?searchTop():[43,45,4].includes(page)?detail():pages[page]?listings():note('情報未取得'))
-   const header=alertMode?alertHeader():sellMode?sellHead(page):shMode?shHead(page):msMode?msHead(page):ltMode?ltHead(page):compact?(page===3&&!archiveMode?demandRadarHeader(name,en):profitList?profitRadarHeader(name,en):profitView?profitDetailHeader(name,en):invList?invListHeader():invView?invDetailHeader():bulkMode?bkHeader():cdTop?cdHeader('top'):cdSet?cdHeader('set'):cdDetail?cdHeader('detail'):page===2||page===3?pageHeader(name,en):`<header class="light"><div class="flex"><button id="back">‹</button><div class="grow"><h1>${h(page===2&&title?TITLES[title]+' ｜ '+name:name)}</h1><strong>${en}</strong></div>${link(route(1),'⌂')}</div></header>`):`<header data-bg="${en}">${brand}<br><div class="flex"><div class="grow"><h1>${name}</h1><strong>${en}</strong><small>${h(query||TITLES[title]||'全タイトル')}　${h((get('region')||'全国')+' ／ '+({bring:'店頭',mail:'郵送',unknown:'方法未確認'}[get('method')]||'全方法'))}</small></div><div class="side"><small>GLOBAL</small>${page>=56?'検索':page>=51||page===7||page===8?'在庫':page===50||page>=15&&page<=28?'売却':page>=32&&page<=40?'抽選':page===46||page===47?'比較':page===44||page===45?'鑑定':'相場'}</div></div></header>`
+   const header=alertMode?alertHeader():sellMode?sellHead(page):shMode?shHead(page):msMode?msHead(page):ltMode?ltHead(page):stMode?stHead(page):compact?(page===3&&!archiveMode?demandRadarHeader(name,en):profitList?profitRadarHeader(name,en):profitView?profitDetailHeader(name,en):invList?invListHeader():invView?invDetailHeader():bulkMode?bkHeader():cdTop?cdHeader('top'):cdSet?cdHeader('set'):cdDetail?cdHeader('detail'):page===2||page===3?pageHeader(name,en):`<header class="light"><div class="flex"><button id="back">‹</button><div class="grow"><h1>${h(page===2&&title?TITLES[title]+' ｜ '+name:name)}</h1><strong>${en}</strong></div>${link(route(1),'⌂')}</div></header>`):`<header data-bg="${en}">${brand}<br><div class="flex"><div class="grow"><h1>${name}</h1><strong>${en}</strong><small>${h(query||TITLES[title]||'全タイトル')}　${h((get('region')||'全国')+' ／ '+({bring:'店頭',mail:'郵送',unknown:'方法未確認'}[get('method')]||'全方法'))}</small></div><div class="side"><small>GLOBAL</small>${page>=56?'検索':page>=51||page===7||page===8?'在庫':page===50||page>=15&&page<=28?'売却':page>=32&&page<=40?'抽選':page===46||page===47?'比較':page===44||page===45?'鑑定':'相場'}</div></div></header>`
    const detailView=!archiveMode&&!!product&&[2,4,43,45].includes(page)
-   const movedMeta=((page===2||page===3||page===5)&&!archiveMode)||profitView||detailView||alertMode||invList||invView||bulkMode||cdMode||sellMode||shMode||msMode||ltMode
-   app.innerHTML=side+'<main class="'+(page===1?'home':compact?'compact':'')+(page===2||page===3?' spage':'')+(page===3&&!archiveMode?' drpage':'')+(profitList?' prpage':'')+(profitView?' pdpage':'')+(invList?' invpage':'')+(invView?' invdpage':'')+(bulkMode?' bkpage':'')+(cdMode?' cdpage':'')+(sellMode||shMode||msMode?' sdpage':'')+(msMode?' mspage':'')+(shMode?' shpage':'')+(ltMode?' ltpage':'')+(detailView?' dpage':'')+(alertMode?' alpage':'')+'">'+(page===1?'':header)+stepNav()+(movedMeta?'':'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div>'+historyEntrance())+body+'</main>'+bottom
+   const movedMeta=((page===2||page===3||page===5)&&!archiveMode)||profitView||detailView||alertMode||invList||invView||bulkMode||cdMode||sellMode||shMode||msMode||ltMode||stMode
+   app.innerHTML=side+'<main class="'+(page===1?'home':compact?'compact':'')+(page===2||page===3?' spage':'')+(page===3&&!archiveMode?' drpage':'')+(profitList?' prpage':'')+(profitView?' pdpage':'')+(invList?' invpage':'')+(invView?' invdpage':'')+(bulkMode?' bkpage':'')+(cdMode?' cdpage':'')+(sellMode||shMode||msMode||stMode?' sdpage':'')+(msMode?' mspage':'')+(shMode?' shpage':'')+(ltMode?' ltpage':'')+(stMode?' stpage':'')+(detailView?' dpage':'')+(alertMode?' alpage':'')+'">'+(page===1?'':header)+stepNav()+(movedMeta?'':'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div>'+historyEntrance())+body+'</main>'+bottom
    updateHints()
  }
  function change(k,v){
@@ -1827,6 +1829,13 @@ function detail(){
    const certs=(line.cert||'').trim().split(/\s+/).filter(Boolean)
    check(!Object.values(db.inv).some(v=>v.lots.some(l=>l.certs?.some(k=>certs.includes(k)))),'登録済みの鑑定番号です')
    const lot={proof:line.proof,certs,id,seq:id,date:line.date,qty:num(line.qty,1),unit:line.unit==null?null:num(line.unit),extra:num(line.extra),src:line.src,sold:0,soldCost:0,memo:line.memo||'',receipt:line.receipt||'',fees:line.fees}
+   if(line.unitKnown===false)lot.unitKnown=false
+   if(line.feesUnknown)lot.feesUnknown=true
+   if(line.cond)lot.cond=line.cond
+   if(line.company)lot.company=line.company
+   if(line.grade)lot.grade=line.grade
+   if(line.case)lot.caseStatus=line.case
+   if(line.buyMode)lot.buyMode=line.buyMode
    num(lotCost(lot))
    inv.lots.push(lot);inv.history.unshift({t:todayISO(),text:'購入ロット #'+id+' を登録'})
  }
@@ -4783,6 +4792,318 @@ app.addEventListener('click',e=>{
   const cb=e.target.closest('[data-ltcal]')
   if(cb){e.preventDefault();ltCalAction(cb.dataset.ltcal);return}
 })
+// ===== STOCK INDIVIDUAL REGISTER (cm=51..53) : ideal design =====
+let stSubmitting=false
+const ST_STEPS={51:{label:'商品選択',en:'SELECT PRODUCT',right:'CARD DATABASE共通',head:'STEP 1'},52:{label:'購入情報・状態入力',en:'PURCHASE INFO',right:'購入ロットとして登録',head:'STEP 2'},53:{label:'登録内容確認',en:'CONFIRM',right:'登録確定前は在庫を変更しません',head:'STEP 3'}}
+const ST_GRADES={PSA:['PSA10','PSA9','PSA8'],ARS:['ARS10+','ARS10','ARS9']}
+const ST_GRADE_ORDER=['PSA10','PSA9','ARS10+','ARS10','PSA8','ARS9']
+const ST_GRADED=y=>y==='psa'||y==='ars'
+function stHead(n){
+  const c=ST_STEPS[n]||ST_STEPS[51],num=n-50
+  return `<header class="sdHead stHead" data-ghost="REGISTER">`+
+    `<div class="sdBrandRow"><a class="sdBrand" href="${h(route(1))}"><i class="sdSq" aria-hidden="true"></i><span><b>CARD MARKET</b><small>TRADING CARD PRICE &amp; INVENTORY</small></span></a>`+
+    `<span class="sdTools"><a href="${h(route(56))}" aria-label="検索">${sdIco.search}</a><a href="market-alert.html" aria-label="通知">${sdIco.bell}</a></span></div>`+
+    `<div class="sdHeadMain"><div class="sdHeadLeft"><h1>在庫個別登録</h1><b class="sdHeadEn stEn">INVENTORY REGISTRATION</b><p class="sdHeadSub">STEP${num} ${h(c.label)}</p></div>`+
+    `<div class="stSide"><small>STOCK</small><strong>登録</strong><em>STEP ${num}/3</em><span>REGISTER</span></div></div></header>`
+}
+function stSecHead(n){
+  const c=ST_STEPS[n]||ST_STEPS[51]
+  return `<div class="stSecHead"><span class="stSecBig">${h(c.head)}</span><div class="stSecT"><b>${h(c.label)}</b><small>${h(c.en)}</small></div><span class="stSecRight">${h(c.right)}</span></div>`
+}
+const stTypeLabel=p=>types[kind(p)]||''
+const stNumKey=c=>String(c||'').trim().split(/\s+/).pop().toLowerCase()
+const stCodeOf=p=>{const c=String(p.c||'');const sc=String(p.setCode||'');return [sc,sc&&c.toUpperCase().startsWith(sc.toUpperCase()+' ')?c.slice(sc.length+1):c].filter(Boolean).join(' ')}
+const stSub=p=>{
+  const code=stCodeOf(p),type=stTypeLabel(p)
+  if(!code&&!p.s)return [TITLES[p.t]||'',type].filter(Boolean).join('／')
+  return [code,p.s].filter(Boolean).join('／')+(type?'・'+type:'')
+}
+const stSubGraded=(p,grade)=>{const code=stCodeOf(p);return [code,p.s].filter(Boolean).join('／')+(grade?'・'+grade:'')}
+let stBaseCache=null
+function stBaseIdx(){
+  if(stBaseCache)return stBaseCache
+  stBaseCache=new Map()
+  for(const x of P){
+    if(x.y!=='single'||!x.n)continue
+    const k=x.t+'|'+x.n+'|'+stNumKey(x.c)
+    let a=stBaseCache.get(k)
+    if(!a){a={r:'',img:'',amb:false};stBaseCache.set(k,a)}
+    if(x.r&&!a.r)a.r=x.r
+    const im=sdImgOf(x)
+    if(im){if(!a.img)a.img=im;else if(a.img!==im)a.amb=true}
+  }
+  return stBaseCache
+}
+function stBaseOf(p){return ST_GRADED(p.y)?stBaseIdx().get(p.t+'|'+p.n+'|'+stNumKey(p.c))||null:null}
+function stImgOf(p){const own=sdImgOf(p);if(own)return own;const b=stBaseOf(p);return b&&!b.amb?b.img:''}
+function stRarOf(p){if(p.r)return p.r;const b=stBaseOf(p);return b?b.r:''}
+function stImgHtml(p,cls=''){
+  const img=stImgOf(p)
+  if(img)return `<span class="stThumb ${cls}"><img loading="lazy" src="${h(img)}" alt=""></span>`
+  const short=String(p.n||'商品').replace(/[（(].*$/,'').slice(0,9)
+  return `<span class="stThumb ${cls}"><span class="stArt"><b>${h(short)}</b><small>${h(stTypeLabel(p))}</small></span></span>`
+}
+function stProdCard(p,s,sub,note){
+  const rar=stRarOf(p)
+  return `<div class="stProdCard"><div class="stProdImg">${s&&s.graded&&s.grade?`<span class="stGradeBadge">${h(s.grade)}</span>`:''}${stImgHtml(p)}</div>`+
+    `<div class="stProdMain"><div class="stProdNameRow"><b class="stProdName">${h(p.n)}</b>${rar?`<em class="stRar">${h(rar)}</em>`:''}</div>`+
+    `<small class="stProdSub">${h(sub)}</small>${note?`<small class="stProdSub stProdNote">${h(note)}</small>`:''}</div></div>`
+}
+function stDefaultGrade(p){
+  const comp=p.y==='ars'?'ARS':'PSA'
+  const g=String(p.g||'').trim().replace('＋','+').toUpperCase()
+  if(!g)return ''
+  const label=comp+g
+  return (ST_GRADES[comp]||[]).includes(label)?label:label
+}
+function stCondOpts(p){
+  const k=kind(p)
+  if(k==='box'||k==='carton')return ['未開封（シュリンクあり）','未開封（シュリンクなし）','開封済み','未確認']
+  if(k==='pack')return ['未開封','開封済み','未確認']
+  return ['美品','微傷','傷あり','未確認']
+}
+function stState(){
+  const p=pick
+  const graded=!!p&&ST_GRADED(p.y)
+  const comp=ST_GRADES[draft.stCompany]?draft.stCompany:(p&&p.y==='ars'?'ARS':'PSA')
+  let grade=draft.stGrade||''
+  if(!grade&&graded)grade=stDefaultGrade(p)||''
+  if(graded&&grade&&!String(grade).startsWith(comp)){const def=stDefaultGrade(p);grade=def&&def.startsWith(comp)?def:ST_GRADES[comp][0]}
+  if(!graded)grade=''
+  const buy=['bought','self'].includes(draft.stBuy)?draft.stBuy:'bought'
+  const condOpts=p?stCondOpts(p):['未確認']
+  const cond=condOpts.includes(draft.stCond)?draft.stCond:'未確認'
+  const caseOpts=['良好','微傷','傷あり','未確認']
+  const stCase=caseOpts.includes(draft.stCase)?draft.stCase:'良好'
+  const rid=!!(get('rid')&&draft.receiptKey)
+  return {graded,comp,grade,buy,cond,condOpts,caseOpts,stCase,rid,costUnknown:!rid&&draft.costUnknown===true,expenseUnknown:!rid&&draft.expenseUnknown===true}
+}
+function stCalcFrom(d){
+  const rid=!!(get('rid')&&(d.receiptKey||draft.receiptKey))
+  const costUnknown=d.costUnknown===true&&!rid
+  const expUnknown=d.expenseUnknown===true&&!rid
+  const qty=Number(d.qty)
+  const rawUnit=d.unit
+  const unitN=Number(rawUnit)
+  const unitOk=rawUnit!==''&&rawUnit!=null&&Number.isFinite(unitN)
+  const amountOk=!costUnknown&&unitOk&&Number.isFinite(qty)&&qty>0
+  const feesOk=fees.every(k=>d[k]!==''&&d[k]!=null&&Number.isFinite(Number(d[k]))&&Number(d[k])>=0)
+  const feesSum=feesOk?fees.reduce((n,k)=>n+Number(d[k]),0):null
+  const amount=amountOk?qty*unitN:null
+  const total=(amountOk&&feesOk&&!expUnknown)?amount+feesSum:null
+  const unitCost=(amountOk&&feesOk&&!expUnknown&&qty>0)?(amount+feesSum)/qty:null
+  return {costUnknown,expUnknown,qty,unitOk,amountOk,feesOk,feesSum,amount,total,unitCost}
+}
+function stDisplay(d){
+  const c=stCalcFrom(d)
+  const amount=c.amountOk?money(c.amount):(c.costUnknown?'原価未確認':'—')
+  let total='—'
+  if(c.costUnknown)total='原価未確認'
+  else if(c.amountOk&&c.expUnknown)total=money(c.amount)+(c.feesSum&&c.feesSum>0?'＋'+money(c.feesSum):'')+'＋未確認経費'
+  else if(c.amountOk&&c.total!=null)total=money(c.total)
+  let unitCost='—'
+  if(c.costUnknown)unitCost='原価未確認'
+  else if(c.amountOk&&c.expUnknown)unitCost='経費未確認のため未算出'
+  else if(c.unitCost!=null)unitCost=money(Math.round(c.unitCost))
+  return {amount,total,unitCost,extraState:c.expUnknown?'（未確認）':'（確定）'}
+}
+function stRecalc(){
+  if(page!==52)return
+  const f=app.querySelector('form.flow');if(!f)return
+  const live=Object.fromEntries(new FormData(f))
+  const disp=stDisplay({...live,costUnknown:draft.costUnknown===true,expenseUnknown:draft.expenseUnknown===true})
+  for(const el of app.querySelectorAll('[data-stcalc]')){
+    const k=el.dataset.stcalc
+    if(k in disp)el.textContent=disp[k]
+  }
+}
+function stPersist(){try{sessionStorage.setItem(draftKey,JSON.stringify(draft))}catch{}}
+function stCapture(){const f=app.querySelector('form.flow');if(!f)return;try{Object.assign(draft,Object.fromEntries(new FormData(f)));stPersist()}catch{}}
+function stEnsureFlow(next,params){
+  const flow=get('flow')
+  if(flow&&flow!==String(page)){step(next,params);return}
+  const nf=crypto.randomUUID(),oldKey=draftKey
+  try{sessionStorage.setItem('cm44-flow-'+nf,JSON.stringify(draft));if(oldKey!=='cm44-flow-'+nf)sessionStorage.removeItem(oldKey)}catch{}
+  location.assign(route(next,{...params,flow:nf},true))
+}
+function stMissing(){return note('商品未照合・登録保留')+`<div class="stBackWrap"><a class="sdPurpleBtn" href="${h(route(51))}">商品選択へ戻る</a></div>`}
+function stSrcDatalist(){
+  const base=['店舗A','店舗B','ポケモンセンター','メルカリ','ヤフオク','フリマ','楽天','Amazon',...SHOPS.map(s=>s[0])]
+  return `<datalist id="stSrcList">${[...new Set(base)].map(s=>`<option value="${h(s)}"></option>`).join('')}</datalist>`
+}
+/* ---------- cm=51 : STEP1 商品選択 ---------- */
+function stockReg1(){
+  let hits=P.filter(match)
+  if(!query&&!get('type')){
+    const seen=new Set()
+    hits=hits.filter(p=>{const k=p.y+'|'+String(p.n||'').replace(/\s+/g,'')+'|'+stNumKey(p.c);if(seen.has(k))return false;seen.add(k);return true})
+    hits.sort(recentFirst)
+  }
+  const selRaw=draft.selId&&byId.has(draft.selId)?draft.selId:(product&&byId.has(product)?product:'')
+  const selId=hits.some(p=>p.id===selRaw)?selRaw:''
+  const rows=hits.slice(0,limit).map(p=>{
+    const on=p.id===selId,rar=stRarOf(p)
+    return `<button type="button" class="stItem${on?' on':''}" data-stsel="${h(p.id)}" aria-pressed="${on}">`+
+      stImgHtml(p)+
+      `<span class="stItemMain"><span class="stNameRow"><b class="stName">${h(p.n)}</b>${on?'<span class="stSelPill">選択中 ✓</span>':''}${rar?`<em class="stRar">${h(rar)}</em>`:''}</span><small class="stSub">${h(stSub(p))}</small></span>`+
+      `<span class="stChev" aria-hidden="true">›</span></button>`
+  }).join('')||`<div class="stEmpty">該当する商品がありません</div>`
+  const moreBtn=hits.length>limit?`<button type="button" id="more" class="stMore">さらに表示（残り${hits.length-limit}件）</button>`:''
+  const manual=`<details class="stManualWrap"><summary class="stManual">商品が見つからない場合は手動登録</summary>`+
+    `<div class="stManualBody"><p>商品マスターに未登録の商品は、個別登録では在庫に追加できません（別商品の画像・商品IDで代用しません）。カード名・カード番号・収録弾名で検索するか、CARD DATABASEから該当商品を選んでください。収録弾のカードをまとめて登録する場合は、収録弾一括登録を使用します。</p><div class="stManualLinks"><a href="${h(route(12))}">CARD DATABASE</a><a href="${h(route(56))}">共通検索</a><a href="${h(route(9))}">収録弾から一括登録</a></div></div></details>`
+  const info=`<div class="stInfo"><i aria-hidden="true">i</i><span>CARD DATABASEの商品情報・画像を利用します。未特定の商品に別商品の画像は使用しません。収録弾一括登録は既存画面を使用します。商品未選択時は次へ進めません。</span></div>`
+  return `<form class="stSearch" role="search"><input type="search" name="q" aria-label="商品名・カード番号・収録弾で検索" placeholder="商品名・カード番号・収録弾で検索" value="${h(query)}"><button type="submit">検索</button></form>`+
+    chips('t',{'':'全タイトル',...TITLES})+
+    chips('type',{'':'全種別',...types})+
+    stSecHead(51)+
+    `<form class="flow sdForm stForm" id="stForm51">`+
+      `<div class="stList" role="group" aria-label="商品一覧">${rows}</div>`+
+      moreBtn+manual+info+
+      `<input type="hidden" name="selId" value="${h(selId)}">`+
+      `<footer class="sdDock stDock"><button type="submit" class="sdCta" ${selId?'':'disabled'}>購入情報入力へ <span aria-hidden="true">›</span></button></footer>`+
+    `</form>`
+}
+/* ---------- cm=52 : STEP2 購入情報・状態入力 ---------- */
+function stockReg2(){
+  if(!pick)return stMissing()
+  if(get('rid')&&!draft.receiptKey)return note('予約詳細から受取手続きを開始してください')+`<div class="stBackWrap"><a class="sdGhostBtn" href="${h(route(32))}">‹ 抽選・予約へ戻る</a></div>`
+  const s=stState()
+  const d=draft
+  const val=(k,def)=>d[k]===undefined?def:d[k]
+  const qtyV=val('qty','1'),unitV=val('unit',''),dateV=val('date',todayISO()),srcV=val('src','')
+  const feeV=k=>val(k,'0')
+  const ro=s.rid?' readonly aria-readonly="true"':''
+  const disp=stDisplay(d)
+  const uw=sdUnitWord(pick)
+  const graded=s.graded
+  const sub=graded?[stCodeOf(pick),pick.s].filter(Boolean).join('／'):stSub(pick)
+  const prod=stProdCard(pick,s,sub,graded?'画像は素体画像です（実際の鑑定品画像ではありません）':'')
+  let condHtml=''
+  if(graded){
+    condHtml=`<div class="stFieldLabel">商品状態（種別に応じて必要な項目のみ表示）</div>`+
+      `<div class="stPills"><button type="button" class="stPill${s.buy==='bought'?' on':''}" data-stset="buy" data-stval="bought" aria-pressed="${s.buy==='bought'}">鑑定済みを購入</button><button type="button" class="stPill${s.buy==='self'?' on':''}" data-stset="buy" data-stval="self" aria-pressed="${s.buy==='self'}">自分で鑑定に出した</button></div>`+
+      `<div class="stPills scroll">`+['PSA','ARS'].map(c=>`<button type="button" class="stPill${s.comp===c?' on':''}" data-stset="company" data-stval="${c}" aria-pressed="${s.comp===c}">${c}</button>`).join('')+ST_GRADE_ORDER.map(g=>`<button type="button" class="stPill${s.grade===g?' on':''}" data-stset="grade" data-stval="${h(g)}" aria-pressed="${s.grade===g}">${h(g)}</button>`).join('')+`</div>`+
+      `<input type="hidden" name="stBuy" value="${h(s.buy)}"><input type="hidden" name="stCompany" value="${h(s.comp)}"><input type="hidden" name="stGrade" value="${h(s.grade)}">`
+  }else{
+    condHtml=`<div class="stFieldLabel">商品状態（種別に応じて必要な項目のみ表示）</div>`+
+      `<div class="stPills">${s.condOpts.map(c=>`<button type="button" class="stPill${s.cond===c?' on':''}" data-stset="cond" data-stval="${h(c)}" aria-pressed="${s.cond===c}">${h(c)}</button>`).join('')}</div>`+
+      `<input type="hidden" name="stCond" value="${h(s.cond)}">`
+  }
+  const gradedFields=graded?`<label class="stField"><small>鑑定番号（個体ごとに任意）</small><input name="cert" type="text" autocomplete="off" placeholder="未入力" value="${h(d.cert||'')}"></label>`+
+    `<label class="stField"><small>ケース状態</small><select name="stCase">${s.caseOpts.map(c=>`<option ${s.stCase===c?'selected':''}>${h(c)}</option>`).join('')}</select></label>`:''
+  const fields=`<div class="stGrid2">`+gradedFields+
+    `<label class="stField"><small>購入日</small><input name="date" type="date" value="${h(dateV)}" required${ro}></label>`+
+    `<label class="stField"><small>購入先</small><input name="src" type="text" list="stSrcList" placeholder="例：店舗A" value="${h(srcV)}" required${ro}></label>`+
+    `<label class="stField"><small>購入数量</small><span class="stYen"><input name="qty" type="number" inputmode="numeric" min="1" step="1" value="${h(qtyV)}" required${ro}><i>${h(uw)}</i></span></label>`+
+    `<label class="stField"><small>購入単価</small><span class="stYen"><i>¥</i><input name="unit" type="number" inputmode="numeric" min="0" step="1" placeholder="未入力" value="${h(unitV)}"${s.rid?' required':''}${ro}></span></label>`+
+    `<div class="stField"><small>購入金額</small><b data-stcalc="amount">${disp.amount}</b></div>`+
+    `<label class="stField"><small>送料</small><span class="stYen"><i>¥</i><input name="shipping" type="number" inputmode="numeric" min="0" step="1" value="${h(feeV('shipping'))}"></span></label>`+
+    `<label class="stField"><small>購入手数料</small><span class="stYen"><i>¥</i><input name="fee" type="number" inputmode="numeric" min="0" step="1" value="${h(feeV('fee'))}"></span></label>`+
+    `<label class="stField"><small>鑑定費用</small><span class="stYen"><i>¥</i><input name="grading" type="number" inputmode="numeric" min="0" step="1" value="${h(feeV('grading'))}"></span></label>`+
+    `<label class="stField"><small>その他取得経費</small><span class="stYen"><i>¥</i><input name="extra" type="number" inputmode="numeric" min="0" step="1" value="${h(feeV('extra'))}"><i class="stFeeState" data-stcalc="extraState">${disp.extraState}</i></span></label>`+
+    `<div class="stField"><small>原価合計（自動計算）</small><b data-stcalc="total">${disp.total}</b></div>`+
+    `<div class="stField full"><small>1点あたりの原価（自動計算）</small><b data-stcalc="unitCost">${disp.unitCost}</b></div>`+
+    `</div>`
+  const toggles=s.rid
+    ?`<div class="stInfo stRidNote"><i aria-hidden="true">i</i><span>受取内容を引き継ぎました。購入日・購入先・購入数量・購入単価は予約内容で固定です。経費がない項目には0を入力してください。登録確定時に受取と在庫を同時に保存します。</span></div>`
+    :`<div class="stToggleRow"><button type="button" class="stToggle${s.costUnknown?' on':''}" data-sttoggle="costUnknown" aria-pressed="${s.costUnknown}">原価未確認として登録</button><button type="button" class="stToggle${s.expenseUnknown?' on':''}" data-sttoggle="expenseUnknown" aria-pressed="${s.expenseUnknown}">経費未確認あり</button></div>`
+  const memo=`<label class="stMemo"><small>メモ</small><textarea name="memo" rows="1" placeholder="任意入力">${h(d.memo||'')}</textarea></label>`
+  const proof=`<label class="stProofLbl" for="proofFile">${d.proof?'添付済み：'+h(d.proof.name)+'（変更）':'レシート・納品書を添付（任意）'}</label><input id="proofFile" type="file" accept="image/jpeg,image/png,image/heic,image/heif,image/webp" hidden>`+(d.proof?`<div class="stProofView">${proofView(d.proof)}</div>`:'')
+  const info=`<div class="stInfo"><i aria-hidden="true">i</i><span>異なる日付・価格の購入は別の購入ロットとして管理し、既存在庫の平均単価へ強制統合しません。原価不明の場合は未確認として登録でき、0円原価として扱いません。未確認の経費と確定済み0円を区別します。既存在庫を鑑定品へ変更する場合は素体と鑑定品の二重在庫登録を防止します。購入金額・原価合計・1点あたり原価は自動計算します。</span></div>`
+  return `<form class="flow sdForm stForm" id="stForm52">`+stSecHead(52)+prod+condHtml+fields+toggles+memo+proof+info+stSrcDatalist()+
+    `<footer class="sdDock stDock"><a class="sdGhostBtn" href="${h(route(51,{},true))}">‹ 商品選択に戻る</a><button type="submit" class="sdCta">登録内容確認へ ›</button></footer>`+
+    `</form>`
+}
+/* ---------- cm=53 : STEP3 登録内容確認 ---------- */
+function stockReg3(){
+  if(!pick)return stMissing()
+  if(!draft.qty)return note('登録済み、または入力情報がありません')+`<div class="stBackWrap"><a class="sdPurpleBtn" href="${h(route(51))}">商品選択へ戻る</a></div>`
+  const d=draft,s=stState(),c=stCalcFrom(d)
+  const qty=Number(d.qty)||0,uw=sdUnitWord(pick)
+  const dateTxt=String(d.date||'').replaceAll('-','/')||'購入日未入力'
+  const srcTxt=String(d.src||'').trim()||'購入先未入力'
+  const stateLabel=s.graded?'商品状態／ケース状態':'商品状態'
+  const stateVal=s.graded?[s.grade||'グレード未選択',s.stCase].filter(Boolean).join('／'):s.cond
+  const disp=stDisplay(d)
+  const feesLine=fees.map((k,i)=>['送料','手数料','鑑定','その他'][i]+(d[k]===''||d[k]==null?'未入力':money(Number(d[k])))).join('・')
+  const feeTotalTxt=c.expUnknown?'未確認（入力済み '+(c.feesOk?money(c.feesSum):'未入力')+'）':(c.feesOk?money(c.feesSum):'—')
+  const unitTxt=c.costUnknown?'原価未確認':(c.unitOk?money(Number(d.unit)):'—')
+  const sub=s.graded?stSubGraded(pick,s.grade):stSub(pick)
+  const prod=stProdCard(pick,s,sub,'')
+  const row=(k,v)=>`<div class="stCrow"><span>${k}</span><b>${v}</b></div>`
+  const logo=`<div class="stMarketHead"><span class="stMarketNo">04</span><div class="stMarketT"><h2>現在相場・参考利益</h2><small>MARKET / TRIAL</small></div><span class="stMarketRight">72時間以内の確定価格</span></div>`
+  const best=invBest(pick),o=best.vb||null,refO=o?null:best.rb
+  const totalCost=c.total,unitCost=c.unitCost
+  const gainTotal=(o&&totalCost!=null&&qty>0)?o[2]*qty-totalCost:null
+  const gainUnit=gainTotal!=null?gainTotal/qty:null
+  const rate=(gainUnit!=null&&unitCost&&unitCost>0)?gainUnit*100/unitCost:null
+  const signed=v=>v==null?'—':`<span class="${v>0?'stGain':v<0?'loss':''}">${v>0?'+':v<0?'−':''}¥${Math.abs(Math.round(v)).toLocaleString('ja-JP')}</span>`
+  const priceHtml=o?`${money(o[2])}<small class="stShopTag">（${h(SHOPS[o[0]][0])}）</small>`:refO?`参考 ${money(refO[2])}<small class="stShopTag">（${h(SHOPS[refO[0]][0])}）</small>`:'未取得'
+  const timeHtml=o?fmtMDHM(time(o)):refO?fmtMDHM(time(refO))+'（参考）':'未取得'
+  const totalCostTxt=totalCost!=null?money(Math.round(totalCost)):(c.costUnknown?'原価未確認':c.expUnknown?'経費未確認':'—')
+  const market=`<div class="stCard stMarketCard">`+
+    row('現在の最高確定買取価格',priceHtml)+
+    row('価格取得日時',timeHtml)+
+    row('購入原価（1点）',unitCost!=null?money(Math.round(unitCost)):'—')+
+    row('参考利益（1点）',signed(gainUnit))+
+    row('参考利益率（原価基準）',rate!=null?`<span class="${rate>=0?'stGain':''}">約${rate.toFixed(1)}%</span>`:'—')+
+    row('登録数量全体（'+qty+h(uw)+'）',`<span class="stWhole">原価 ${totalCostTxt}／参考買取総額 ${o?money(o[2]*qty):'相場未取得'}</span>`)+
+    row('参考利益（'+qty+h(uw)+'合計）',signed(gainTotal))+
+    `</div>`
+  const refNote=refO&&!o?`<div class="stInfo"><i aria-hidden="true">i</i><span>確定価格を取得できていないため、参考価格 ${money(refO[2])}（${h(SHOPS[refO[0]][0])}）は表示しますが参考利益は算出しません。</span></div>`:''
+  const warn=`<div class="stWarn"><i aria-hidden="true">⚠</i><span>売却経費が未確定のため参考利益です。実現利益とは区別します。相場未取得・原価未確認の場合は利益を算出しません。買取上限数量が未確認の場合、全数量の売却を保証しません。画像は素体画像を使用しています。</span></div>`
+  const confirm=`<div class="stCard stConfirmCard"><div class="stCrow head"><span>購入ロット</span><b>${h(dateTxt+'・'+srcTxt)}</b></div>`+
+    row('数量',qty+' '+h(uw))+
+    row('購入単価',unitTxt)+
+    row(stateLabel,h(stateVal))+
+    (s.graded&&s.buy==='self'?row('取得区分','自分で鑑定に出した'):'')+
+    row('取得経費内訳',feesLine)+
+    row('取得経費合計',feeTotalTxt)+
+    row('原価合計',disp.total)+
+    row('1点あたり原価',disp.unitCost)+
+    `</div>`
+  return `<form class="flow sdForm stForm" id="stForm53">`+stSecHead(53)+prod+confirm+logo+market+refNote+warn+
+    `<footer class="sdDock stDock"><a class="sdGhostBtn" href="${h(route(52,{},true))}">‹ 入力に戻る</a><button type="submit" class="sdCta">この内容で登録する ›</button></footer>`+
+    `</form>`
+}
+function stockReg(n){return n===51?stockReg1():n===52?stockReg2():stockReg3()}
+app.addEventListener('click',e=>{
+  if(page<51||page>53)return
+  const selRow=e.target.closest('[data-stsel]')
+  if(page===51&&selRow){
+    e.preventDefault()
+    const id=selRow.dataset.stsel
+    draft.selId=id;stPersist()
+    for(const el of app.querySelectorAll('[data-stsel]')){
+      const on=el.dataset.stsel===id
+      el.classList.toggle('on',on);el.setAttribute('aria-pressed',String(on))
+      el.querySelectorAll('.stSelPill').forEach(x=>x.remove())
+      if(on){const nr=el.querySelector('.stNameRow');const b=document.createElement('span');b.className='stSelPill';b.textContent='選択中 ✓';const rar=nr.querySelector('.stRar');nr.insertBefore(b,rar||null)}
+    }
+    const hid=app.querySelector('input[name="selId"]');if(hid)hid.value=id
+    const cta=app.querySelector('.stDock .sdCta');if(cta)cta.disabled=false
+    return
+  }
+  const tg=e.target.closest('[data-sttoggle]')
+  if(page===52&&tg){
+    e.preventDefault();stCapture()
+    const key=tg.dataset.sttoggle
+    draft[key]=!stState()[key]
+    stPersist();const y=scrollY;render();scrollTo(0,y);return
+  }
+  const bs=e.target.closest('[data-stset]')
+  if(page===52&&bs){
+    e.preventDefault();stCapture()
+    const key=bs.dataset.stset,v=bs.dataset.stval
+    if(key==='buy')draft.stBuy=v
+    else if(key==='cond')draft.stCond=v
+    else if(key==='company'){draft.stCompany=v;draft.stGrade=stState().grade}
+    else if(key==='grade'){draft.stGrade=v;draft.stCompany=String(v).startsWith('ARS')?'ARS':'PSA'}
+    stPersist();const y=scrollY;render();scrollTo(0,y);return
+  }
+})
+app.addEventListener('input',e=>{if(page===52)stRecalc()})
+app.addEventListener('change',e=>{if(page===52)stRecalc()})
  function workflow(n){
    if(n===2&&product)return detail()
    if(n===5||n===6)return margins(n)
@@ -4791,19 +5112,9 @@ app.addEventListener('click',e=>{
    if(n===9)return bulkStep1()
    if(n===10)return bulkStep2()
    if(n===11)return bulkStep3()
-   if(n===51){
-     const hits=P.filter(match)
-     return fields()+bar(1,'商品選択')+card(hits.slice(0,limit).map(x=>menu(go(52,{id:x.id}),h([x.n,x.c,x.r,x.cond,x.g].join(' '))+' ›')).join(''))+more(hits.length)
-   }
-   if([8,52,53].includes(n)&&!pick)return note('商品未照合・登録保留')
+   if(n>=51&&n<=53)return stockReg(n)
+   if(n===8&&!pick)return note('商品未照合・登録保留')
    if(n===8)return inventoryDetail(pick)
-   if(n===52&&get('rid')&&!draft.receiptKey)return note('予約詳細から受取手続きを開始してください')
-   if(n===52)return form((get('rid')?note('受取内容を引き継ぎました。経費がない項目には0を入力してください。登録確定時に受取と在庫を同時に保存します。'):'')+bar(1,'購入情報・状態入力')+card(h(pick.n+' '+pick.cond+' '+pick.g)+`<div class="grid">${input('date','購入日','date',todayISO())}${input('src','購入先','text')}${input('qty','購入数量','number',1,1)}${input('unit','購入単価')}${fees.map((k,i)=>input(k,['送料','購入手数料','鑑定費用','その他経費'][i])).join('')}</div>`+report('原価合計','<output id="calc">未入力</output>')+(['psa','ars'].includes(pick.y)?input('cert','鑑定番号（個体ごとに改行の代わりに空白区切り）','text','',0,false):'')+input('memo','メモ','text','',0,false)),'登録内容確認へ')
-   if(n===53){
-     if(!draft.qty)return note('登録済み、または入力情報がありません')
-     const total=+draft.qty*draft.unit+costs(),o=offers(pick).valid[0]
-     return form(bar(1,'登録内容確認')+card(h(pick.n)+report(h(draft.date),h(draft.src))+report('数量 × 単価',draft.qty+' × '+money(+draft.unit))+report('取得経費合計',money(costs()))+report('原価合計',money(total))+report('1点あたり原価',money(total/draft.qty)))+bar(2,'現在相場・参考利益')+card(report('最高確定買取',money(o?.[2]))+report('参考利益（全数量）',o?profit(o[2]*draft.qty-total):'算出不可')+report('参考利益率（原価基準）',o&&total?((o[2]*draft.qty-total)*100/total).toFixed(1)+'%':'—'))+note('全数量の買取を保証するものではありません。')+confirmNote,'この内容で登録する')
-   }
    if([15,16,17,18,19].includes(n))return sellPage(n)
    if([20,21,22,23,24,25].includes(n))return n===25&&get('plan')?selling(n):msPage(n)
    if([26,27,28,50].includes(n))return selling(n)
@@ -5968,8 +6279,53 @@ async function shDeleteSale(){
        }),7,{real:true})
        return
      }
-     if(n===52){if(d.cert){const ids=d.cert.trim().split(/\s+/);check(ids.length===Number(d.qty)&&new Set(ids).size===ids.length,'鑑定番号の件数・重複を確認してください')}num(num(d.qty,1)*num(d.unit)+costs());step(53)}
-     if(n===53&&!get('rid'))await save(db=>addLot(db,pick,{...d,extra:costs(),fees:Object.fromEntries(fees.map(k=>[k,+d[k]]))}),7)
+     if(n===51){
+       const id=d.selId||get('id')||''
+       const sp=byId.get(id)
+       check(sp&&!sp.masterOnly,'商品を選択してください')
+       d.selId=id
+       if(d.stFor!==id){
+         for(const k of ['stCompany','stGrade','stBuy','stCond','stCase','cert','memo','qty','unit','shipping','fee','grading','extra','date','src','costUnknown','expenseUnknown','proof'])delete d[k]
+         d.stFor=id
+       }
+       stEnsureFlow(52,{id})
+       return
+     }
+     if(n===52){
+       const graded=['psa','ars'].includes(pick.y)
+       const rid=get('rid')&&draft.receiptKey
+       if(graded){
+         check(['PSA','ARS'].includes(d.stCompany),'鑑定会社を選択してください')
+         check(d.stGrade&&String(d.stGrade).startsWith(d.stCompany),'グレードを選択してください')
+       }else{
+         check(d.stCond&&d.stCond!=='','商品状態を選択してください')
+       }
+       const qty=num(d.qty,1)
+       if(d.cert&&String(d.cert).trim()){const ids=String(d.cert).trim().split(/\s+/);check(ids.length===qty&&new Set(ids).size===ids.length,'鑑定番号の件数・重複を確認してください')}
+       for(const k of fees)num(d[k])
+       if(d.costUnknown===true&&!rid)num(costs())
+       else num(qty*num(d.unit)+costs())
+       stEnsureFlow(53,{})
+       return
+     }
+     if(n===53){
+       if(stSubmitting)return
+       check(pick&&!pick.masterOnly,'商品照合保留')
+       const qty=num(d.qty,1)
+       for(const k of fees)num(d[k])
+       const rid=!!(get('rid')&&d.receiptKey)
+       const costUnknown=d.costUnknown===true&&!rid
+       const unit=costUnknown?null:num(d.unit)
+       num(costUnknown?costs():qty*unit+costs())
+       if(d.cert&&String(d.cert).trim()){const ids=String(d.cert).trim().split(/\s+/);check(ids.length===qty&&new Set(ids).size===ids.length,'鑑定番号の件数・重複を確認してください')}
+       stSubmitting=true
+       if(!rid){
+         const graded=['psa','ars'].includes(pick.y)
+         const lot={...d,unit,extra:costs(),fees:Object.fromEntries(fees.map(k=>[k,+d[k]])),unitKnown:!costUnknown,feesUnknown:d.expenseUnknown===true,cond:graded?'':(d.stCond||''),company:graded?(d.stCompany||''):'',grade:graded?(d.stGrade||''):'',case:graded?(d.stCase||''):'',buyMode:graded?(d.stBuy||''):''}
+         try{await save(db=>addLot(db,pick,lot),7,{real:true})}finally{stSubmitting=false}
+         return
+       }
+     }
      if([15,18].includes(n)){
        delete d.original;d.lines=owned.filter(p=>+d['q'+p.id]>0&&(!product||p.id===product||n===15||n===18)).map(p=>{
          const line={id:p.id,qty:num(d['q'+p.id],1)}
@@ -6056,7 +6412,7 @@ async function shDeleteSale(){
          r.qty-=qty;r.paid-=credit
          r.receipts.push({qty,unit,cost,credit,paid:cost-credit,mode:d.mode,date:todayISO()})
          if(!r.qty)r.status='購入完了'
-         if(d.mode==='stock')addLot(db,byId.get(r.product),{qty,unit,date:todayISO(),src:r.store,extra:costs(),receipt:get('flow'),proof:d.proof,cert:d.cert,memo:d.memo,fees:Object.fromEntries(fees.map(k=>[k,+d[k]]))})
+         if(d.mode==='stock')addLot(db,byId.get(r.product),{qty,unit,date:todayISO(),src:r.store,extra:costs(),receipt:get('flow'),proof:d.proof,cert:d.cert,memo:d.memo,fees:Object.fromEntries(fees.map(k=>[k,+d[k]])),unitKnown:true,feesUnknown:d.expenseUnknown===true,cond:d.stCond||'',company:d.stCompany||'',grade:d.stGrade||'',case:d.stCase||'',buyMode:d.stBuy||''})
          text='受取 '+qty+'点　今回支払 '+money(cost-credit)
        }else if(d.action==='refund'){
          const value=num(d.value,1)
@@ -6086,13 +6442,13 @@ async function shDeleteSale(){
          if(!active(r)&&r.paid){r.refundDue=r.paid;text+='　返金予定 '+money(r.paid);r.paid=0}
        }
        r.log.push({date:todayISO(),text})
-     },n===36?36:34,n===36?{params:{rid:get('rid'),flow:started()}}:{})
+     },n===36?36:34,n===36?{params:{rid:get('rid'),flow:started()}}:n===53?{real:true}:{})
      if(n===40){
        const notify={on:d.notifyOn!=='off',start:d.notifyStart||'atstart',end:d.notifyEnd||'prev1h',result:d.notifyResult||'both',release:d.notifyRelease||'both',limit:d.notifyLimit||'three',change:d.notifyChange||'on'}
        const integrations={gmail:d.intGmail==='on',icloud:d.intIcloud==='on',calendar:d.intCalendar==='on'}
        await save(db=>{db.settings={...(db.settings||{}),area:d.area||'愛知',stores:d.stores||'',titles:d.titles||'',notify,integrations}},40,{params:{flow:started(),saved:'1'}})
      }
-   }catch(e){alert(e.message)}
+   }catch(e){alert(e.message)}finally{if(page===53)stSubmitting=false}
  }
  app.addEventListener('input',e=>{
    if(e.target.id==='saleSearch'){

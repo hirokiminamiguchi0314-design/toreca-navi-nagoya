@@ -2616,3 +2616,143 @@ header.bkHead h1{font-size:15.5px;font-weight:800;letter-spacing:-.01em;line-hei
   .ltpage .ltSide strong{font-size:22px}
   .ltpage .ltFeedTh{width:48px;height:66px}
 }
+/* ===== STOCK INDIVIDUAL REGISTER (cm=51..53) : ideal design ===== */
+.stpage{padding-top:0;padding-bottom:calc(215px + env(safe-area-inset-bottom));overflow-wrap:anywhere;color:#14111b}
+.stpage button{box-shadow:none}
+.stpage [hidden]{display:none!important}
+.stpage a{text-decoration:none;color:inherit}
+.stpage input[type=number]::-webkit-inner-spin-button,.stpage input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.stpage input[type=number]{-moz-appearance:textfield;appearance:textfield}
+/* header */
+.stpage .stHead{margin:-12px -13px 12px;padding:12px 14px 18px;min-height:188px}
+.stpage .stHead:before{content:attr(data-ghost);right:-8px;bottom:-14px;font:900 100px/1 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:-.06em}
+.stpage .stHead h1{font-size:clamp(31px,9vw,40px);font-weight:900;line-height:1.05;letter-spacing:.01em}
+.stpage .stHead .sdHeadEn.stEn{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.26em;line-height:1.5;margin-top:5px;padding-bottom:4px;border-bottom:2.5px solid #7c3aed;color:#fff;max-width:230px}
+.stpage .stHead .sdHeadSub{margin:9px 0 0;font-size:11.5px;font-weight:800;color:#fff;letter-spacing:.02em}
+.stpage .stSide{flex:none;width:88px;min-width:88px;max-width:88px;padding-left:10px;border-left:1px solid #ffffff40;display:flex;flex-direction:column;align-items:flex-start}
+.stpage .stSide small{display:block;font-size:7px;font-weight:800;letter-spacing:.22em;color:#ded9ea;line-height:1.1}
+.stpage .stSide strong{display:block;font-size:26px;font-weight:900;color:#fff;line-height:1.15;margin-top:2px;letter-spacing:.02em;white-space:nowrap}
+.stpage .stSide em{display:block;font-style:normal;font-size:10px;font-weight:800;color:#fff;margin-top:6px;padding-top:5px;border-top:1px solid #ffffff40;width:100%;line-height:1.2;white-space:nowrap}
+.stpage .stSide span{display:block;font-size:6.5px;font-weight:700;letter-spacing:.16em;color:#cfc9db;margin-top:5px;line-height:1}
+/* step section heading */
+.stpage .stSecHead{display:flex;align-items:flex-end;gap:8px;margin:6px 0 10px;min-width:0}
+.stpage .stSecBig{flex:none;font:900 31px/0.92 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:-.04em;color:#14111b;white-space:nowrap}
+.stpage .stSecT{flex:1;min-width:0;border-left:1.5px solid #14111b;padding-left:7px}
+.stpage .stSecT b{display:block;font-size:15px;font-weight:900;line-height:1.2;color:#14111b}
+.stpage .stSecT small{display:block;font-size:6.5px;font-weight:800;letter-spacing:.14em;color:#5d5445;line-height:1.3;margin-top:1px}
+.stpage .stSecRight{flex:none;font-size:7px;font-weight:700;color:#6d6455;letter-spacing:.02em;white-space:nowrap;padding-bottom:2px}
+/* STEP1 search + chips */
+.stpage .stSearch{display:flex;gap:6px;margin:0 0 6px;align-items:stretch}
+.stpage .stSearch input[type=search]{flex:1;min-width:0;width:auto;height:46px;border:1.5px solid #d9cbb0;border-radius:12px;background:#fffdf8;padding:0 12px;font-size:13.5px;font-weight:600;margin:0;color:#14111b}
+.stpage .stSearch button{flex:none;border:none!important;border-radius:12px;background:linear-gradient(125deg,#8b5cf6,#5b21b6);color:#fff;font-size:14px;font-weight:800;padding:0 20px;height:46px;min-height:0;margin:0;box-shadow:0 5px 12px #6627de33}
+.stpage .chips{padding:3px 0 5px;gap:5px}
+.stpage .chips>*{flex:none;border:1px solid #d9cbb0;border-radius:999px;background:#fffdf8;color:#29232f;font-size:10.5px;font-weight:800;padding:7px 12px;line-height:1.15;max-width:none;white-space:nowrap}
+.stpage .chips>.active{border-color:transparent;background:linear-gradient(125deg,#8b5cf6,#5b21b6);color:#fff}
+/* STEP1 list */
+.stpage .stList{border:1px solid #e6d9be;border-radius:16px;background:#fffdf8;box-shadow:0 4px 14px #5740000d;overflow:hidden;margin:0 0 10px}
+.stpage .stItem{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;border:none!important;border-bottom:1px solid #efe6d2!important;border-radius:0!important;background:#fffdf8!important;padding:10px 10px!important;margin:0!important;text-align:left;color:#14111b;box-shadow:none;min-height:0}
+.stpage .stItem:last-child{border-bottom:none!important}
+.stpage .stItem.on{background:#fbf7ff!important}
+.stpage .stThumb{display:grid;place-items:center;width:46px;height:62px;border-radius:6px;background:#fff;border:1px solid #e6dcc4;overflow:hidden;flex:none}
+.stpage .stThumb img{display:block;width:100%;height:100%;object-fit:contain}
+.stpage .stArt{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:100%;height:100%;padding:2px;border-radius:6px;background:linear-gradient(135deg,#7c3aed,#4c1d95);color:#fff;text-align:center;font-size:8px;line-height:1.2;overflow:hidden}
+.stpage .stArt b{display:block;font-size:8.5px;font-weight:800;color:#fff;max-width:100%;overflow-wrap:anywhere}
+.stpage .stArt small{display:block;font-size:6px;font-weight:700;color:#e9e2ff;letter-spacing:.04em}
+.stpage .stItemMain{display:block;min-width:0}
+.stpage .stNameRow{display:flex;align-items:center;gap:5px;min-width:0}
+.stpage .stName{font-size:14.5px;font-weight:900;line-height:1.25;color:#14111b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.stpage .stSelPill{flex:none;border-radius:999px;background:linear-gradient(125deg,#8b5cf6,#5b21b6);color:#fff;font-size:8px;font-weight:800;padding:2px 7px;line-height:1.5;white-space:nowrap}
+.stpage .stRar{flex:none;font-style:normal;border-radius:999px;background:linear-gradient(125deg,#8b5cf6,#5b21b6);color:#fff;font-size:8px;font-weight:800;padding:2px 8px;line-height:1.5;white-space:nowrap}
+.stpage .stSub{display:block;font-size:9.5px;color:#6d6455;font-weight:600;line-height:1.4;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stpage .stChev{color:#8b8170;font-size:18px;font-weight:400;line-height:1}
+.stpage .stEmpty{padding:24px 10px;text-align:center;font-size:12px;color:#6d6455;font-weight:700}
+.stpage .stMore{display:block;width:100%;border:1px solid #d9cbb0!important;border-radius:12px;background:#fffaf0!important;color:#14111b!important;font-size:11px;font-weight:800;padding:10px!important;margin:0 0 10px!important;min-height:0}
+.stpage .stManualWrap{margin:0 0 10px}
+.stpage .stManual{display:block;list-style:none;border:1.5px solid #7c3aed;border-radius:12px;background:#fffdf8;color:#5b21b6;font-size:12px;font-weight:800;padding:11px 14px;text-align:center;line-height:1.5;cursor:pointer;max-width:210px}
+.stpage .stManual::-webkit-details-marker{display:none}
+.stpage .stManualBody{border:1px solid #e2d9f7;background:#f3efff;border-radius:14px;padding:11px 12px;margin-top:7px;font-size:10.5px;line-height:1.65;color:#645872;font-weight:600}
+.stpage .stManualBody p{margin:0 0 7px}
+.stpage .stManualLinks{display:flex;flex-wrap:wrap;gap:6px}
+.stpage .stManualLinks a{display:inline-block;border:1px solid #cbbdf2;border-radius:999px;background:#fff;color:#5b21b6;font-size:10px;font-weight:800;padding:6px 11px}
+/* shared info / warning */
+.stpage .stInfo{display:flex;gap:8px;align-items:flex-start;border:1px solid #e2d9f7;background:#f3efff;color:#645872;border-radius:14px;padding:11px 12px;font-size:10.5px;line-height:1.68;font-weight:600;margin:0 0 10px}
+.stpage .stInfo>i{flex:none;width:16px;height:16px;border-radius:50%;border:1.4px solid #7c6d94;display:grid;place-items:center;font-style:normal;font-size:10px;font-weight:800;color:#645872;margin-top:1px;line-height:1}
+.stpage .stWarn{display:flex;gap:8px;align-items:flex-start;border:1px solid #ecdba0;background:#fff7dd;border-radius:14px;padding:11px 12px;font-size:10.5px;line-height:1.68;color:#4f431f;font-weight:600;margin:0 0 10px}
+.stpage .stWarn>i{flex:none;font-style:normal;font-size:13px;line-height:1.35;color:#8a6d1a}
+/* product card (STEP2/3) */
+.stpage .stProdCard{display:grid;grid-template-columns:58px minmax(0,1fr);gap:11px;align-items:center;border:1px solid #e6d9be;border-radius:16px;background:#fffdf8;padding:11px 12px;margin:0 0 10px;box-shadow:0 4px 14px #5740000d}
+.stpage .stProdImg{position:relative;width:58px;height:78px}
+.stpage .stProdImg .stThumb{width:58px;height:78px;border-radius:8px}
+.stpage .stGradeBadge{position:absolute;top:-5px;left:-5px;z-index:2;border-radius:6px;background:linear-gradient(125deg,#8b5cf6,#5b21b6);color:#fff;font-size:8px;font-weight:900;padding:2px 6px;line-height:1.5;box-shadow:0 2px 6px #6627de55;white-space:nowrap}
+.stpage .stProdMain{min-width:0}
+.stpage .stProdNameRow{display:flex;align-items:center;gap:6px;min-width:0}
+.stpage .stProdName{font-size:17px;font-weight:900;line-height:1.2;color:#14111b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.stpage .stProdSub{display:block;font-size:10px;color:#5d5445;font-weight:600;margin-top:2px;line-height:1.45}
+.stpage .stProdNote{font-size:9px;color:#6d6455}
+/* STEP2 condition pills */
+.stpage .stFieldLabel{font-size:10px;font-weight:700;color:#5d5445;line-height:1.45;margin:8px 0 6px}
+.stpage .stPills{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 7px}
+.stpage .stPills.scroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px;gap:4px}
+.stpage .stPills.scroll::-webkit-scrollbar{display:none}
+.stpage .stPill{flex:none;border:1px solid #d9cbb0!important;border-radius:999px;background:#fffdf8!important;color:#29232f!important;font-size:10px;font-weight:800;padding:6px 10px!important;min-height:0;line-height:1.15;white-space:nowrap;margin:0!important;box-shadow:none}
+.stpage .stPill.on{background:linear-gradient(125deg,#8b5cf6,#5b21b6)!important;border-color:transparent!important;color:#fff!important}
+/* STEP2 field grid */
+.stpage .stGrid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px;margin:0 0 8px}
+.stpage .stField{display:block!important;border:1px solid #e6d9be;border-radius:12px;background:#fffdf8;padding:6px 9px 5px;min-width:0;margin:0!important;font-size:inherit;font-weight:inherit}
+.stpage .stField.full{grid-column:1/-1}
+.stpage .stField>small{display:block;font-size:8.5px;font-weight:700;color:#6d6455;line-height:1.35}
+.stpage .stField>b{display:block;font-size:14.5px;font-weight:800;color:#14111b;line-height:1.5;min-height:25px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stpage .stField input,.stpage .stField select{display:block;width:100%;border:none!important;background:transparent!important;padding:0!important;margin:0!important;font-size:14.5px;font-weight:800;color:#14111b;min-height:25px;height:26px;line-height:1.3;border-radius:0;box-shadow:none;text-overflow:ellipsis}
+.stpage .stField input[type=date]{font-size:13px;min-height:26px;max-width:100%}
+.stpage .stField select{appearance:none;-webkit-appearance:none;padding-right:14px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2314111b' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 0 center!important;background-size:9px!important}
+.stpage .stField input[readonly]{color:#5e537a}
+.stpage .stYen{display:flex;align-items:center;gap:2px}
+.stpage .stYen i{flex:none;font-style:normal;font-size:12px;font-weight:800;color:#14111b}
+.stpage .stYen input{flex:1;min-width:0}
+.stpage .stFeeState{flex:none!important;font-style:normal;font-size:8.5px!important;font-weight:800;color:#5d5445;white-space:nowrap}
+/* STEP2 toggles / memo / proof */
+.stpage .stToggleRow{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
+.stpage .stToggle{border:1px solid #d9cbb0!important;border-radius:999px;background:#fffdf8!important;color:#3f3a33!important;font-size:10px;font-weight:800;padding:6px 11px!important;min-height:0;line-height:1.2;margin:0!important;box-shadow:none}
+.stpage .stToggle.on{background:linear-gradient(125deg,#8b5cf6,#5b21b6)!important;border-color:transparent!important;color:#fff!important}
+.stpage .stToggle.on:after{content:' ✓'}
+.stpage .stMemo{display:block!important;border:1px solid #e6d9be;border-radius:12px;background:#fffdf8;padding:6px 10px 5px;margin:0 0 9px!important}
+.stpage .stMemo small{display:block;font-size:8.5px;font-weight:700;color:#6d6455;line-height:1.35}
+.stpage .stMemo textarea{display:block;width:100%;border:none;background:transparent;padding:0;margin:1px 0 0;font:700 14px/1.45 -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;color:#14111b;resize:none;min-height:26px}
+.stpage .stMemo textarea:focus{outline:none}
+.stpage .stProofLbl{display:block;border:1.5px solid #7c3aed;border-radius:12px;background:#fffdf8;color:#5b21b6;font-size:11.5px;font-weight:800;padding:11px 12px;text-align:center;line-height:1.4;margin:0 0 8px;cursor:pointer;max-width:220px}
+.stpage .stProofView{margin:-2px 0 8px}
+.stpage .stProofView button[data-proof]{border:1px solid #cbbdf2;border-radius:10px;background:#fff;color:#5b21b6;font-size:10.5px;font-weight:700;padding:8px 10px;overflow-wrap:anywhere;max-width:100%}
+.stpage .stRidNote{margin-top:2px}
+/* STEP3 confirm */
+.stpage .stCard{border:1px solid #e6d9be;border-radius:16px;background:#fffdf8;padding:2px 12px;margin:0 0 10px;box-shadow:0 4px 14px #5740000d}
+.stpage .stCrow{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #efe6d2;font-size:11px;font-weight:600;color:#3f3a33;line-height:1.5}
+.stpage .stCrow:last-child{border-bottom:none}
+.stpage .stCrow>span{flex:none;min-width:0}
+.stpage .stCrow>b{text-align:right;font-size:12.5px;font-weight:800;color:#14111b;min-width:0;overflow-wrap:anywhere}
+.stpage .stCrow.stCrow{font-weight:700}
+.stpage .stCrow.head{padding:12px 0 10px;border-bottom:1.5px solid #14111b}
+.stpage .stCrow.head>span{font-size:14px;font-weight:900;color:#14111b}
+.stpage .stCrow.head>b{font-size:12.5px;font-weight:800;color:#14111b}
+.stpage .stShopTag{display:inline;font-size:9px;font-weight:700;color:#5d5445;margin-left:1px;white-space:normal}
+.stpage .stWhole{font-weight:800;line-height:1.55}
+.stpage .stGain{color:#00875a}
+.stpage .stMarketHead{display:flex;align-items:flex-end;gap:8px;margin:13px 0 8px;border-bottom:1px solid #e6d9be;padding-bottom:6px}
+.stpage .stMarketNo{flex:none;font:900 30px/0.9 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:-.04em;color:#14111b}
+.stpage .stMarketT{flex:1;min-width:0;border-left:1.5px solid #14111b;padding-left:7px}
+.stpage .stMarketT h2{margin:0;display:block;font-size:16.5px;font-weight:900;line-height:1.15;color:#14111b}
+.stpage .stMarketT h2:before,.stpage .stMarketT h2:after{display:none!important;content:none!important}
+.stpage .stMarketT small{display:block;font-size:6.5px;font-weight:800;letter-spacing:.14em;color:#5d5445;line-height:1.3;margin-top:1px}
+.stpage .stMarketRight{flex:none;font-size:7px;font-weight:700;color:#6d6455;white-space:nowrap;padding-bottom:2px}
+/* dock */
+.stpage .stDock{position:fixed;left:34px;right:0;bottom:calc(55px + env(safe-area-inset-bottom));z-index:5;padding:9px 12px 10px;background:linear-gradient(180deg,#faf5e7ee,#faf5e7);border-top:1px solid #e6d9be;display:flex;gap:8px;align-items:center;margin:0}
+.stpage .stDock .sdCta{flex:1;min-height:48px;border-radius:26px!important;font-size:15px;font-weight:900;letter-spacing:.02em;padding:13px 12px!important;display:flex;align-items:center;justify-content:center;border:none!important;background:linear-gradient(125deg,#8b5cf6,#5b21b6)!important;color:#fff!important;margin:0!important;box-shadow:0 6px 16px #6627de44!important}
+.stpage .stDock .sdCta span{margin-left:2px}
+.stpage .stDock .sdCta:disabled{opacity:.45;box-shadow:none!important}
+.stpage .stDock .sdGhostBtn{flex:0 0 auto;border-radius:24px!important;padding:11px 15px!important;font-size:11.5px!important;min-height:46px;display:flex;align-items:center;justify-content:center;border:1px solid #cbbd9f!important;background:#fffdf8!important;color:#14111b!important;font-weight:800;margin:0!important;white-space:nowrap;text-decoration:none}
+.stpage .stBackWrap{padding:6px 0}
+.stpage .sdPurpleBtn{display:inline-block;background:linear-gradient(125deg,#8b5cf6,#5b21b6);color:#fff!important;border-radius:999px;padding:10px 22px;font-size:12px;font-weight:800;margin:4px;text-decoration:none}
+@media(max-width:350px){
+  .stpage .stSecRight{display:none}
+  .stpage .stSide{width:78px;min-width:78px;max-width:78px}
+  .stpage .stSide strong{font-size:22px}
+}
