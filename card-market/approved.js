@@ -474,6 +474,27 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
    const el=app.querySelector('#pdQtyVal');if(el)el.textContent=String(next)
    pdUpdate()
  })
+ app.addEventListener('input',e=>{
+   if(page!==8||!pick||archiveMode||get('lot'))return
+   if(!e.target.closest||!e.target.closest('.invSimCard'))return
+   invDetailUpdate()
+ })
+ app.addEventListener('change',e=>{
+   if(page!==8||!pick||archiveMode||get('lot'))return
+   if(!e.target.closest||!e.target.closest('.invSimCard'))return
+   invDetailUpdate()
+ })
+ app.addEventListener('click',e=>{
+   if(page!==8||!pick||archiveMode||get('lot'))return
+   const b=e.target.closest&&e.target.closest('[data-invstep]')
+   if(!b)return
+   e.preventDefault()
+   const cur=Math.max(1,Math.round(prNumStr(app.querySelector('#invQtyVal')?.textContent)??1))
+   const max=Math.max(1,invTotals(invPeek(pick)).remain||1)
+   const next=Math.max(1,Math.min(max,cur+Number(b.dataset.invstep)))
+   const el=app.querySelector('#invQtyVal');if(el)el.textContent=String(next)
+   invDetailUpdate()
+ })
  function margins(n){
    if(n===5)return profitRadar()
    if(!pick)return note('商品未照合')
@@ -685,6 +706,323 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
    const any=t.qty>t.missing
    return '<div class="black" data-bg="INVENTORY"><div class="summaryGrid">'+[['総在庫数',t.qty+'点'],['取得原価合計',money(t.cost)],['評価額合計',money(any?t.total:null)],['想定利益',any?profit(t.total-t.known):'—']].map(([k,v])=>'<b><small>'+k+'</small>'+v+'</b>').join('')+'</div><small>確定相場なし '+t.missing+'点は評価・利益の対象外</small></div>'
  }
+ // ===== INVENTORY (cm=7) / INVENTORY DETAIL (cm=8) : ideal design =====
+ const invIcon=(d,size=16)=>prSvg(d,size)
+ const invIco={
+   coin:invIcon('M12 4c4.4 0 8 1.6 8 3.5S16.4 11 12 11 4 9.4 4 7.5 7.6 4 12 4zM4 7.5V12c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5V7.5M4 12v4.5c0 1.9 3.6 3.5 8 3.5s8-1.6 8-3.5V12',17),
+   chart:invIcon('M5 20V11M12 20V4M19 20v-6',17),
+   trend:invIcon('M3 16.5l6-6 4 4 7.5-8.5M14.5 6H21v6.5',17),
+   layers:invIcon('M12 3.5l9 4.7-9 4.7-9-4.7zM3 12.4l9 4.7 9-4.7M3 16.4l9 4.7 9-4.7',17),
+   plus:invIcon('M12 5v14M5 12h14',14),
+   down:invIcon('M12 4v12M7 11l5 5 5-5M5 20h14',14),
+   scan:invIcon('M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M7 12h10',14),
+   gear:invIcon('M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19.4 13l1.4-1-1.5-2.6-1.6.5-1.5-.9-.3-1.7h-3l-.3 1.7-1.5.9-1.6-.5-1.5 2.6 1.4 1-1.4 1 1.5 2.6 1.6-.5 1.5.9.3 1.7h3l.3-1.7 1.5-.9 1.6.5 1.5-2.6z',13),
+   crown:invIcon('M3 8l4 4 5-6 5 6 4-4-2 11H5z',11),
+   store:invIcon('M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6M3 9h18',15),
+   mail:invIcon('M4 6h16v12H4zM4 7l8 6 8-6',15),
+   cart:invIcon('M3 4h2l2.2 11h10.6L20 8H6.4M9.5 20a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4zM17 20a1.2 1.2 0 1 0 0-2.4 1.2 1.2 0 0 0 0 2.4z',15),
+   pencil:invIcon('M4 20l4-1L19 8l-3-3L5 16zM14 6l4 4',12),
+   box:invIcon('M3 4h18v4H3zM5 8v11h14V8M10 12h4',15)
+ }
+ const invSigned=n=>Number.isFinite(n)?(n>0?'+':n<0?'-':'')+'¥'+Math.abs(Math.round(n)).toLocaleString('ja-JP'):'—'
+ const invArea=()=>{const r=get('region');return r&&r!=='未確認'?r:'愛知'}
+const invLotPlanned=(inv,id)=>(inv.plans||[]).filter(pl=>pl.status==='active').reduce((s,pl)=>s+(pl.alloc||[]).filter(a=>a.lotId===id).reduce((n,a)=>n+(a.qty-(a.sold||0)),0),0)
+ function invBest(p){
+   const xb=R3Prices.offers(p,{area:invArea(),method:'bring'})
+   const xm=R3Prices.offers(p,{method:'mail',area:''})
+   const uniq=a=>a.filter((o,i)=>a.indexOf(o)===i)
+   const valid=uniq([...xb.valid,...xm.valid]).sort((a,b)=>b[2]-a[2]||time(b)-time(a))
+   const refs=uniq([...xb.refs,...xm.refs]).sort((a,b)=>b[2]-a[2]||time(b)-time(a))
+   return {xb,xm,valid,refs,vb:valid[0]||null,rb:valid[0]?null:(refs[0]||null)}
+ }
+ function invInfo(p){
+   const inv=invPeek(p);if(!inv)return null
+   const t=invTotals(inv)
+   const b=invBest(p),top=b.vb||b.rb||null,ref=!b.vb&&!!b.rb
+   const unitCost=t.remain>0?Math.round(t.remainCost/t.remain):null
+   const evalUnit=top?top[2]:null
+   const gainTotal=evalUnit!=null&&t.remain>0?evalUnit*t.remain-t.remainCost:null
+   const gainUnit=evalUnit!=null&&unitCost!=null?evalUnit-unitCost:null
+   const gainRate=gainTotal!=null&&t.remainCost>0?Math.round(gainTotal*100/t.remainCost):null
+   return {inv,t,b,top,ref,unitCost,evalUnit,gainTotal,gainUnit,gainRate}
+ }
+ function invHero(prods){
+   let qty=0,cost=0,val=0,valCost=0,valQty=0,missing=0,planned=0
+   for(const p of prods){
+     const t=invTotals(invPeek(p));qty+=t.remain;cost+=t.remainCost;planned+=t.planned
+     const b=invBest(p)
+     if(b.vb&&t.remain>0){val+=t.remain*b.vb[2];valCost+=t.remainCost;valQty+=t.remain}
+     else if(t.remain>0)missing+=t.remain
+   }
+   const gain=valQty?val-valCost:null
+   const rate=gain!=null&&valCost>0?Math.round(gain*100/valCost):null
+   const cell=(ico,label,value,sub,cls)=>`<div class="invHeroCell${cls?' '+cls:''}"><div class="invHeroTop">${ico}<small>${label}</small></div><b>${value}</b>${sub||''}</div>`
+   return `<div class="black invHero" data-bg="INVENTORY">`+
+     `<div class="invHeroTop2">`+
+       cell(`<span class="invHIco">${dico.cards}</span>`,'総在庫数',`${qty.toLocaleString('ja-JP')}<span>点</span>`,'','lead')+
+       cell(`<span class="invHIco">${invIco.coin}</span>`,'取得原価合計',money(cost),'','lead')+
+     `</div>`+
+     `<div class="invHeroBot3">`+
+       cell(`<span class="invHIco">${invIco.chart}</span>`,'評価額合計<small class="invHeroSub">（買取基準）</small>',valQty?money(val):'—')+
+       cell(`<span class="invHIco">${invIco.trend}</span>`,'想定利益',gain!=null?`<em class="${gain>0?'':gain<0?'dn':''}">${invSigned(gain)}</em>`:'—',rate!=null?`<small class="invHeroRate">（利益率 ${(rate>0?'+':'')+rate}%）</small>`:'','hot')+
+       cell(`<span class="invHIco">${invIco.layers}</span>`,'売却予定数',`${planned.toLocaleString('ja-JP')}<span>点</span>`)+ 
+     `</div>`+
+     (missing?`<small class="invHeroNote">確定相場なし ${missing.toLocaleString('ja-JP')}点は評価・利益の対象外 ／ 評価額は${h(invArea())}店頭・全国郵送の最高確定買取（72時間以内）基準</small>`:`<small class="invHeroNote">評価額は${h(invArea())}店頭・全国郵送の最高確定買取（72時間以内）基準</small>`)+ 
+   `</div>`
+ }
+ function invFilters(){
+   const ownedProds=master.filter(p=>{const iv=invPeek(p);return iv&&invTotals(iv).remain>0})
+   const kinds=[...new Set(ownedProds.map(kind))]
+   const conds=[...new Set(ownedProds.map(p=>p.cond).filter(Boolean))]
+   const sel=(key,label,opts)=>`<select class="invSel" data-key="${key}" aria-label="${label}">${opts.map(([v,l])=>`<option value="${h(v)}" ${get(key)===v?'selected':''}>${h(l)}</option>`).join('')}</select>`
+   return `<div class="invFilters">`+
+     sel('type','種別',[['','種別 すべて'],...kinds.map(k=>[k,'種別 '+types[k]])])+
+     sel('cond','状態',[['','状態 すべて'],...conds.map(c=>[c,'状態 '+c])])+
+     sel('stock','在庫',[['','在庫 すべて'],['planned','売却予定あり'],['unalloc','未割当あり']])+
+   `</div>`+
+   `<form class="sSearch invSearch" role="search"><span class="sIco" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><input type="search" aria-label="検索" placeholder="カード名で検索" value="${h(query)}"><button type="submit" class="sScan" aria-label="検索"><svg viewBox="0 0 24 24" width="21" height="21"><path d="M4 8V5.6C4 4.7 4.7 4 5.6 4H8M16 4h2.4c.9 0 1.6.7 1.6 1.6V8M20 16v2.4c0 .9-.7 1.6-1.6 1.6H16M8 20H5.6C4.7 20 4 19.3 4 18.4V16M7 12h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></form>`
+ }
+ const invPageSize=20
+ function invListHead(count){
+   const sort=get('sort')||''
+   return `<div class="invListHead"><div class="invListT"><h2>在庫一覧<small>（ALL ${count} ITEMS）</small></h2></div>`+
+     `<div class="invListR"><span>全${count}件<i aria-hidden="true"></i></span><select class="invSort" data-key="sort" aria-label="並び替え">${[['','想定利益順'],['eval','評価額順'],['qty','所持数順'],['cost','取得原価順'],['rate','利益率順'],['name','商品名順']].map(([v,l])=>`<option value="${v}" ${sort===v?'selected':''}>${l}</option>`).join('')}</select></div></div>`
+ }
+ function invRows(rows){
+   if(!rows.length)return ''
+   return `<div class="invTable">`+
+     `<div class="invThead"><span></span><span>カード名</span><span>所持数</span><span>評価額/枚</span><span>想定利益</span><span></span></div>`+
+     rows.map(({p,i})=>{
+       const pos=positions.get(p)
+       const img=box36(p)?.image||p.priorityImage||(IMG[pos]&&'assets/img/'+IMG[pos])
+       const imgHtml=img?`<img loading="lazy" src="${h(img)}" alt="">`:`<span class="art">${h(types[kind(p)]||'カード')}</span>`
+       const rar=p.r&&p.r!=='未確認'?`<em class="invRar">${h(p.r)}</em>`:''
+       const gain=i.gainTotal
+       return `<a class="invRow" href="${h(route(8,{id:p.id},true))}">`+
+         `<span class="invImg">${imgHtml}</span>`+
+         `<span class="invName"><b>${h(p.n)}</b>${rar}<small>${h([p.c,setOf(p)].filter(Boolean).join(' ／ '))}</small></span>`+
+         `<span class="invQty">${i.t.remain}<small>${prUnitWord(p)}</small></span>`+
+         `<span class="invEval">${i.evalUnit!=null?money(i.evalUnit):'—'}${i.ref?'<small class="invRefMark">参考</small>':''}</span>`+
+         `<span class="invGain ${gain>0?'up':gain<0?'dn':''}">${gain!=null?invSigned(gain):'—'}</span>`+
+         `<i class="invGo" aria-hidden="true">›</i>`+
+       `</a>`
+     }).join('')+`</div>`
+ }
+ function invPager(total,cur){
+   const pages=Math.ceil(total/invPageSize)
+   if(pages<=1)return ''
+   const href=n=>route(7,{ip:n===1?null:String(n)},true)
+   const nums=[]
+   for(let n=1;n<=pages;n++){
+     if(n===1||n===pages||Math.abs(n-cur)<=1)nums.push(n)
+     else if(nums[nums.length-1]!=='…')nums.push('…')
+   }
+   return `<div class="invPager">`+
+     (cur>1?`<a href="${h(href(cur-1))}" aria-label="前のページ">‹</a>`:'<span class="off">‹</span>')+
+     nums.map(n=>n==='…'?'<span class="dots">…</span>':`<a href="${h(href(n))}" class="invPgNum${n===cur?' on':''}"${n===cur?' aria-current="page"':''}>${n}</a>`).join('')+
+     (cur<pages?`<a href="${h(href(cur+1))}" aria-label="次のページ">›</a>`:'<span class="off">›</span>')+
+   `</div>`
+ }
+ function invEmpty(){
+   return `<div class="invEmpty"><b>在庫はまだありません</b><p>購入したカードを登録すると、所有数・取得原価・評価額・想定利益をここで一括管理できます。</p><div class="invEmptyActs"><a href="${h(route(51))}">＋ 在庫を個別登録</a><a href="${h(route(9))}">収録弾から一括登録</a></div></div>`
+ }
+ function invActsMain(){
+   return `<div class="invActs">`+
+     `<a class="invAct primary" href="${h(route(51))}"><i>${invIco.plus}</i><span>在庫を追加</span></a>`+
+     `<button type="button" id="csv" class="invAct"><i>${invIco.down}</i><span>CSV出力</span></button>`+
+     `<a class="invAct" href="${h(route(9))}"><i>${invIco.scan}</i><span>在庫一括編集</span></a>`+
+     `<a class="invAct" href="${h(go(15))}"><i>${invIco.cart}</i><span>売却予定リストに追加</span></a>`+
+     `<a class="invAct" href="${h(route(5))}"><i>${invIco.trend}</i><span>差益レーダーで分析</span></a>`+
+     `<a class="invAct" href="${h(route(3))}"><i>${invIco.chart}</i><span>需要レーダーで確認</span></a>`+
+   `</div>`+
+   `<div class="invQuick"><a href="${h(route(50))}">売却管理</a><a href="${h(route(46))}">店舗比較</a><a href="${h(route(6))}">差益詳細</a></div>`
+ }
+ function invSimModel(p,cfg){
+   const inv=invPeek(p),t=invTotals(inv)
+   const remain=Math.max(0,t.remain),unitWord=prUnitWord(p)
+   const qty=remain>0?Math.max(1,Math.min(remain,Math.round(prNumStr(cfg.qty)??remain))):0
+   const unitCost=remain>0?Math.round(t.remainCost/remain):null
+   const costTotal=remain>0?Math.round(t.remainCost*qty/remain):null
+   const xb=R3Prices.offers(p,{area:invArea(),method:'bring'})
+   const xm=R3Prices.offers(p,{method:'mail',area:''})
+   const bO=xb.valid[0]||xb.refs[0]||null,mO=xm.valid[0]||xm.refs[0]||null
+   const travel=prNumStr(cfg.travel),postage=prNumStr(cfg.postage)
+   const fleaPrice=prNumStr(cfg.fleaPrice),fleaShip=prNumStr(cfg.fleaShip)
+   const bring={o:bO,conf:!!xb.valid[0],net:bO?bO[2]*qty:null,expense:travel}
+   const mail={o:mO,conf:!!xm.valid[0],net:mO?mO[2]*qty:null,expense:postage}
+   const fleaNet=fleaPrice!=null?fleaPrice*qty:null
+   const fleaFee=fleaNet!=null?Math.floor(fleaNet*0.1):null
+   const fleaExpense=fleaNet!=null&&fleaShip!=null?fleaFee+fleaShip:null
+   const flea={price:fleaPrice,net:fleaNet,fee:fleaFee,ship:fleaShip,expense:fleaExpense}
+   bring.profit=bring.net!=null&&travel!=null&&costTotal!=null?bring.net-travel-costTotal:null
+   mail.profit=mail.net!=null&&postage!=null&&costTotal!=null?mail.net-postage-costTotal:null
+   flea.profit=fleaNet!=null&&fleaExpense!=null&&costTotal!=null?fleaNet-fleaExpense-costTotal:null
+   const ready=[['bring',bring.profit],['mail',mail.profit],['flea',flea.profit]].filter(x=>x[1]!=null).sort((a,b)=>b[1]-a[1])
+   const bestKey=ready[0]?ready[0][0]:''
+   return {qty,remain,unitWord,unitCost,costTotal,bring,mail,flea,travel,postage,bestKey,cfg}
+ }
+ const invFleaFeeText=f=>f.fee==null?'—':f.ship==null?`手数料 ${money(f.fee)}（送料未入力）`:money(f.fee+f.ship)
+ function invSimHtml(p,m){
+   const uw=m.unitWord,qty=m.qty,cfg=m.cfg||{}
+   const gainHtml=v=>v!=null?invSigned(v):'—'
+   const gainCls=v=>v==null?'':v>0?'gain':v<0?'loss':''
+   const bringRow=m.bring.o
+     ? `<div class="invSimRow${m.bestKey==='bring'?' best':''}" data-invrow="bring">`+
+         `<div class="invSimRh"><span class="invSimIco">${invIco.store}</span><b>店頭持込</b><span class="invState ${m.bring.conf?'ok':'ref'}">${m.bring.conf?'確定':'参考'}</span><span class="invSimUnit">想定買取単価 ${money(m.bring.o[2])}</span><span class="invBest" data-invbest="bring"${m.bestKey==='bring'?'':' hidden'}>${invIco.crown}ベスト</span></div>`+
+         `<div class="invSimGrid g3">`+
+           `<div><small>売却額（<span data-invqty>${qty}</span>${uw}）</small><b id="invNetBring">${money(m.bring.net)}</b></div>`+
+           `<div><small>経費（交通費・雑費）</small><span class="invFee"><input id="invTravel" type="number" inputmode="numeric" min="0" step="1" placeholder="未入力" value="${h(cfg.travel??'')}" aria-label="店頭持込の交通費・雑費"><i>円</i></span></div>`+
+           `<div class="invGainCell"><small>想定利益</small><b id="invProfitBring" class="${gainCls(m.bring.profit)}">${gainHtml(m.bring.profit)}</b></div>`+
+         `</div>`+
+       `</div>`
+     : `<div class="invSimRow" data-invrow="bring"><div class="invSimRh"><span class="invSimIco">${invIco.store}</span><b>店頭持込</b><span class="invState none">未取得</span></div><p class="invSimNone">${h(invArea())}の店頭買取価格は72時間以内に取得されていません。</p></div>`
+   const mailRow=m.mail.o
+     ? `<div class="invSimRow${m.bestKey==='mail'?' best':''}" data-invrow="mail">`+
+         `<div class="invSimRh"><span class="invSimIco">${invIco.mail}</span><b>郵送買取</b><span class="invState ${m.mail.conf?'ok':'ref'}">${m.mail.conf?'確定':'参考'}</span><span class="invSimUnit">想定買取単価 ${money(m.mail.o[2])}</span><span class="invBest" data-invbest="mail"${m.bestKey==='mail'?'':' hidden'}>${invIco.crown}ベスト</span></div>`+
+         `<div class="invSimGrid g3">`+
+           `<div><small>売却額（<span data-invqty>${qty}</span>${uw}）</small><b id="invNetMail">${money(m.mail.net)}</b></div>`+
+           `<div><small>経費（送料・梱包材）</small><span class="invFee"><input id="invPostage" type="number" inputmode="numeric" min="0" step="1" placeholder="未入力" value="${h(cfg.postage??'')}" aria-label="郵送買取の送料・梱包材"><i>円</i></span></div>`+
+           `<div class="invGainCell"><small>想定利益</small><b id="invProfitMail" class="${gainCls(m.mail.profit)}">${gainHtml(m.mail.profit)}</b></div>`+
+         `</div>`+
+       `</div>`
+     : `<div class="invSimRow" data-invrow="mail"><div class="invSimRh"><span class="invSimIco">${invIco.mail}</span><b>郵送買取</b><span class="invState none">未取得</span></div><p class="invSimNone">全国の郵送買取価格は72時間以内に取得されていません。</p></div>`
+   const fleaRow=`<div class="invSimRow${m.bestKey==='flea'?' best':''}" data-invrow="flea">`+
+     `<div class="invSimRh"><span class="invSimIco">${invIco.cart}</span><b>フリマ</b><span class="invState ref">参考</span><span class="invSimUnit">入力単価から試算</span><span class="invBest" data-invbest="flea"${m.bestKey==='flea'?'':' hidden'}>${invIco.crown}参考上ベスト</span></div>`+
+     `<div class="invSimGrid g4">`+
+       `<div><small>販売単価 / ${uw}（入力）</small><span class="invFee"><input id="invFleaPrice" type="number" inputmode="numeric" min="0" step="1" placeholder="入力" value="${h(cfg.fleaPrice??'')}" aria-label="フリマ販売単価"><i>円</i></span></div>`+
+       `<div><small>売却額（<span data-invqty>${qty}</span>${uw}）</small><b id="invNetFlea">${m.flea.net!=null?money(m.flea.net):'—'}</b></div>`+
+       `<div><small>経費（手数料10%・送料）</small><span class="invFeeFee"><b id="invFeeFlea">${invFleaFeeText(m.flea)}</b><span class="invFeeShip">送料<input id="invFleaShip" type="number" inputmode="numeric" min="0" step="1" placeholder="未入力" value="${h(cfg.fleaShip??'')}" aria-label="フリマの送料"><i>円</i></span></span></div>`+
+       `<div class="invGainCell"><small>想定利益</small><b id="invProfitFlea" class="${gainCls(m.flea.profit)}">${gainHtml(m.flea.profit)}</b></div>`+
+     `</div>`+
+   `</div>`
+   return bringRow+mailRow+fleaRow
+ }
+ function invDetailVals(){
+   const g=id=>{const el=app.querySelector('#'+id);return el?el.value:''}
+   const q=app.querySelector('#invQtyVal')
+   return {qty:q?q.textContent.trim():'',travel:g('invTravel'),postage:g('invPostage'),fleaPrice:g('invFleaPrice'),fleaShip:g('invFleaShip')}
+ }
+ function invDetailUpdate(){
+   if(page!==8||!pick||archiveMode||get('lot'))return
+   if(!app.querySelector('.invSimCard'))return
+   const vals=invDetailVals(),m=invSimModel(pick,vals)
+   try{sessionStorage.setItem('cm44-inv-sim-'+pick.id,JSON.stringify(vals))}catch{}
+   const set=(id,html)=>{const el=app.querySelector('#'+id);if(el)el.innerHTML=html}
+   const setCls=(id,cls)=>{const el=app.querySelector('#'+id);if(el)el.className=cls}
+   const uw=m.unitWord
+   set('invSimTitle',`売却シミュレーション<small>（売却枚数: ${m.qty}${uw}）</small>`)
+   for(const el of app.querySelectorAll('[data-invqty]'))el.textContent=String(m.qty)
+   if(m.bring.net!=null){set('invNetBring',money(m.bring.net));set('invProfitBring',m.bring.profit!=null?invSigned(m.bring.profit):'—');setCls('invProfitBring',m.bring.profit==null?'':m.bring.profit>0?'gain':m.bring.profit<0?'loss':'')}
+   if(m.mail.net!=null){set('invNetMail',money(m.mail.net));set('invProfitMail',m.mail.profit!=null?invSigned(m.mail.profit):'—');setCls('invProfitMail',m.mail.profit==null?'':m.mail.profit>0?'gain':m.mail.profit<0?'loss':'')}
+   set('invNetFlea',m.flea.net!=null?money(m.flea.net):'—')
+   set('invFeeFlea',invFleaFeeText(m.flea))
+   set('invProfitFlea',m.flea.profit!=null?invSigned(m.flea.profit):'—');setCls('invProfitFlea',m.flea.profit==null?'':m.flea.profit>0?'gain':m.flea.profit<0?'loss':'')
+   for(const el of app.querySelectorAll('[data-invbest]')){
+     const k=el.dataset.invbest,isBest=!!m.bestKey&&m.bestKey===k
+     el.hidden=!isBest
+     const row=el.closest('.invSimRow');if(row)row.classList.toggle('best',isBest)
+   }
+ }
+ function invListHeader(){
+   return `<header class="light singleHead invHead">`+
+     `<div class="shRow"><button id="back" class="shBack" aria-label="戻る">‹</button><div class="shTtl invTtl"><h1>在庫管理</h1><span class="invEn">INVENTORY</span></div><a class="shHome" href="${h(route(1))}" aria-label="HOME">${prHomeSvg}</a></div>`+
+     `<div class="shSub invSub"><small>仕入れ・在庫・売却・利益を一括管理</small></div>`+
+   `</header>`
+ }
+ function invDetailHeader(){
+   return `<header class="light singleHead invHead invdHead">`+
+     `<div class="shRow"><button id="back" class="shBack" aria-label="戻る">‹</button><div class="shTtl invTtl"><h1>在庫詳細</h1></div><a class="shHome" href="${h(route(1))}" aria-label="HOME">${prHomeSvg}</a></div>`+
+     `<div class="shSub invSub"><strong>INVENTORY DETAIL</strong></div>`+
+   `</header>`
+ }
+ function inventoryDetail(p){
+   const inv=invPeek(p)
+   if(!inv||!inv.lots.length)return note('在庫登録がありません。在庫個別登録から購入ロットを登録してください。')+menu(route(51),'＋ 在庫を個別登録')
+   if(get('lot'))return lotEditor(p,inv)
+   const info=invInfo(p),t=info.t,lots=sortedLots(inv),unitWord=prUnitWord(p),remain=t.remain
+   const tab=get('tab')||''
+   const pos=positions.get(p)
+   const img=box36(p)?.image||p.priorityImage||(IMG[pos]&&'assets/img/'+IMG[pos])
+   const imgHtml=img?`<img loading="lazy" src="${h(img)}" alt="">`:`<span class="art">${h(types[kind(p)]||'カード')}</span>`
+   const cond=/^通常$|未確認|未記載|未明記|^$/.test(p.cond||'')?'':p.cond
+   const hero=`<section class="dhero invdHero">`+
+     `<i class="invdGhost" aria-hidden="true">INVENTORY</i>`+
+     `<div class="invdHeroMain">`+
+       `<div class="invdHeroImg">${imgHtml}</div>`+
+       `<div class="invdHeroInfo">`+
+         `<span class="invdTag">${h(TITLES[p.t]||'商品')}</span>`+
+         `<h2 class="invdName">${h(p.n)}</h2>`+
+         `<small class="invdCat">${h([TITLES[p.t],types[kind(p)],p.r].filter(Boolean).join(' ／ '))}</small>`+
+         (p.c?`<small class="invdCode">カード No. ${h(p.c)}</small>`:'')+
+         `<div class="invdTags"><span class="invdPill type">${h(TITLES[p.t]||'')}</span><span class="invdPill">${h(types[kind(p)])}</span>${p.r?`<span class="invdPill">${h(p.r)}</span>`:''}${cond?`<span class="invdPill">${h(cond)}</span>`:''}${p.g?`<span class="invdPill">${h(p.g)}</span>`:''}</div>`+
+         `<span class="invdStamp pdStamp${info.ref?' ref':''}">${prIco.shield}<span><b>${info.ref?'参考価格基準':'評価基準'}</b><small>VALUATION</small></span></span>`+
+       `</div>`+
+     `</div>`+
+   `</section>`
+   const stats=`<div class="black invdStats" data-bg="INVENTORY">`+
+     `<div class="invdStat"><small>所持数</small><b>${remain}<span>${unitWord}</span></b></div>`+
+     `<div class="invdStat"><small>取得原価 / ${unitWord}</small><b>${money(info.unitCost)}</b></div>`+
+     `<div class="invdStat"><small>評価額 / ${unitWord}</small><b>${info.evalUnit!=null?money(info.evalUnit):'—'}</b></div>`+
+     `<div class="invdStat"><small>想定利益 / ${unitWord}</small><b class="${info.gainUnit==null?'':info.gainUnit>0?'gain':info.gainUnit<0?'loss':''}">${info.gainUnit!=null?invSigned(info.gainUnit):'—'}</b></div>`+
+     `<div class="invdStat accent"><small>想定利益合計</small><b class="${info.gainTotal==null?'':info.gainTotal>0?'gain':info.gainTotal<0?'loss':''}">${info.gainTotal!=null?invSigned(info.gainTotal):'—'}</b></div>`+
+   `</div>`
+   const tabs=`<div class="invdTabs" role="tablist">`+[['','在庫詳細'],['shops','店舗別買取'],['sales','売却履歴']].map(([v,l])=>`<button type="button" role="tab" aria-selected="${tab===v}" class="invdTab${tab===v?' active':''}" data-key="tab" data-value="${v}">${l}</button>`).join('')+`</div>`
+   let body=''
+   if(tab==='shops'){body=dsec('店舗別買取','BUYBACK BY STORE')+detailShopList(p,prSets(p))}
+   else if(tab==='sales'){
+     const rows=sales.filter(x=>x.p.id===p.id)
+     body=dsec('売却履歴','SELL HISTORY')+(rows.length?historyList(rows):note('この在庫の売却履歴はまだありません。'))+`<div class="invQuick"><a href="${h(go(15,{id:p.id}))}">すぐ売却</a><a href="${h(route(26))}">売却履歴一覧</a></div>`
+   } else {
+     const lotHead=`<div class="invLotHead"><span>取得日</span><span>取得先</span><span>数量</span><span>単価</span><span>合計金額</span><span>残数</span><span></span></div>`
+     const lotRows=lots.map(l=>{
+       const rem=l.qty-l.sold,pl=invLotPlanned(inv,l.id)
+       return `<div class="invLotRow">`+
+         `<span class="invLotDate">${h(String(l.date||'未記録').replaceAll('-','/'))}</span>`+
+         `<span class="invLotSrc"><em>${h(l.src||'未入力')}</em></span>`+
+         `<span class="invLotQ">${l.qty}</span>`+
+         `<span class="invLotU">${money(l.unit)}</span>`+
+         `<span class="invLotT">${money(lotCost(l))}</span>`+
+         `<span class="invLotR">${rem}${pl>0?`<small>予定${pl}</small>`:''}</span>`+
+         `<a class="invLotEdit" href="${h(route(8,{id:p.id,lot:l.id,flow:started()},true))}" aria-label="ロット #${l.id} を編集">${invIco.pencil}</a>`+
+       `</div>`+(l.proof?`<div class="invLotProof">${proofView(l.proof)}</div>`:'')
+     }).join('')
+     const lotsCard=`<div class="dsec"><h2>ロット別在庫<small>（${lots.length}ロット・合計${remain}${unitWord}）</small></h2><span>INVENTORY / LOT</span></div>`+
+       `<div class="invLotCard">${lotHead}${lotRows}<a class="invLotAdd" href="${h(route(52,{id:p.id,flow:started()},true))}">${invIco.plus}ロットを追加</a></div>`
+     const anchor=info.top||offers(p).valid[0]||offers(p).refs[0]||null
+     const chartHtml=`<div class="invdChart">${detailChart(p,anchor,'価格推移（買取価格）','PRICE HISTORY')}</div>`
+     const simKey='cm44-inv-sim-'+p.id
+     let cfg={}
+     try{cfg=JSON.parse(sessionStorage.getItem(simKey)||'{}')||{}}catch{}
+     if(cfg.qty==null||!Number.isFinite(Number(cfg.qty)))cfg.qty=String(Math.max(1,remain))
+     const m=invSimModel(p,cfg)
+     const sellSet=`<div class="invdSellSet">`+
+       `<div><small>売却数量の設定</small><b>所持数量<span>${remain}${unitWord}</span></b></div>`+
+       `<div class="invdStepper"><small>売却予定数量</small><span><button type="button" data-invstep="-1" aria-label="売却数量を減らす">−</button><b id="invQtyVal">${m.qty}</b><button type="button" data-invstep="1" aria-label="売却数量を増やす">＋</button></span></div>`+
+     `</div>`
+     const simCard=`<div class="invSimCard">`+
+       `<div class="invSimHead"><h3 id="invSimTitle">売却シミュレーション<small>（売却枚数: ${m.qty}${unitWord}）</small></h3><span class="invSimGear">経費の設定（編集可）${invIco.gear}</span></div>`+
+       invSimHtml(p,m)+
+       `<small class="invSimNote">想定買取単価は店頭持込=${h(invArea())}の最高価格・郵送買取=全国の最高価格（72時間以内の確定を優先し、なければ参考価格）。フリマは入力値からの参考試算（手数料10%）です。経費が未入力の方法は想定利益を算出しません。</small>`+
+     `</div>`
+     body=lotsCard+chartHtml+sellSet+simCard
+   }
+   const acts=`<div class="invActs">`+
+     `<a class="invAct primary" href="${h(route(51))}"><i>${invIco.plus}</i><span>在庫を追加</span></a>`+
+     `<button type="button" id="csv" class="invAct"><i>${invIco.down}</i><span>CSV出力</span></button>`+
+     `<a class="invAct" href="${h(route(9))}"><i>${invIco.scan}</i><span>在庫一括編集</span></a>`+
+     `<a class="invAct" href="${h(go(15,{id:p.id}))}"><i>${invIco.cart}</i><span>売却予定リストに追加</span></a>`+
+     `<a class="invAct" href="${h(route(5))}"><i>${invIco.trend}</i><span>差益レーダーで分析</span></a>`+
+     `<a class="invAct" href="${h(route(3))}"><i>${invIco.chart}</i><span>需要レーダーで確認</span></a>`+
+   `</div>`+
+   `<div class="invActs sub">`+
+     `<a class="invAct" href="${h(route(6,{id:p.id},true))}"><i>${invIco.trend}</i><span>差益詳細で試算</span></a>`+
+     `<a class="invAct" href="${h(go(20,{id:p.id}))}"><i>${invIco.layers}</i><span>複数店舗売却</span></a>`+
+     `<a class="invAct" href="${h(route(52,{id:p.id,flow:started()},true))}"><i>${invIco.box}</i><span>購入ロットを追加</span></a>`+
+     `<a class="invAct" href="${h(go(18,{id:p.id}))}"><i>${invIco.store}</i><span>売却先比較</span></a>`+
+   `</div>`+
+   `<div class="invQuick"><a href="${h(route(7))}">在庫管理へ戻る</a><a href="${h(route(50))}">売却管理</a><a href="${h(route(26))}">売却履歴</a></div>`
+   return `<div class="invdWrap">${hero}${stats}${tabs}${body}${acts}${dspFoot()}</div>`
+ }
 
  let demandHeaderState=null
  function listings(){
@@ -769,7 +1107,27 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
    }
    if(page===47)summary=shopInfo(data)
    if(page===7){
-     return stockSummary(data)+fields()+bar(1,'在庫一覧　'+data.length+'件')+(data.length?inventoryRows(data):note('在庫はまだありません。'))+'<div class="grid">'+menu(51,'＋ 在庫個別登録')+menu(9,'収録弾一括登録')+'<button id="csv">CSV出力</button>'+menu(50,'売却管理')+'</div>'
+     const allProds=master.filter(p=>{const iv=invPeek(p);return iv&&invTotals(iv).remain>0})
+     const scopeProds=allProds.filter(p=>!title||p.t===title)
+     const stock=get('stock')||''
+     let rows=data.map(x=>({p:x.p,i:invInfo(x.p)}))
+     if(stock==='planned')rows=rows.filter(r=>r.i.t.planned>0)
+     else if(stock==='unalloc')rows=rows.filter(r=>r.i.t.unalloc>0)
+     const sk=get('sort')||''
+     if(sk==='eval')rows.sort((a,b)=>(b.i.evalUnit??-1)-(a.i.evalUnit??-1))
+     else if(sk==='qty')rows.sort((a,b)=>b.i.t.remain-a.i.t.remain)
+     else if(sk==='cost')rows.sort((a,b)=>b.i.t.remainCost-a.i.t.remainCost)
+     else if(sk==='rate')rows.sort((a,b)=>(b.i.gainRate??-1e12)-(a.i.gainRate??-1e12))
+     else if(sk==='name')rows.sort((a,b)=>a.p.n.localeCompare(b.p.n,'ja'))
+     else rows.sort((a,b)=>{const ga=a.i.gainTotal,gb=b.i.gainTotal;if(ga==null&&gb!=null)return 1;if(gb==null&&ga!=null)return -1;if(ga!=null&&gb!=null&&gb!==ga)return gb-ga;return (b.i.evalUnit??-1)-(a.i.evalUnit??-1)||b.i.t.remain-a.i.t.remain})
+     const total=rows.length
+     const pages=Math.max(1,Math.ceil(total/invPageSize))
+     const cur=Math.min(pages,Math.max(1,Number(get('ip'))||1))
+     const pageRows=rows.slice((cur-1)*invPageSize,cur*invPageSize)
+     return invHero(scopeProds)+invFilters()+
+       (allProds.length?invListHead(total)+invRows(pageRows)+(total?invPager(total,cur):note('条件に合う在庫がありません。')):invEmpty())+
+       invActsMain()+
+       `<div class="spFoot">${historyEntrance()}<div id="syncInfo" role="status">${h(scopeInfo())}</div></div>`
    }
    const heading=page===47?SHOPS[get('shop')]?.[0]:({3:'需要ランキング',7:'在庫一覧',13:get('set'),42:'BOX相場一覧',57:'検索結果'})[page]||pages[page][0]
    const demandBars=x=>{
@@ -1181,18 +1539,21 @@ function detail(){
    const alertMode=page===49&&!pick&&!archiveMode
    const profitList=page===5&&!archiveMode
    const profitView=page===6&&!!pick&&!archiveMode
+   const invList=page===7&&!archiveMode
+   const invView=page===8&&!!pick&&!archiveMode
    const [name,en]=alertMode?['アラート','MARKET ALERT']:(pages[page]||['抽選・予約管理','LOTTERY & RESERVATION'])
    document.title=name+' | CARD MARKET'
    const compact=[2,3,4,5,6,7,8,9,10,11,12,13,14].includes(page)
    const body=page===46&&get('sources')?sourcePanel():archiveMode?archiveRows():workflow(page)??(page===1?home():page===56?searchTop():[43,45,14,4].includes(page)?detail():pages[page]?listings():note('情報未取得'))
-   const header=alertMode?alertHeader():compact?(page===3&&!archiveMode?demandRadarHeader(name,en):profitList?profitRadarHeader(name,en):profitView?profitDetailHeader(name,en):page===2||page===3?pageHeader(name,en):`<header class="light"><div class="flex"><button id="back">‹</button><div class="grow"><h1>${h(page===2&&title?TITLES[title]+' ｜ '+name:name)}</h1><strong>${en}</strong></div>${link(route(1),'⌂')}</div></header>`):`<header data-bg="${en}">${brand}<br><div class="flex"><div class="grow"><h1>${name}</h1><strong>${en}</strong><small>${h(query||TITLES[title]||'全タイトル')}　${h((get('region')||'全国')+' ／ '+({bring:'店頭',mail:'郵送',unknown:'方法未確認'}[get('method')]||'全方法'))}</small></div><div class="side"><small>GLOBAL</small>${page>=56?'検索':page>=51||page===7||page===8?'在庫':page===50||page>=15&&page<=28?'売却':page>=32&&page<=40?'抽選':page===46||page===47?'比較':page===44||page===45?'鑑定':'相場'}</div></div></header>`
+   const header=alertMode?alertHeader():compact?(page===3&&!archiveMode?demandRadarHeader(name,en):profitList?profitRadarHeader(name,en):profitView?profitDetailHeader(name,en):invList?invListHeader():invView?invDetailHeader():page===2||page===3?pageHeader(name,en):`<header class="light"><div class="flex"><button id="back">‹</button><div class="grow"><h1>${h(page===2&&title?TITLES[title]+' ｜ '+name:name)}</h1><strong>${en}</strong></div>${link(route(1),'⌂')}</div></header>`):`<header data-bg="${en}">${brand}<br><div class="flex"><div class="grow"><h1>${name}</h1><strong>${en}</strong><small>${h(query||TITLES[title]||'全タイトル')}　${h((get('region')||'全国')+' ／ '+({bring:'店頭',mail:'郵送',unknown:'方法未確認'}[get('method')]||'全方法'))}</small></div><div class="side"><small>GLOBAL</small>${page>=56?'検索':page>=51||page===7||page===8?'在庫':page===50||page>=15&&page<=28?'売却':page>=32&&page<=40?'抽選':page===46||page===47?'比較':page===44||page===45?'鑑定':'相場'}</div></div></header>`
    const detailView=!archiveMode&&!!product&&[2,4,14,43,45].includes(page)
-   const movedMeta=((page===2||page===3||page===5)&&!archiveMode)||profitView||detailView||alertMode
-   app.innerHTML=side+'<main class="'+(page===1?'home':compact?'compact':'')+(page===2||page===3?' spage':'')+(page===3&&!archiveMode?' drpage':'')+(profitList?' prpage':'')+(profitView?' pdpage':'')+(detailView?' dpage':'')+(alertMode?' alpage':'')+'">'+(page===1?'':header)+stepNav()+(movedMeta?'':'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div>'+historyEntrance())+body+'</main>'+bottom
+   const movedMeta=((page===2||page===3||page===5)&&!archiveMode)||profitView||detailView||alertMode||invList||invView
+   app.innerHTML=side+'<main class="'+(page===1?'home':compact?'compact':'')+(page===2||page===3?' spage':'')+(page===3&&!archiveMode?' drpage':'')+(profitList?' prpage':'')+(profitView?' pdpage':'')+(invList?' invpage':'')+(invView?' invdpage':'')+(detailView?' dpage':'')+(alertMode?' alpage':'')+'">'+(page===1?'':header)+stepNav()+(movedMeta?'':'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div>'+historyEntrance())+body+'</main>'+bottom
    updateHints()
  }
  function change(k,v){
    const changes={[k]:v};if(archiveMode&&['region','hmethod','htype','origin','t'].includes(k))changes.hshop=null
+   if(page===7&&k!=='ip')changes.ip=null
    if(app.querySelector('input[type=search]'))changes.q=app.querySelector('input[type=search]').value.trim()
    if(k==='method'&&v==='mail'&&get('method')!=='mail'&&!u.has('chosenRegion')&&page!==47)changes.region=''
    if(k==='region')changes.chosenRegion='1'
@@ -1439,12 +1800,7 @@ function detail(){
    }
    if(n===11)return batchSummary()
    if([8,52,53].includes(n)&&!pick)return note('商品未照合・登録保留')
-   if(n===8){
-     const inv=invPeek(pick)
-     if(!inv)return note('在庫なし')
-     if(get('lot'))return lotEditor(pick,inv)
-     return card(item(pick,offers(pick),true))+bar(1,'購入ロット')+card(sortedLots(inv).map(l=>report(link(route(8,{id:pick.id,lot:l.id,flow:started()}),'#'+l.id+' ✎')+' '+h(l.date)+' '+h(l.src)+' 残 '+(l.qty-l.sold)+'点',money(lotCost(l)-l.soldCost))+proofView(l.proof)).join(''))+bar(2,'価格推移')+chart(pick,offers(pick).valid[0])+menu(route(6,{id:pick.id},true),'売却シミュレーション')+menu(go(52),'購入ロットを追加')+menu(go(15),'すぐ売却')+menu(go(18),'売却先比較')
-   }
+   if(n===8)return inventoryDetail(pick)
    if(n===52&&get('rid')&&!draft.receiptKey)return note('予約詳細から受取手続きを開始してください')
    if(n===52)return form((get('rid')?note('受取内容を引き継ぎました。経費がない項目には0を入力してください。登録確定時に受取と在庫を同時に保存します。'):'')+bar(1,'購入情報・状態入力')+card(h(pick.n+' '+pick.cond+' '+pick.g)+`<div class="grid">${input('date','購入日','date',todayISO())}${input('src','購入先','text')}${input('qty','購入数量','number',1,1)}${input('unit','購入単価')}${fees.map((k,i)=>input(k,['送料','購入手数料','鑑定費用','その他経費'][i])).join('')}</div>`+report('原価合計','<output id="calc">未入力</output>')+(['psa','ars'].includes(pick.y)?input('cert','鑑定番号（個体ごとに改行の代わりに空白区切り）','text','',0,false):'')+input('memo','メモ','text','',0,false)),'登録内容確認へ')
    if(n===53){
