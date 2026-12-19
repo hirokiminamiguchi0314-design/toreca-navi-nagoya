@@ -2014,12 +2014,13 @@ function bulkStep1(){
       `<div class="bkHeroImg">${art?`<img src="${h(art)}" alt="">`:'<span class="art">パック</span>'}</div>`+
       `<div class="bkHeroInfo"><h2 class="bkHeroName">${h(setName)}</h2>`+
         `<div class="bkHeroMeta"><span><small>発売日</small><b>${h(curSet.rel?curSet.rel.replaceAll('-','/'):'未確認')}</b></span>`+
-        `<span><small>収録枚数</small><b>全${all.length}種</b></span></div>`+
+        `<span><small>登録カード</small><b>全${all.length}種</b></span></div>`+
         (rarSummary?`<small class="bkHeroRar">${rarSummary} など</small>`:'')+
       `</div></section>`+
     rareChips+
     `<div class="bkFilterRow">${catSel}${sortSel}<form class="sSearch bkSearch" role="search"><span class="sIco" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><input type="search" aria-label="検索" placeholder="カード名・番号で検索" value="${h(query)}"></form></div>`+
     `<div class="bkListHead"><b>全${total}件</b><span data-bkselcount>選択中：${sel.n}件（合計${sel.q}枚）</span><button type="button" class="bkClear" data-bkclear>選択クリア</button></div>`+
+    `<small class="bkListNote">商品・価格データが登録済みのカードを表示しています。未登録のカードは「個別登録」から商品を選んで登録できます。</small>`+
     `<form class="flow bkForm">`+
       `<div class="bkGrid">${grid}</div>`+
       bkPager(total,cur)+

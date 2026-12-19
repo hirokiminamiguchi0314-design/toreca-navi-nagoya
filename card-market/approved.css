@@ -892,6 +892,7 @@ header.bkHead h1{font-size:15.5px;font-weight:800;letter-spacing:-.01em;line-hei
 .bkFilterRow .sSearch input{font-size:9.5px!important;padding:6px 2px!important}
 .bkFilterRow .sSearch .sScan{display:none}
 .bkListHead{display:flex;align-items:center;gap:6px;margin:4px 1px 7px}
+.bkListNote{display:block;margin:-2px 1px 7px;font-size:8.5px;color:#6d6455;line-height:1.5}
 .bkListHead>b{font-size:18px;font-weight:800;white-space:nowrap}
 .bkListHead>span{margin-left:auto;font-size:10px;font-weight:800;color:#14111b;white-space:nowrap}
 .bkClear{border:1px solid #d9cbb0!important;background:#fffaf0!important;color:#3f3a33!important;font-size:9.5px;font-weight:700;border-radius:8px;padding:5px 8px!important;min-height:0;box-shadow:none;white-space:nowrap}
