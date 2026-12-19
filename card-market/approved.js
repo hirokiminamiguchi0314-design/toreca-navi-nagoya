@@ -9,6 +9,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
    if(ep.n&&!imgByN.has(ep.t+'|'+normImgKey(ep.n)))imgByN.set(ep.t+'|'+normImgKey(ep.n),ep.priorityImage)
  }
  for(const p of P){
+   p.__cdOrigImg=p.priorityImage||''
    if(!p.priorityImage){
      p.priorityImage=imgById.get(p.id)||imgByNC.get(p.t+'|'+normImgKey(p.n)+'|'+normImgKey(p.c))||imgByN.get(p.t+'|'+normImgKey(p.n))||''
    }
@@ -50,8 +51,8 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  const chips=(k,items)=>'<div class="chips">'+Object.entries(items).sort(([a],[b])=>Number(b==='')-Number(a==='')).map(([v,label])=>`<button type="button" data-key="${k}" data-value="${h(v)}" class="${get(k)===v?'active':''}">${h(label)}</button>`).join('')+'</div>'
  const select=(k,label,items)=>`<select aria-label="${label}" data-key="${k}"><option value="">${label}：すべて</option>${[...new Set(items.filter(Boolean))].sort().map(x=>`<option ${get(k)===x?'selected':''}>${h(x)}</option>`).join('')}</select>`
  const nav=[[1,'⌂','HOME'],[56,'⌕','検索'],[46,'▦','店舗'],[5,'↗','差益'],[7,'▤','在庫']]
- const side='<aside><b></b>'+titles.map((t,i)=>link(route([1,2,3,5,7,8,9,10,11,12,42,44,46,48,56,57].includes(page)?page:1,{t:title===t?'':t,id:'',set:'',shop:''},true),`<i>0${i+1}</i><span>${['ポケカ','ワンピース','遊戯王','ユニアリ','ＤＢ'][i]}</span>`,title===t?'on':'')).join('')+'</aside>'
- const bottom='<nav>'+nav.map(([n,i,label])=>link(route(n),`<b>${i}</b>${label}`,page===n||(n===7&&[8,9,10,11].includes(page))||page===57&&n===56||page===47&&n===46?'on':'')).join('')+'</nav>'
+ const side='<aside><b></b>'+titles.map((t,i)=>link(route([1,2,3,5,7,8,9,10,11,12,13,14,42,44,46,48,56,57].includes(page)?page:1,{t:title===t?'':t,id:'',set:'',shop:''},true),`<i>0${i+1}</i><span>${['ポケカ','ワンピース','遊戯王','ユニアリ','ＤＢ'][i]}</span>`,title===t?'on':'')).join('')+'</aside>'
+ const bottom='<nav>'+nav.map(([n,i,label])=>link(route(n),`<b>${i}</b>${label}`,page===n||(n===7&&[8,9,10,11].includes(page))||(page===57||page===12||page===13||page===14)&&n===56||page===47&&n===46?'on':'')).join('')+'</nav>'
  const brand=`<div class="flex"><a class="brand" href="${route(1)}">CARD MARKET<sub>TRADING CARD PRICE & INVENTORY</sub></a>${link(route(56),'⌕')}　${link('market-alert.html','♧')}</div>`
  const menu=(n,label)=>link(typeof n==='number'?route(n):n,label,'row')
  function homePrices(){
@@ -661,7 +662,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  const recent=()=>JSON.parse(sessionStorage.getItem(historyKey)||'[]')
  function run(q){
    if(q)sessionStorage.setItem(historyKey,JSON.stringify([q,...recent().filter(x=>x!==q)].slice(0,30)))
-   location.href=route(page===56?57:page,{q},true)
+   location.href=route(page===56?57:page,(page===12||page===13)?{q,pg:null}:{q},true)
  }
  const fields=()=>`<form><input type="search" aria-label="検索" placeholder="商品名・カード番号・収録弾" value="${h(query)}"><button>検索</button></form>${chips('t',{'':'全タイトル',...TITLES})}${[2,12,13].includes(page)?'':chips('type',{'':'全種別',...Object.fromEntries(Object.entries(types).filter(([k])=>page===42?['box','pack','carton'].includes(k):page===44?['psa','ars'].includes(k):true))})}<div class="chips">${select('set','収録弾',master.map(setOf))}${select('cond','状態',master.map(p=>p.cond))}${select('grade','グレード',P.map(p=>p.g))}${select('rare','レアリティ',master.map(p=>p.r))}${select('region','地域',['愛知','大阪','東京','未確認']).replace('地域：すべて','全国')}</div>${chips('method',{'':'店頭＋郵送',bring:'店頭のみ',mail:'郵送のみ',unknown:'方法未確認'})}`
  function searchTop(){
@@ -1555,14 +1556,18 @@ function detail(){
    const invList=page===7&&!archiveMode
    const invView=page===8&&!!pick&&!archiveMode
    const bulkMode=page>=9&&page<=11&&!archiveMode
+   const cdTop=page===12&&!archiveMode
+   const cdSet=page===13&&!archiveMode
+   const cdDetail=page===14&&!archiveMode
+   const cdMode=cdTop||cdSet||cdDetail
    const [name,en]=alertMode?['アラート','MARKET ALERT']:(pages[page]||['抽選・予約管理','LOTTERY & RESERVATION'])
    document.title=(bulkMode?'在庫追加':name)+' | CARD MARKET'
    const compact=[2,3,4,5,6,7,8,9,10,11,12,13,14].includes(page)
-   const body=page===46&&get('sources')?sourcePanel():archiveMode?archiveRows():workflow(page)??(page===1?home():page===56?searchTop():[43,45,14,4].includes(page)?detail():pages[page]?listings():note('情報未取得'))
-   const header=alertMode?alertHeader():compact?(page===3&&!archiveMode?demandRadarHeader(name,en):profitList?profitRadarHeader(name,en):profitView?profitDetailHeader(name,en):invList?invListHeader():invView?invDetailHeader():bulkMode?bkHeader():page===2||page===3?pageHeader(name,en):`<header class="light"><div class="flex"><button id="back">‹</button><div class="grow"><h1>${h(page===2&&title?TITLES[title]+' ｜ '+name:name)}</h1><strong>${en}</strong></div>${link(route(1),'⌂')}</div></header>`):`<header data-bg="${en}">${brand}<br><div class="flex"><div class="grow"><h1>${name}</h1><strong>${en}</strong><small>${h(query||TITLES[title]||'全タイトル')}　${h((get('region')||'全国')+' ／ '+({bring:'店頭',mail:'郵送',unknown:'方法未確認'}[get('method')]||'全方法'))}</small></div><div class="side"><small>GLOBAL</small>${page>=56?'検索':page>=51||page===7||page===8?'在庫':page===50||page>=15&&page<=28?'売却':page>=32&&page<=40?'抽選':page===46||page===47?'比較':page===44||page===45?'鑑定':'相場'}</div></div></header>`
-   const detailView=!archiveMode&&!!product&&[2,4,14,43,45].includes(page)
-   const movedMeta=((page===2||page===3||page===5)&&!archiveMode)||profitView||detailView||alertMode||invList||invView||bulkMode
-   app.innerHTML=side+'<main class="'+(page===1?'home':compact?'compact':'')+(page===2||page===3?' spage':'')+(page===3&&!archiveMode?' drpage':'')+(profitList?' prpage':'')+(profitView?' pdpage':'')+(invList?' invpage':'')+(invView?' invdpage':'')+(bulkMode?' bkpage':'')+(detailView?' dpage':'')+(alertMode?' alpage':'')+'">'+(page===1?'':header)+stepNav()+(movedMeta?'':'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div>'+historyEntrance())+body+'</main>'+bottom
+   const body=page===46&&get('sources')?sourcePanel():archiveMode?archiveRows():workflow(page)??(cdTop?cdTopPage():cdSet?cdSetPage():cdDetail?cdDetailPage():page===1?home():page===56?searchTop():[43,45,4].includes(page)?detail():pages[page]?listings():note('情報未取得'))
+   const header=alertMode?alertHeader():compact?(page===3&&!archiveMode?demandRadarHeader(name,en):profitList?profitRadarHeader(name,en):profitView?profitDetailHeader(name,en):invList?invListHeader():invView?invDetailHeader():bulkMode?bkHeader():cdTop?cdHeader('top'):cdSet?cdHeader('set'):cdDetail?cdHeader('detail'):page===2||page===3?pageHeader(name,en):`<header class="light"><div class="flex"><button id="back">‹</button><div class="grow"><h1>${h(page===2&&title?TITLES[title]+' ｜ '+name:name)}</h1><strong>${en}</strong></div>${link(route(1),'⌂')}</div></header>`):`<header data-bg="${en}">${brand}<br><div class="flex"><div class="grow"><h1>${name}</h1><strong>${en}</strong><small>${h(query||TITLES[title]||'全タイトル')}　${h((get('region')||'全国')+' ／ '+({bring:'店頭',mail:'郵送',unknown:'方法未確認'}[get('method')]||'全方法'))}</small></div><div class="side"><small>GLOBAL</small>${page>=56?'検索':page>=51||page===7||page===8?'在庫':page===50||page>=15&&page<=28?'売却':page>=32&&page<=40?'抽選':page===46||page===47?'比較':page===44||page===45?'鑑定':'相場'}</div></div></header>`
+   const detailView=!archiveMode&&!!product&&[2,4,43,45].includes(page)
+   const movedMeta=((page===2||page===3||page===5)&&!archiveMode)||profitView||detailView||alertMode||invList||invView||bulkMode||cdMode
+   app.innerHTML=side+'<main class="'+(page===1?'home':compact?'compact':'')+(page===2||page===3?' spage':'')+(page===3&&!archiveMode?' drpage':'')+(profitList?' prpage':'')+(profitView?' pdpage':'')+(invList?' invpage':'')+(invView?' invdpage':'')+(bulkMode?' bkpage':'')+(cdMode?' cdpage':'')+(detailView?' dpage':'')+(alertMode?' alpage':'')+'">'+(page===1?'':header)+stepNav()+(movedMeta?'':'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div>'+historyEntrance())+body+'</main>'+bottom
    updateHints()
  }
  function change(k,v){
@@ -1570,6 +1575,7 @@ function detail(){
    if(page===7&&k!=='ip')changes.ip=null
    if(page===9&&['t','set','rare','cond','cat','sort'].includes(k))changes.pg=null
    if(page===9&&k==='t')changes.rare=''
+   if((page===12||page===13)&&['q','rare','sort','view','t'].includes(k))changes.pg=null
    if(app.querySelector('input[type=search]'))changes.q=app.querySelector('input[type=search]').value.trim()
    if(k==='method'&&v==='mail'&&get('method')!=='mail'&&!u.has('chosenRegion')&&page!==47)changes.region=''
    if(k==='region')changes.chosenRegion='1'
@@ -1655,6 +1661,7 @@ function detail(){
      return
    }
    if(d.star){const f=favorites();if(f.has(d.star))f.delete(d.star);else f.add(d.star);localStorage.setItem(prefKey,JSON.stringify([...f]));render();return}
+   if(d.cdstep){e.preventDefault();const cp=cdDetailState();if(cp&&cp.p)cdAdjustOwn(cp.p,Number(d.cdstep));return}
    if(b.id==='csv'){exportStock();return}
    if(d.key)change(d.key,d.value)
    if('search'in d)run(recent()[d.search])
@@ -2158,6 +2165,344 @@ function bulkStep3(){
     `<footer class="bkFoot bkFoot3"><button type="button" id="back" class="bkBack">‹ 戻る</button><button type="button" class="bkGhost" data-bkclearall>選択内容をクリア</button><button type="submit" class="cta bkSubmit">＋ 一括で在庫に登録</button></footer>`+
   `</form>`
 }
+ // ===== CARD DATABASE (cm=12 TOP / cm=13 SET CARDS / cm=14 CARD DETAIL) : ideal design =====
+ const cdTitleEn={pokemon:'POKÉMON CARD GAME',one_piece:'ONE PIECE CARD GAME',yu_gi_oh:'YU-GI-OH! CARD GAME',union_arena:'UNION ARENA',dragon_ball:'DRAGON BALL CARD GAME'}
+ const cdTitleFull={pokemon:'ポケモンカードゲーム',one_piece:'ONE PIECEカードゲーム',yu_gi_oh:'遊戯王Official Card Game',union_arena:'UNION ARENA',dragon_ball:'ドラゴンボール カードゲーム'}
+ const cdIco={
+   book:'<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 6c2.6-1.4 5.3-1.4 8 0 2.7-1.4 5.4-1.4 8 0v12.5c-2.6-1.4-5.3-1.4-8 0-2.7-1.4-5.4-1.4-8 0z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 6v12.5M7 9.2v4M17 9.2v4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+   search:'<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+   layers:'<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 4l8.5 4.5L12 13 3.5 8.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M3.5 12.5 12 17l8.5-4.5M3.5 16.5 12 21l8.5-4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+   grid:'<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.2" fill="currentColor"/><rect x="13" y="4" width="7" height="7" rx="1.2" fill="currentColor"/><rect x="4" y="13" width="7" height="7" rx="1.2" fill="currentColor"/><rect x="13" y="13" width="7" height="7" rx="1.2" fill="currentColor"/></svg>',
+   list:'<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+   cal:'<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+   cards:'<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="4" y="6" width="12" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 3.5h10a2 2 0 0 1 2 2V17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+   tag:'<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 4h7l9 9-7 7-9-9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor"/></svg>',
+   box:'<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M3.5 7.5 12 12l8.5-4.5M12 12v9M7.8 5.3l8.5 4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>',
+   trend:'<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 6h7v7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+   tap:'<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-2.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.4 1.4 0 0 1 2.8 0V15c0 3.3-2.4 5.5-5.5 5.5-2.6 0-4-1.2-5.4-3.4l-2-3.4c-.5-1 .3-2 1.3-1.8.5.1.9.4 1.2.9L9 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+   info:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="7.7" r="1" fill="currentColor"/></svg>',
+   bell:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2h-15zM10 19.5a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>',
+   heart:'<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.6 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+   heartOn:'<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.6 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" fill="currentColor" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>'
+ }
+ const cdRar=r=>{const v=String(r||'').trim();return (!v||v==='未確認'||/[\/\s]/.test(v))?'':v}
+ const cdRank=['SAR','SR','AR','UR','RR','R','U','C','MUR','MA','CSR','SSR','HR','ACE','SP','RRR','UC','L','SEC','S','CHR','TR','SE','PSE','QCSE','N','PR','GMR','CR']
+ const cdRarOrder=r=>{const i=cdRank.indexOf(String(r||'').toUpperCase());return i<0?60:i}
+ const cdRarCls=r=>{const v=String(r||'').toUpperCase();if(/^(SAR|MUR|MA|CSR|SSR|HR|UR|ACE)$/.test(v))return 'hi';if(v==='SR')return 'sr';if(v==='AR')return 'ar';if(/^(RR|RRR)$/.test(v))return 'rr';return ''}
+ const cdRarHtml=r=>r?`<em class="cdRar ${cdRarCls(r)}">${h(r)}</em>`:''
+ const cdNameHtml=name=>{const s=String(name||'');const m=s.match(/^(.*?)(ex)$/i);return m?h(m[1])+'<em class="cdEx">'+h(m[2])+'</em>':h(s)}
+ const cdCodeOf=p=>{let c=String(p&&p.c||'').trim();const sc=String(p&&p.setCode||'').trim();if(sc&&c.toLowerCase().startsWith(sc.toLowerCase()+' '))c=c.slice(sc.length+1);else{const m=c.match(/^([A-Za-z][A-Za-z0-9]{0,5})\s+(\d.*)$/);if(m)c=m[2]}return c.trim()||'No.未確認'}
+ const cdNumKey=p=>cdCodeOf(p).replace(/\s+/g,'').toUpperCase()
+ const cdNumVal=c=>{const m=String(c||'').match(/(\d+)/);return m?Number(m[1]):999999}
+ let cdCodeCache=new Map()
+ function cdCodeMap(t){
+   if(cdCodeCache.has(t))return cdCodeCache.get(t)
+   const m=new Map()
+   for(const p of master){
+     if(p.y!=='single'||p.t!==t)continue
+     let s=String(p.s||'').trim();const sc=String(p.setCode||'').trim()
+     if(!sc||!s)continue
+     if(s.toLowerCase().startsWith(sc.toLowerCase()+' ')&&s.length>sc.length+1)s=s.slice(sc.length+1).trim()
+     if(!s||s===sc)continue
+     let c=m.get(sc);if(!c){c=new Map();m.set(sc,c)}
+     c.set(s,(c.get(s)||0)+1)
+   }
+   const out=new Map()
+   for(const [sc,c] of m)out.set(sc,[...c.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'ja'))[0][0])
+   cdCodeCache.set(t,out);return out
+ }
+ const cdSetKey=p=>{
+   let s=String(p&&p.s||'').trim();const sc=String(p&&p.setCode||'').trim()
+   if(s&&sc&&s.toLowerCase().startsWith(sc.toLowerCase()+' ')&&s.length>sc.length+1)s=s.slice(sc.length+1).trim()
+   if(sc&&(!s||s===sc))s=cdCodeMap(p.t).get(sc)||s||sc
+   else if(s&&!sc){
+     const map=cdCodeMap(p.t)
+     if(map.get(s))s=map.get(s)
+     else{const i=s.indexOf(' ');if(i>0){const rest=s.slice(i+1).trim();if(rest&&map.get(s.slice(0,i)))s=rest}}
+   }
+   return s||'__none__'
+ }
+ const cdSetLabel=k=>k==='__none__'?'収録弾未登録':k
+ const cdOwn=p=>{try{const iv=invPeek(p);return iv?Math.max(0,invTotals(iv).remain||0):0}catch{return 0}}
+ let cdTitleCache=new Map(), cdSameCache=new Map()
+ addEventListener('cm-shared-prices',()=>{cdSameCache=new Map()})
+ function cdTitleCards(t){
+   if(cdTitleCache.has(t))return cdTitleCache.get(t)
+   const g=new Map()
+   for(const p of master){
+     if(p.y!=='single'||p.t!==t)continue
+     const sk=cdSetKey(p),k=sk+'\u0001'+cdNumKey(p)
+     let a=g.get(k);if(!a){a=[];g.set(k,a)}
+     a.push(p)
+   }
+   const out=[]
+   for(const [k,rs] of g){
+     const sk=k.split('\u0001')[0]
+     const pP=rs.find(x=>!x.masterOnly&&x.priorityImage)||rs.find(x=>!x.masterOnly)||rs.find(x=>x.priorityImage)||rs[0]
+     const img=(rs.map(x=>x.masterOnly?x.priorityImage:(x.__cdOrigImg||'')).find(Boolean))||''
+     const rar=rs.map(x=>cdRar(x.r)).find(Boolean)||''
+     const cond=rs.map(x=>String(x.cond||'').trim()).find(c=>c&&c!=='未確認')||''
+     const name=(rs.find(x=>x.n)||pP).n||''
+     const rel=sk==='__none__'?'':(rs.map(x=>released(x)).find(Boolean)||'')
+     out.push({key:k,setKey:sk,id:pP.id,p:pP,img,n:name,c:cdCodeOf(pP),r:rar,cond,rel,rows:rs})
+   }
+   out.sort((a,b)=>a.setKey.localeCompare(b.setKey,'ja')||cdNumVal(a.c)-cdNumVal(b.c)||String(a.c).localeCompare(String(b.c),'ja',{numeric:true})||a.n.localeCompare(b.n,'ja'))
+   cdTitleCache.set(t,out);return out
+ }
+ function cdSetIndex(t){
+   const m=new Map()
+   for(const c of cdTitleCards(t)){
+     let o=m.get(c.setKey)
+     if(!o){o={key:c.setKey,name:cdSetLabel(c.setKey),t,count:0,rel:'',img:'',best:null};m.set(c.setKey,o)}
+     o.count++
+     if(c.setKey!=='__none__'&&c.rel>o.rel)o.rel=c.rel
+     if(c.img){const cand={img:c.img,rank:cdRarOrder(c.r),num:cdNumVal(c.c)};if(!o.best||cand.rank<o.best.rank||(cand.rank===o.best.rank&&cand.num<o.best.num))o.best=cand}
+   }
+   return [...m.values()].map(o=>({key:o.key,name:o.name,t,count:o.count,rel:o.rel,img:o.best?o.best.img:''})).sort((a,b)=>String(b.rel).localeCompare(String(a.rel))||b.count-a.count||a.name.localeCompare(b.name,'ja'))
+ }
+ function cdAllSets(t){return t?cdSetIndex(t):titles.flatMap(k=>cdSetIndex(k))}
+ function cdSetCards(t,sk){return cdTitleCards(t).filter(c=>c.setKey===sk)}
+ function cdSetState(){
+   const t0=title||'pokemon'
+   const sets=cdSetIndex(t0)
+   let sk=get('set')
+   if(!sk||!sets.some(s=>s.key===sk)){const first=sets.find(s=>s.key!=='__none__')||sets[0];sk=first?first.key:'__none__'}
+   const set=sets.find(s=>s.key===sk)||{key:sk,name:cdSetLabel(sk),t:t0,count:0,rel:'',img:''}
+   return {t:t0,key:sk,set,cards:cdSetCards(t0,sk),sets}
+ }
+ const cdRareCounts=cards=>{const c=new Map();for(const x of cards)if(x.r)c.set(x.r,(c.get(x.r)||0)+1);return c}
+ function cdWords(q){return String(q||'').normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean)}
+ function cdHit(c,words){return words.every(w=>searchHit(c.p,w)||String(c.n||'').normalize('NFKC').toLowerCase().includes(w)||String(c.c||'').toLowerCase().includes(w)||String(c.setKey||'').normalize('NFKC').toLowerCase().includes(w))}
+ const cdFavOn=k=>favorites().has(k)
+ function cdFavBtn(k,cls){const on=cdFavOn(k);return `<button type="button" class="${cls}${on?' on':''}" data-star="${h(k)}" aria-label="お気に入り" aria-pressed="${on}">${on?'♥':'♡'}</button>`}
+ function cdHeader(kind){
+   const favTop=kind==='top'&&get('fav')==='1'
+   const act=kind==='top'?route(12,{fav:favTop?null:1,q:null,rare:null,pg:null},true):null
+   const tools=kind==='set'?(()=>{const st=cdSetState();const on=cdFavOn('set|'+st.set.name);return `<button type="button" class="cdHeadFav${on?' on':''}" data-star="set|${h(st.set.name)}" aria-label="お気に入り" aria-pressed="${on}"><b>${on?'♥':'♡'}</b><small>お気に入り</small></button>`})():`<div class="cdTools"><a class="cdTool${favTop?' on':''}" href="${h(act)}"><b>${favTop?'♥':'♡'}</b><small>お気に入り</small></a><a class="cdTool" href="market-alert.html"><b>${cdIco.bell}</b><small>通知</small></a></div>`
+   const titleHtml=kind==='top'?'CARD DATABASE<small class="cdKakko">（カード図鑑）</small>':kind==='set'?'収録弾別カード一覧':'CARD DETAIL<small class="cdKakko">（カード詳細）</small>'
+   const sub=kind==='top'?'<b>TRADING CARD CATALOG</b><p>全5タイトルの全カードを収録弾・カード一覧から検索・確認できます（価格情報は含みません）</p>':kind==='set'?'<b>SET CARDS</b>':'<b>TRADING CARD CATALOG</b>'
+   return `<header class="light singleHead cdHead cdHead-${kind}"><div class="cdHRow"><button id="back" class="shBack cdBack" aria-label="戻る">‹</button><div class="cdHTtl"><i class="cdSq" aria-hidden="true"></i><h1>${titleHtml}</h1></div>${tools}</div><div class="cdHSub">${sub}</div></header>`
+ }
+ function cdPager(total,cur,size,pnum){
+   const pages=Math.max(1,Math.ceil(total/size))
+   if(pages<=1)return ''
+   const href=n=>route(pnum,{pg:n<=1?null:String(n)},true)
+   const nums=[]
+   for(let n=1;n<=pages;n++){if(n===1||n===pages||Math.abs(n-cur)<=1)nums.push(n);else if(nums[nums.length-1]!=='…')nums.push('…')}
+   return `<div class="cdPager">`+
+     (cur>1?`<a href="${h(href(cur-1))}" aria-label="前のページ">‹</a>`:'<span class="off" aria-hidden="true">‹</span>')+
+     nums.map(n=>n==='…'?'<span class="dots">…</span>':`<a class="${n===cur?'on':''}" href="${h(href(n))}"${n===cur?' aria-current="page"':''}>${n}</a>`).join('')+
+     (cur<pages?`<a href="${h(href(cur+1))}" aria-label="次のページ">›</a>`:'<span class="off" aria-hidden="true">›</span>')+
+   `</div><small class="cdCount">${total?((cur-1)*size+1)+' - '+Math.min(total,cur*size)+' / 全'+total+'種':'0件'}</small>`
+ }
+ function cdCardTile(c){
+   const own=cdOwn(c.p)
+   return `<div class="cdCard"><a class="cdCardLink" href="${h(route(14,{id:c.id},true))}">`+
+     `<span class="cdCardImg">${c.img?`<img loading="lazy" src="${h(c.img)}" alt="">`:'<span class="art">画像未取得</span>'}</span>`+
+     `<span class="cdCardTop"><b class="cdCardName">${cdNameHtml(c.n)}</b>${cdRarHtml(c.r)}</span>`+
+     `<small class="cdCardCode">${h(c.c)}</small>`+
+     `<small class="cdCardOwn">所持：${own}枚</small>`+
+   `</a>${cdFavBtn('product|'+c.id,'cdHeart')}</div>`
+ }
+ function cdRowItem(c){
+   const own=cdOwn(c.p)
+   return `<div class="cdRow"><a class="cdRowLink" href="${h(route(14,{id:c.id},true))}">`+
+     `<span class="cdRowImg">${c.img?`<img loading="lazy" src="${h(c.img)}" alt="">`:'<span class="art">画像未取得</span>'}</span>`+
+     `<span class="cdRowMain"><b>${cdNameHtml(c.n)}</b><small>${h(c.c)}</small></span>`+
+     `${cdRarHtml(c.r)}<span class="cdRowOwn">所持 ${own}枚</span><i class="cdChev" aria-hidden="true">›</i>`+
+   `</a>${cdFavBtn('product|'+c.id,'cdHeart cdRowHeart')}</div>`
+ }
+ function cdTopPage(){
+   const t=title,rare=get('rare')||'',favOnly=get('fav')==='1'
+   const words=cdWords(query)
+   const searching=!!(query||rare)
+   const rareCounts=new Map()
+   for(const tt of (t?[t]:titles))for(const [k,n] of cdRareCounts(cdTitleCards(tt)))rareCounts.set(k,(rareCounts.get(k)||0)+n)
+   const rareList=[...rareCounts.entries()].sort((a,b)=>cdRarOrder(a[0])-cdRarOrder(b[0])||b[1]-a[1]).slice(0,18).map(([v])=>v)
+   if(rare&&!rareList.includes(rare))rareList.unshift(rare)
+   const rareSel=`<select class="cdSel" data-key="rare" aria-label="レアリティ"><option value="">レアリティ：すべて</option>${rareList.map(v=>`<option value="${h(v)}" ${rare===v?'selected':''}>${h(v)}</option>`).join('')}</select>`
+   const titleSel=`<select class="cdSel" data-key="t" aria-label="タイトル"><option value="">タイトル：すべて</option>${titles.map(k=>`<option value="${h(k)}" ${t===k?'selected':''}>${h(TITLES[k])}</option>`).join('')}</select>`
+   const hero=`<form class="black cdHero" data-bg="DATABASE" role="search">`+
+     `<div class="cdHeroTop"><span class="cdHeroIco">${cdIco.book}</span>`+
+       `<div class="cdHeroTtl"><b>CARD</b><b>DATABASE<i class="cdDot" aria-hidden="true"></i></b></div>`+
+       `<span class="cdHeroSide">ALL CARDS<em>5 TITLES / LOG</em></span></div>`+
+     `<div class="cdSearchBar"><span class="cdSIco">${cdIco.search}</span><input type="search" aria-label="検索" placeholder="カード名・カード番号・収録弾で検索..." value="${h(query)}"></div>`+
+     `<div class="cdHeroRow">${rareSel}${titleSel}<button type="submit" class="cdGo">${cdIco.search}<b>検索</b></button></div>`+
+   `</form>`
+   if(searching){
+     const cards=[]
+     for(const tt of (t?[t]:titles))for(const c of cdTitleCards(tt)){
+       if(rare&&c.r!==rare)continue
+       if(words.length&&!cdHit(c,words))continue
+       cards.push(c)
+     }
+     cards.sort((a,b)=>String(b.rel).localeCompare(String(a.rel))||cdNumVal(a.c)-cdNumVal(b.c)||a.n.localeCompare(b.n,'ja'))
+     const total=cards.length,size=12,pages=Math.max(1,Math.ceil(total/size)),cur=Math.min(pages,Math.max(1,Number(get('pg'))||1))
+     const rows=cards.slice((cur-1)*size,cur*size)
+     const head=`<div class="cdListHead"><h2 class="cdListH">${cdIco.layers}<span>検索結果<small>（全${total.toLocaleString('ja-JP')}種）</small></span></h2><span class="cdListEn">CARD LIST<i></i></span></div>`
+     const clear=`<div class="cdClearRow"><a href="${h(route(12,{q:null,rare:null,pg:null},true))}">検索条件をクリア</a></div>`
+     return hero+clear+head+(rows.length?`<div class="cdGrid">${rows.map(cdCardTile).join('')}</div>`:note('条件に合うカードがありません。'))+cdPager(total,cur,size,12)
+   }
+   const allSets=cdAllSets(t)
+   let sets=allSets
+   let favCards=[]
+   if(favOnly){
+     const f=favorites()
+     sets=sets.filter(s=>f.has('set|'+s.name))
+     for(const k of f){
+       if(!String(k).startsWith('product|'))continue
+       const id=String(k).slice(8),p=byId.get(id)
+       if(!p||p.y!=='single'||(t&&p.t!==t))continue
+       const list=cdTitleCards(p.t),c=list.find(x=>x.id===id)
+       if(c)favCards.push(c)
+     }
+     favCards=favCards.filter((c,i,a)=>a.indexOf(c)===i)
+   }
+   const shown=sets.slice(0,limit)
+   const label=favOnly?'お気に入り':(t?TITLES[t]:'全タイトル')
+   const relText=s=>s.rel?s.rel.replaceAll('-','/')+' 発売':'発売日未確認'
+   const rows=shown.map((s,i)=>`<div class="cdSetRow${i===0?' top':''}"><a class="cdSetLink" href="${h(route(13,{set:s.key,t:s.t},true))}">`+
+     `<span class="cdSetImg">${s.img?`<img loading="lazy" src="${h(s.img)}" alt="">`:'<span class="art">画像未取得</span>'}</span>`+
+     `<span class="cdSetMain"><b>${cdNameHtml(s.name)}</b><small>${h(relText(s))}${t?'':' ・ '+h(TITLES[s.t])}</small></span>`+
+     `<span class="cdSetCnt">全${s.count}種</span><i class="cdChev" aria-hidden="true">›</i></a>${cdFavBtn('set|'+s.name,'cdFav')}</div>`).join('')
+   const listHead=`<div class="cdSetHead"><h2 class="cdSetH">${cdIco.layers}<span>収録弾一覧<small>（${h(label)}）</small></span><em class="cdPill">全${sets.length}弾</em></h2><span class="cdListEn">SET LIST<i></i></span></div>`+
+     `<div class="cdTapHint">${cdIco.tap}<span>タップでカード一覧へ →</span></div>`
+   const listBody=sets.length?`<div class="cdSetList">${rows}</div>`+(sets.length>limit?`<button type="button" id="more" class="cdMore">さらに表示 ▾</button>`:'')
+     :note(favOnly?'お気に入りの収録弾はまだありません。':'該当する収録弾がありません。')
+   const favBlock=favOnly&&favCards.length?`<div class="cdListHead"><h2 class="cdListH">${cdIco.layers}<span>お気に入りカード<small>（全${favCards.length}種）</small></span></h2><span class="cdListEn">CARD LIST<i></i></span></div><div class="cdGrid">${favCards.slice(0,12).map(cdCardTile).join('')}</div>`:''
+   return hero+listHead+listBody+favBlock
+ }
+ function cdSetPage(){
+   const st=cdSetState(),t=st.t,set=st.set,cards=st.cards
+   const rc=cdRareCounts(cards)
+   const rarKeys=[...rc.keys()].sort((a,b)=>cdRarOrder(a)-cdRarOrder(b)||rc.get(b)-rc.get(a))
+   const rare=get('rare')||'',view=get('view')==='list'?'list':'grid',sort=get('sort')||''
+   const code=(cards.map(c=>{const r=c.rows.find(x=>x.setCode);return r?r.setCode:''}).find(Boolean))||''
+   const fav=cdFavOn('set|'+set.name)
+   const total=cards.length
+   const art=set.key==='__none__'?'':bkSetArt(set.name,cards.map(c=>c.p).concat(cards.flatMap(c=>c.rows)))
+   const rarSummary=rarKeys.slice(0,8).map(r=>`<span><b>${h(r)}</b> ${rc.get(r)}種</span>`).join('')
+   const hero=`<div class="black cdSHero" data-bg="CARDS">`+
+     `<div class="cdSHeroTxt"><small class="cdGame">${h(cdTitleEn[t]||TITLES[t]||'')}</small>`+
+       `<h2 class="cdSHeroName${String(set.name).length>14?' sm':''}">${cdNameHtml(set.name)}</h2>`+
+       `<span class="cdSHeroSub">${h(code||set.key)}<i class="cdDot" aria-hidden="true"></i></span>`+
+       `<ul class="cdSMeta"><li>${cdIco.cal}<span>発売日 ${set.rel?h(set.rel.replaceAll('-','/')):'未確認'}</span></li>`+
+       `<li>${cdIco.cards}<span>全${total}種</span></li>`+
+       `<li>${cdIco.tag}<span>${h(cdTitleFull[t]||TITLES[t]||'')}</span></li></ul>`+
+       (rarSummary?`<div class="cdSHeroRars">${rarSummary}</div>`:'')+
+       `<button type="button" class="cdSHeroFav${fav?' on':''}" data-star="set|${h(set.name)}" aria-pressed="${fav}">${fav?'♥':'♡'} お気に入り</button></div>`+
+     `<span class="cdSHeroArt">${art?`<img src="${h(art)}" alt="">`:''}</span>`+
+   `</div>`
+   const search=`<form class="cdSetSearch" role="search"><span class="cdSIco">${cdIco.search}</span><input type="search" aria-label="この収録弾内で検索" placeholder="この収録弾内で検索... カード名・番号で検索" value="${h(query)}">${query?`<a class="cdClear" href="${h(route(13,{q:null,pg:null},true))}" aria-label="検索をクリア">×</a>`:''}</form>`
+   const ctl=`<div class="cdCtl"><div class="cdView" role="group" aria-label="表示切替">`+
+     `<a class="${view==='grid'?'on':''}" href="${h(route(13,{view:null,pg:null},true))}" aria-label="グリッド表示">${cdIco.grid}</a>`+
+     `<a class="${view==='list'?'on':''}" href="${h(route(13,{view:'list',pg:null},true))}" aria-label="リスト表示">${cdIco.list}</a></div>`+
+     `<select class="cdSort" data-key="sort" aria-label="並び替え">`+
+       [['','並び替え：カード番号（昇順）'],['numd','並び替え：カード番号（降順）'],['name','並び替え：カード名順'],['rare','並び替え：レアリティ順'],['own','並び替え：所持数順']].map(([v,l])=>`<option value="${v}" ${sort===v?'selected':''}>${h(l)}</option>`).join('')+
+     `</select></div>`
+   const chips=`<div class="chips cdChips"><button type="button" data-key="rare" data-value="" class="${rare===''?'active':''}">すべて ${total}</button>${rarKeys.map(r=>`<button type="button" data-key="rare" data-value="${h(r)}" class="${rare===r?'active':''}">${h(r)} ${rc.get(r)}</button>`).join('')}</div>`
+   const words=cdWords(query)
+   let list=cards.filter(c=>(!rare||c.r===rare)&&(!words.length||cdHit(c,words)))
+   if(sort==='numd')list=list.slice().reverse()
+   else if(sort==='name')list=list.slice().sort((a,b)=>a.n.localeCompare(b.n,'ja')||cdNumVal(a.c)-cdNumVal(b.c))
+   else if(sort==='rare')list=list.slice().sort((a,b)=>cdRarOrder(a.r)-cdRarOrder(b.r)||cdNumVal(a.c)-cdNumVal(b.c))
+   else if(sort==='own')list=list.slice().sort((a,b)=>cdOwn(b.p)-cdOwn(a.p)||cdNumVal(a.c)-cdNumVal(b.c))
+   const count=list.length,size=12,pages=Math.max(1,Math.ceil(count/size)),cur=Math.min(pages,Math.max(1,Number(get('pg'))||1))
+   const rows=list.slice((cur-1)*size,cur*size)
+   const head=`<div class="cdListHead"><h2 class="cdListH">${cdIco.layers}<span>${query?'検索結果':'カード一覧'}<small>（全${count}種）</small></span></h2><span class="cdListEn">CARD LIST<i></i></span></div>`
+   const body=rows.length?(view==='list'?`<div class="cdRows">${rows.map(cdRowItem).join('')}</div>`:`<div class="cdGrid">${rows.map(cdCardTile).join('')}</div>`)+cdPager(count,cur,size,13):note('条件に合うカードがありません。')
+   return hero+search+ctl+chips+head+body
+ }
+ function cdSameCards(st){
+   const p=st.p,nm=String((st.card&&st.card.n)||p.n||'').trim()
+   if(!nm)return []
+   const ck=p.t+'|'+nm
+   if(cdSameCache.has(ck))return cdSameCache.get(ck)
+   const seen=new Set(),out=[]
+   for(const c of cdTitleCards(p.t)){
+     if(String(c.n||'').trim()!==nm)continue
+     if(c.key===st.card?.key)continue
+     const k=c.setKey+'\u0001'+c.c
+     if(seen.has(k))continue
+     seen.add(k);out.push(c)
+   }
+   out.sort((a,b)=>String(b.rel).localeCompare(String(a.rel))||cdNumVal(a.c)-cdNumVal(b.c))
+   cdSameCache.set(ck,out);return out
+ }
+ function cdDetailState(){
+   const p=master.find(x=>x.id===product)
+   if(!p)return null
+   const sk=cdSetKey(p),cards=cdTitleCards(p.t).filter(c=>c.setKey===sk)
+   const card=cards.find(c=>c.rows.includes(p))||cards.find(c=>c.id===p.id)||null
+   return {p,t:p.t,sk,cards,card}
+ }
+ function cdDetailPage(){
+   const st=cdDetailState()
+   if(!st)return note('カードが見つかりません。')+`<div class="cdClearRow"><a href="${h(route(12,{},false))}">CARD DATABASEへ戻る</a></div>`
+   const p=st.p,c=st.card||{img:(p.__cdOrigImg||''),n:p.n,c:cdCodeOf(p),r:cdRar(p.r),rel:released(p),cond:''}
+   const setName=cdSetLabel(st.sk),rel=c.rel||released(p)||''
+   const fav=cdFavOn('product|'+p.id),own=cdOwn(p)
+   const hero=`<div class="black cdDHero" data-bg="DETAIL">`+
+     `<span class="cdHeroIco cdDHeroIco">${cdIco.book}</span>`+
+     `<div class="cdDTop"><div class="cdDImg">${c.img?`<img src="${h(c.img)}" alt="${h(c.n)}">`:'<span class="art">画像未取得</span>'}</div>`+
+     `<div class="cdDMain"><small class="cdGame">${h(cdTitleEn[p.t]||TITLES[p.t]||'')}</small>`+
+       `<h2 class="cdDName">${cdNameHtml(c.n)}<i class="cdDot" aria-hidden="true"></i></h2>`+
+       `<a class="cdDSetPill" href="${h(route(13,{set:st.sk,t:p.t},true))}">${cdNameHtml(setName)}</a>`+
+       `<div class="cdDNumRow"><b>${h(c.c)}</b>${cdRarHtml(c.r)}</div>`+
+       `${(p.category||c.cond)?`<div class="cdDType">${h([p.category,c.cond].filter(Boolean).join(' ／ '))}</div>`:''}`+
+     `</div></div></div>`
+   const grid=`<div class="cdDGrid">`+
+     `<div><small>レアリティ</small>${c.r?cdRarHtml(c.r):'<b>未確認</b>'}</div>`+
+     `<div><small>カード番号</small><b>${h(c.c)}</b></div>`+
+     `<div><small>収録弾</small><a class="cdDGridSet" href="${h(route(13,{set:st.sk,t:p.t},true))}"><b>${cdNameHtml(setName)}</b><i class="cdSq sm" aria-hidden="true"></i></a></div>`+
+     `<div><small>発売日</small><b>${rel?h(rel.replaceAll('-','/')):'未確認'}</b></div>`+
+   `</div>`
+   const stepper=`<div class="cdDOwn"><div class="cdDOwnL"><b>所持枚数</b><small>${p.masterOnly?'商品照合後に在庫登録・所持数の記録ができます':'お持ちの枚数を記録できます'}</small></div>`+
+     `<div class="cdStepper"><button type="button" data-cdstep="-1" ${(own<=0||p.masterOnly)?'disabled':''} aria-label="所持数を減らす">−</button><b>${own}</b><span>枚</span><button type="button" data-cdstep="1" ${p.masterOnly?'disabled':''} aria-label="所持数を増やす">＋</button></div></div>`
+   const acts=`<div class="cdDActs">`+
+     `<button type="button" class="cdAct cdActFav${fav?' on':''}" data-star="product|${h(p.id)}" aria-pressed="${fav}"><span class="cdActIco">${fav?cdIco.heartOn:cdIco.heart}</span><b>${fav?'お気に入り登録済み':'お気に入り登録'}</b><i aria-hidden="true">›</i></button>`+
+     `<a class="cdAct cdActDark" href="${h(route(52,{id:p.id},true))}"><span class="cdActIco">${cdIco.box}</span><b>在庫登録へ</b><i aria-hidden="true">›</i></a>`+
+     `<a class="cdAct" href="${h(route(2,{id:p.id},true))}"><span class="cdActIco">${cdIco.trend}</span><b>シングル相場を見る</b><i class="cdActOut" aria-hidden="true">› ↗</i></a>`+
+   `</div>`
+   const allSame=cdSameCards(st)
+   const showAll=get('same')==='1'
+   const sameShown=showAll?allSame:allSame.slice(0,9)
+   const sameTile=c=>{const o=cdOwn(c.p);return `<div class="cdSame">`+
+     `<a class="cdSameLink" href="${h(route(14,{id:c.id,same:null},true))}"><span class="cdSameImg">${c.img?`<img loading="lazy" src="${h(c.img)}" alt="">`:'<span class="art">画像未取得</span>'}</span>`+
+     `<b class="cdSameSet">${cdNameHtml(cdSetLabel(c.setKey))}</b>`+
+     `<span class="cdSameRow"><small>${h(c.c)}</small>${cdRarHtml(c.r)}</span>`+
+     `<small class="cdSameOwn">所持：${o}枚</small></a>${cdFavBtn('product|'+c.id,'cdHeart cdSameHeart')}</div>`}
+   const sameBlock=`<div class="cdListHead cdSameHead"><h2 class="cdListH">${cdIco.layers}<span>同名カード・別収録弾</span></h2><span class="cdListEn">SAME CARD / OTHER SETS<i></i></span></div>`+
+     (sameShown.length?`<div class="cdSameGrid">${sameShown.map(sameTile).join('')}</div>`+(allSame.length>9&&!showAll?`<div class="cdClearRow"><a href="${h(route(14,{id:p.id,same:1},true))}">同名カードをすべて表示（全${allSame.length}種）</a></div>`:''):note('同名カードの別収録弾は見つかりませんでした。'))
+   const foot=`<div class="cdDNote"><span class="cdDNoteIco">${cdIco.info}</span><p>CARD DATABASEは価格を表示しません。価格情報は含みません。<br>相場は別途ご確認ください。</p></div>`
+   return hero+grid+stepper+acts+sameBlock+foot
+ }
+ function cdAdjustOwn(p,delta){
+   if(!p||p.masterOnly||!delta)return
+   const PK='cm44-preview-inv-v1',LIVE='cm-inv-v1'
+   const key=localStorage.getItem(PK)?PK:LIVE
+   let db=null
+   try{db=JSON.parse(localStorage.getItem(key)||'null')}catch{db=null}
+   if(!db||db.v!==1||!db.inv)db={v:1,inv:{},lotSeq:0,planSeq:0,saleSeq:0}
+   db.lotSeq=Number(db.lotSeq)||0
+   const inv=db.inv[p.id]??={lots:[],plans:[],sales:[],history:[]}
+   inv.lots=Array.isArray(inv.lots)?inv.lots:[];inv.plans=Array.isArray(inv.plans)?inv.plans:[];inv.sales=Array.isArray(inv.sales)?inv.sales:[];inv.history=Array.isArray(inv.history)?inv.history:[]
+   if(delta>0){
+     const id=++db.lotSeq
+     inv.lots.push({id,seq:id,date:todayISO(),qty:1,unit:null,unitKnown:false,extra:0,src:'CARD DATABASE 所持数記録',sold:0,soldCost:0,memo:'所持数記録（原価未確認）',receipt:'',fees:{},certs:[]})
+     inv.history.unshift({t:todayISO(),text:'所持数記録 #'+id+' を追加（原価未確認）'})
+   }else{
+     const lots=inv.lots.filter(l=>(l.qty||0)-(l.sold||0)>0).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||(b.seq||0)-(a.seq||0))
+     const l=lots[0]
+     if(!l)return
+     l.qty=Math.max(l.sold||0,l.qty-1)
+     if(l.qty===0&&!l.sold)inv.lots=inv.lots.filter(x=>x!==l)
+     inv.history.unshift({t:todayISO(),text:'所持数を1枚減らしました'})
+   }
+   const out=JSON.stringify(db)
+   try{localStorage.setItem(key,out);if(key!==LIVE)localStorage.setItem(LIVE,out)}catch{}
+   location.replace(route(14,{id:p.id,same:null}))
+ }
  function workflow(n){
    if(n===2&&product)return detail()
    if(n===5||n===6)return margins(n)
@@ -2959,7 +3304,7 @@ function bulkStep3(){
    }
    if(page===11&&app.querySelector('.flow')&&!document.hidden){render();return}
    if(document.hidden||root.activeElement?.matches('input,select')||app.querySelector('.flow'))return
-   if([1,2,3,4,5,7,8,14,19,42,43,44,45,46,47,48,49,57].includes(page)){
+   if([1,2,3,4,5,7,8,19,42,43,44,45,46,47,48,49,57].includes(page)){
      const queryInput=app.querySelector('input[type=search]'),typed=queryInput?.value
      const y=scrollY
      const offsets=[...app.querySelectorAll('.chips')].map(e=>e.scrollLeft)

@@ -1022,3 +1022,196 @@ header.bkHead h1{font-size:15.5px;font-weight:800;letter-spacing:-.01em;line-hei
 .bkProofNote{display:block;margin:0 0 6px;font-size:8.5px;color:#6d6455;line-height:1.5}
 .bkpage [data-proof]{display:inline-block;margin:0 0 6px;padding:5px 10px!important;font-size:10px!important;border-radius:999px!important;border:1px solid #d9cbb0!important;background:#fffaf0!important;color:#5b21b6!important;font-weight:800;min-height:0!important;box-shadow:none!important}
 @media(max-width:350px){.bkFields{grid-template-columns:1fr 1fr}.bkStat b{font-size:11px}}
+
+/* ===== CARD DATABASE (cm=12/13/14) : ideal design ===== */
+.cdpage{padding-top:0;padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+.cdpage .cdHead{padding:14px 12px 6px;margin:-12px -13px 8px;background:none;display:block}
+.cdpage .cdHRow{display:flex;align-items:flex-start;gap:4px}
+.cdpage .cdHead button.cdBack{flex:none;border:none!important;background:none!important;padding:0 2px 0 0!important;font-size:28px!important;line-height:1!important;color:#14111b;min-height:0;box-shadow:none;width:18px;text-align:left;font-weight:400!important}
+.cdpage .cdHTtl{flex:1;min-width:0;display:flex;align-items:flex-start;gap:7px}
+.cdpage .cdSq{flex:none;display:block;width:11px;height:11px;background:#7c3aed;margin-top:5px}
+.cdpage .cdSq.sm{width:5px;height:5px;margin:0 0 0 4px;flex:none}
+.cdpage .cdHead h1{font-size:clamp(19px,5.4vw,24px);font-weight:900;letter-spacing:-.02em;line-height:1.1;color:#14111b;display:block;white-space:nowrap;overflow:hidden;text-overflow:clip;margin:0}
+.cdpage .cdKakko{display:inline!important;font-size:.48em;font-weight:800;letter-spacing:-.02em;margin-left:1px;vertical-align:baseline}
+.cdpage .cdTools{flex:none;display:flex;gap:7px;align-items:flex-start;padding-top:1px}
+.cdpage .cdTool{display:flex;flex-direction:column;align-items:center;gap:1px;color:#14111b;line-height:1.1}
+.cdpage .cdTool b{font-size:15px;line-height:1;font-weight:700;display:grid;place-items:center}
+.cdpage .cdTool small{font-size:7px;font-weight:700;color:#3f3a33;white-space:nowrap}
+.cdpage .cdTool.on{color:#6d28d9}
+.cdpage .cdHead button.cdHeadFav{flex:none;display:flex;flex-direction:column;align-items:center;gap:1px;border:none!important;background:none!important;padding:0 2px!important;font-size:11px!important;min-height:0;color:#14111b;line-height:1.1;box-shadow:none}
+.cdpage .cdHeadFav b{font-size:19px;line-height:1;font-weight:400}
+.cdpage .cdHeadFav small{font-size:7.5px;font-weight:700;color:#3f3a33;white-space:nowrap}
+.cdpage .cdHeadFav.on{color:#6d28d9}
+.cdpage .cdHSub{margin:5px 0 0 18px;padding-bottom:5px;border-bottom:1px solid #e2d7c0}
+.cdpage .cdHSub b{display:block;font:800 8px/1 sans-serif;letter-spacing:.34em;color:#14111b}
+.cdpage .cdHSub p{margin:6px 0 0;font-size:10.5px;line-height:1.65;color:#2b2733;font-weight:600;letter-spacing:.01em}
+.cdpage .cdHero{display:block;border-radius:16px;margin:2px 0 12px;padding:12px 12px 12px;background:radial-gradient(ellipse at top right,#2c2440,transparent 60%),#121019;position:relative;overflow:hidden;box-shadow:none}
+.cdpage .cdHero:before{content:attr(data-bg);font:900 74px/1 sans-serif;letter-spacing:-.03em;color:#ffffff0a;position:absolute;left:2px;bottom:56px;white-space:nowrap;pointer-events:none}
+.cdpage .cdHeroTop{display:flex;align-items:flex-start;gap:9px;position:relative;z-index:1}
+.cdpage .cdHeroIco{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:11px;border:1.5px solid #8b5cf6;color:#fff;background:#17141f}
+.cdpage .cdHeroTtl{flex:1;min-width:0}
+.cdpage .cdHeroTtl b{display:block;font-size:29px;font-weight:900;line-height:.92;letter-spacing:-.02em;color:#fff;white-space:nowrap}
+.cdpage .cdDot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#7c3aed;margin-left:3px;vertical-align:baseline}
+.cdpage .cdHeroSide{flex:none;text-align:right;font:800 6.5px/1.55 sans-serif;letter-spacing:.12em;color:#d9d4e6;padding:2px 0 4px;border-bottom:1px solid #8b5cf6}
+.cdpage .cdHeroSide em{display:block;font-style:normal}
+.cdpage .cdSearchBar{position:relative;z-index:1;display:flex;align-items:center;gap:6px;background:#fffdf8;border-radius:10px;padding:0 10px;height:36px;margin:16px 0 8px;box-shadow:0 0 0 2px #7c3aed2e}
+.cdpage .cdSearchBar input{flex:1;border:none!important;background:transparent!important;font-size:11.5px;padding:0!important;height:34px;color:#14111b;min-width:0;box-shadow:none!important}
+.cdpage .cdSIco{flex:none;display:grid;place-items:center;color:#3f3a33}
+.cdpage .cdHeroRow{display:flex;gap:6px;position:relative;z-index:1}
+.cdpage .cdHeroRow select{flex:1;min-width:0;max-width:none;height:34px;border-radius:9px;border:none;background-color:#fffdf8;font-size:10px;font-weight:700;padding:0 4px;color:#14111b}
+.cdpage .cdGo{flex:none;display:flex;align-items:center;gap:4px;border:none!important;background:linear-gradient(125deg,#8b5cf6,#5b21b6)!important;color:#fff!important;border-radius:9px;padding:0 11px!important;height:34px;font-size:11px;font-weight:800;min-height:0;box-shadow:none}
+.cdpage .cdGo b{font-weight:800}
+.cdpage .cdClearRow{text-align:right;margin:0 0 6px}
+.cdpage .cdClearRow a{display:inline-block;border:1px solid #d9cbb0;border-radius:999px;background:#fffaf0;padding:3px 10px;font-size:9px;font-weight:800;color:#5b21b6}
+.cdpage .cdSetHead{display:flex;align-items:center;gap:6px;margin:4px 0 2px}
+.cdpage .cdSetH{flex:1;min-width:0;display:flex;align-items:center;gap:5px;margin:0;font-size:13.5px;font-weight:800;color:#14111b;line-height:1.2}
+.cdpage .cdSetH:before,.cdpage .cdSetH:after{display:none;content:none}
+.cdpage .cdSetH small{display:inline;font-size:11.5px;font-weight:800;color:#14111b}
+.cdpage .cdPill{flex:none;font-style:normal;font-size:8.5px;font-weight:800;border:1px solid #d9cbb0;border-radius:7px;padding:2px 6px;background:#fffaf0;color:#14111b;margin-left:3px}
+.cdpage .cdListEn{flex:none;display:flex;align-items:center;gap:4px;font:800 6.5px sans-serif;letter-spacing:.14em;color:#3f3a33;white-space:nowrap}
+.cdpage .cdListEn i{width:6px;height:6px;background:#7c3aed;display:inline-block}
+.cdpage .cdSetH svg,.cdpage .cdListH svg{flex:none;color:#14111b}
+.cdpage .cdTapHint{display:flex;align-items:center;justify-content:flex-end;gap:4px;font-size:9px;font-weight:700;color:#4b4560;margin:6px 0 6px}
+.cdpage .cdSetRow{position:relative;background:#fffdf8;border:1px solid #e2d5ba;border-radius:12px;margin:0 0 7px;box-shadow:0 3px 8px #5740000a;overflow:hidden}
+.cdpage .cdSetRow.top{background:#f1eaff;border:1.5px solid #7c3aed}
+.cdpage .cdSetLink{display:flex;align-items:center;gap:7px;padding:8px 10px 8px 9px}
+.cdpage .cdSetImg{flex:none;width:42px;height:42px;border-radius:8px;overflow:hidden;background:#fff;border:1px solid #e6dcc4;display:grid;place-items:center}
+.cdpage .cdSetImg img{width:100%;height:100%;object-fit:cover;object-position:50% 32%;display:block}
+.cdpage .cdSetImg .art{font-size:6px;color:#77694f;display:grid;place-items:center;width:100%;height:100%;text-align:center}
+.cdpage .cdSetMain{flex:1;min-width:0;padding-left:15px}
+.cdpage .cdSetMain b{display:block;font-size:12.5px;font-weight:800;line-height:1.25;color:#14111b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cdpage .cdSetMain small{display:block;font-size:8px;font-weight:600;color:#6d6455;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cdpage .cdSetCnt{flex:none;font-size:10px;font-weight:800;color:#14111b;white-space:nowrap}
+.cdpage .cdChev{flex:none;font-style:normal;color:#14111b;font-size:14px;line-height:1;margin-left:0}
+.cdpage .cdFav{position:absolute;left:58px;top:50%;transform:translateY(-50%);width:17px;height:17px;border:none!important;background:none!important;padding:0!important;font-size:13px;line-height:1;color:#14111b;min-height:0;box-shadow:none;display:grid;place-items:center}
+.cdpage .cdFav.on{color:#6d28d9}
+.cdpage .cdMore{display:block;margin:4px auto 14px;border:1px solid #d9cbb0;border-radius:12px;background:#fffaf0!important;color:#14111b!important;font-size:11px;font-weight:800;padding:8px 22px!important;min-height:0;box-shadow:none}
+.cdpage .cdRar{display:inline-block;font-style:normal;font-weight:800;font-size:8px;line-height:1.5;padding:0 5px;border-radius:5px;background:#efe7ff;color:#5b21b6;letter-spacing:.02em;white-space:nowrap}
+.cdpage .cdRar.hi{background:#6d28d9;color:#fff}
+.cdpage .cdRar.sr{background:#f5b800;color:#1b1608}
+.cdpage .cdRar.ar{background:#f5b3d4;color:#4a1028}
+.cdpage .cdRar.rr{background:#cfe3ff;color:#173a6b}
+.cdpage .cdEx{display:inline;font-style:normal;color:#8b5cf6;font-size:inherit;font-weight:inherit;line-height:inherit;letter-spacing:inherit}
+.cdpage .cdListHead{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:2px 0 6px}
+.cdpage .cdListH{flex:1;min-width:0;display:flex;align-items:center;gap:5px;margin:0;font-size:15px;font-weight:800;color:#14111b;line-height:1.2}
+.cdpage .cdListH:before,.cdpage .cdListH:after{display:none;content:none}
+.cdpage .cdListH small{display:inline;font-size:9.5px;font-weight:700;color:#3f3a33;margin-left:3px}
+.cdpage .cdGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:6px 0 10px}
+.cdpage .cdCard{position:relative;background:#fffdf8;border:1px solid #e2d5ba;border-radius:11px;padding:6px 6px 7px;box-shadow:0 3px 8px #5740000a;min-width:0}
+.cdpage .cdCardLink{display:block;min-width:0}
+.cdpage .cdCardImg{display:block;width:56%;aspect-ratio:1/0.92;border-radius:6px;overflow:hidden;background:#f3ecdd;border:1px solid #e6dcc4;margin-bottom:4px}
+.cdpage .cdCardImg img{width:100%;height:100%;object-fit:cover;object-position:50% 30%;display:block}
+.cdpage .cdCardImg .art{display:grid;place-items:center;width:100%;height:100%;font-size:6px;color:#77694f;text-align:center}
+.cdpage .cdCardTop{display:flex;align-items:flex-start;justify-content:space-between;gap:3px}
+.cdpage .cdCardName{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:10px;font-weight:800;line-height:1.25;color:#14111b;overflow:hidden;min-width:0;flex:1;word-break:break-all}
+.cdpage .cdCardTop .cdRar{flex:none;align-self:flex-start}
+.cdpage .cdCardCode{display:block;font-size:8px;font-weight:600;color:#3f3a33;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cdpage .cdCardOwn{display:block;font-size:8px;font-weight:600;color:#3f3a33;margin-top:2px}
+.cdpage .cdHeart{position:absolute;left:9px;top:9px;width:17px;height:17px;border-radius:5px;background:#2b2620!important;color:#fff!important;border:none!important;padding:0!important;font-size:10px;line-height:1;display:grid;place-items:center;min-height:0;box-shadow:none;opacity:.92}
+.cdpage .cdHeart.on{background:#6d28d9!important}
+.cdpage .cdRows{display:block;margin:4px 0 10px}
+.cdpage .cdRow{position:relative;display:flex;align-items:center;border:1px solid #e2d5ba;border-radius:11px;background:#fffdf8;margin-bottom:6px;box-shadow:0 3px 8px #5740000a}
+.cdpage .cdRowLink{flex:1;display:flex;align-items:center;gap:8px;padding:7px 4px 7px 8px;min-width:0}
+.cdpage .cdRowImg{flex:none;width:38px;height:38px;border-radius:6px;overflow:hidden;border:1px solid #e6dcc4;background:#f3ecdd;display:grid;place-items:center}
+.cdpage .cdRowImg img{width:100%;height:100%;object-fit:cover;object-position:50% 30%;display:block}
+.cdpage .cdRowImg .art{font-size:6px;color:#77694f}
+.cdpage .cdRowMain{flex:1;min-width:0}
+.cdpage .cdRowMain b{display:block;font-size:11.5px;font-weight:800;color:#14111b;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cdpage .cdRowMain small{font-size:8px;font-weight:600;color:#3f3a33}
+.cdpage .cdRowOwn{flex:none;font-size:8px;font-weight:700;color:#3f3a33;white-space:nowrap}
+.cdpage .cdRowHeart{position:static;width:24px;height:24px;border-radius:6px;background:none!important;color:#14111b!important;font-size:14px;flex:none;opacity:1;margin-right:6px}
+.cdpage .cdRowHeart.on{color:#6d28d9!important}
+.cdpage .cdPager{display:flex;align-items:center;justify-content:center;gap:5px;margin:10px 0 4px}
+.cdpage .cdPager a,.cdpage .cdPager span{display:grid;place-items:center;min-width:27px;height:27px;padding:0 6px;border-radius:8px;border:1px solid #d9cbb0;background:#fffdf8;font-size:10.5px;font-weight:800;color:#14111b}
+.cdpage .cdPager a.on{background:linear-gradient(125deg,#8b5cf6,#5b21b6);border-color:transparent;color:#fff}
+.cdpage .cdPager .off{opacity:.4}
+.cdpage .cdPager .dots{border:none;background:none}
+.cdpage .cdCount{display:block;text-align:center;font-size:8.5px;font-weight:700;color:#3f3a33;margin:0 0 12px}
+.cdpage .cdSHero{display:flex;align-items:stretch;border-radius:16px;margin:2px 0 10px;padding:12px 12px 12px;background:radial-gradient(ellipse at top right,#2c2440,transparent 60%),#121019;position:relative;overflow:hidden;min-height:172px}
+.cdpage .cdSHeroTxt{position:relative;z-index:1;flex:1;min-width:0}
+.cdpage .cdGame{display:block;font-size:6.5px;font-weight:800;letter-spacing:.14em;color:#d9d4e6}
+.cdpage .cdSHeroName{display:block;margin:5px 0 0;font-size:24px;font-weight:900;line-height:1.05;color:#fff;letter-spacing:-.01em;overflow-wrap:anywhere}
+.cdpage .cdSHeroName:before,.cdpage .cdSHeroName:after,.cdpage .cdDName:before,.cdpage .cdDName:after{display:none;content:none}
+.cdpage .cdSHeroName.sm{font-size:15px;line-height:1.2}
+.cdpage .cdSHeroSub{display:flex;align-items:center;gap:4px;font-size:8px;font-weight:800;letter-spacing:.2em;color:#ece9e2;margin-top:3px}
+.cdpage .cdSMeta{list-style:none;margin:8px 0 0;padding:0}
+.cdpage .cdSMeta li{display:flex;align-items:center;gap:5px;font-size:9px;font-weight:700;color:#fff;line-height:1.55}
+.cdpage .cdSMeta svg{flex:none;color:#d9d4e6}
+.cdpage .cdSHeroRars{display:flex;flex-wrap:wrap;gap:3px;margin:8px 0 0}
+.cdpage .cdSHeroRars span{font-size:7px;font-weight:700;color:#d9d4e6;border:1px solid #ffffff2e;border-radius:6px;padding:1px 5px;white-space:nowrap}
+.cdpage .cdSHeroRars b{color:#fff;font-weight:800}
+.cdpage .cdSHeroFav{display:inline-flex;align-items:center;gap:4px;margin-top:8px;border:1px solid #ffffff55!important;background:#ffffff14!important;color:#fff!important;border-radius:999px;padding:4px 12px!important;font-size:9px;font-weight:800;min-height:0;box-shadow:none}
+.cdpage .cdSHeroFav.on{background:#7c3aed!important;border-color:#7c3aed!important}
+.cdpage .cdSHeroArt{flex:none;width:42%;display:flex;align-items:flex-end;justify-content:flex-end;margin:0 -12px -12px 4px;pointer-events:none;min-width:0}
+.cdpage .cdSHeroArt img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 6px 14px #0008);border-radius:6px}
+.cdpage .cdSetSearch{display:flex;align-items:center;gap:6px;background:#fffdf8;border:1px solid #d9cbb0;border-radius:11px;padding:0 10px;height:38px;margin:0 0 8px;box-shadow:none}
+.cdpage .cdSetSearch input{flex:1;border:none!important;background:transparent!important;font-size:11px;padding:0!important;height:36px;min-width:0;color:#14111b;box-shadow:none!important}
+.cdpage .cdClear{flex:none;color:#3f3a33;font-size:15px;padding:0 3px;line-height:1}
+.cdpage .cdCtl{display:flex;align-items:center;gap:6px;margin:0 0 8px}
+.cdpage .cdView{flex:none;display:flex;border:1px solid #d9cbb0;border-radius:9px;overflow:hidden;background:#fffaf0}
+.cdpage .cdView a{display:grid;place-items:center;width:32px;height:28px;color:#14111b}
+.cdpage .cdView a.on{background:linear-gradient(125deg,#8b5cf6,#5b21b6);color:#fff}
+.cdpage .cdSort{flex:1;min-width:0;max-width:none;height:30px;border-radius:9px;border:1px solid #d9cbb0;background:#fffdf8;font-size:9.5px;font-weight:800;color:#14111b;padding:0 4px}
+.cdpage .cdChips{display:flex;overflow-x:auto;gap:4px;padding:0 0 8px;scrollbar-width:none}
+.cdpage .cdChips button{flex:none;white-space:nowrap;border:1px solid #d9cbb0;border-radius:8px;background:#fffaf0;color:#14111b;font-size:9px;font-weight:800;padding:5px 9px;min-height:0;box-shadow:none}
+.cdpage .cdChips button.active{background:linear-gradient(125deg,#8b5cf6,#5b21b6);border-color:transparent;color:#fff}
+.cdpage .cdDHero{border-radius:16px;margin:2px 0 10px;padding:12px 12px 12px;background:radial-gradient(ellipse at top right,#2c2440,transparent 60%),#121019;position:relative;overflow:hidden}
+.cdpage .cdDHeroIco{position:absolute;left:12px;top:12px;z-index:2;width:30px;height:30px;border-radius:9px}
+.cdpage .cdDHeroIco svg{width:18px;height:18px}
+.cdpage .cdDTop{display:flex;gap:10px;position:relative;z-index:1}
+.cdpage .cdDImg{flex:none;width:40%;max-width:150px;border-radius:8px;overflow:hidden;background:#1c1826;display:flex;align-items:center;justify-content:center;margin-top:26px}
+.cdpage .cdDImg img{display:block;width:100%;height:auto;border-radius:6px}
+.cdpage .cdDImg .art{display:grid;place-items:center;width:100%;aspect-ratio:2.5/3.5;font-size:7px;color:#b7ad98}
+.cdpage .cdDMain{flex:1;min-width:0;padding-top:2px}
+.cdpage .cdDName{display:block;margin:5px 0 0;font-size:24px;font-weight:900;line-height:1.08;color:#fff;letter-spacing:-.01em;overflow-wrap:anywhere}
+.cdpage .cdDSetPill{display:inline-block;margin-top:6px;border:1px solid #8b5cf6;border-radius:8px;padding:2px 8px;font-size:10px;font-weight:800;color:#c4b5fd;white-space:nowrap}
+.cdpage .cdDSetPill .cdEx{color:#8b5cf6}
+.cdpage .cdDNumRow{display:flex;align-items:center;gap:6px;margin-top:6px;flex-wrap:wrap}
+.cdpage .cdDNumRow b{font-size:20px;font-weight:900;color:#fff;letter-spacing:.01em;line-height:1.1;white-space:nowrap}
+.cdpage .cdDType{margin-top:6px;font-size:11px;font-weight:700;color:#d9d4e6;line-height:1.4}
+.cdpage .cdDGrid{display:grid;grid-template-columns:1fr 1fr;border:1px solid #e2d5ba;border-radius:12px;background:#fffdf8;overflow:hidden;margin:0 0 9px}
+.cdpage .cdDGrid>div{padding:8px 10px;border-bottom:1px solid #eee3cf;min-width:0}
+.cdpage .cdDGrid>div:nth-child(odd){border-right:1px solid #eee3cf}
+.cdpage .cdDGrid>div:nth-last-child(-n+2){border-bottom:none}
+.cdpage .cdDGrid small{display:block;font-size:8px;font-weight:700;color:#3f3a33;letter-spacing:.02em;margin-bottom:3px}
+.cdpage .cdDGrid b{display:block;font-size:13.5px;font-weight:800;color:#14111b;line-height:1.25;overflow-wrap:anywhere}
+.cdpage .cdDGridSet{display:flex;align-items:center;gap:2px;min-width:0}
+.cdpage .cdDGridSet b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cdpage .cdDOwn{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #e2d5ba;border-radius:12px;background:#fffdf8;padding:9px 11px;margin:0 0 9px}
+.cdpage .cdDOwnL{min-width:0}
+.cdpage .cdDOwnL b{display:block;font-size:11px;font-weight:800;color:#14111b}
+.cdpage .cdDOwnL small{display:block;font-size:8px;font-weight:600;color:#6d6455;margin-top:1px;line-height:1.4}
+.cdpage .cdStepper{flex:none;display:flex;align-items:center;gap:6px}
+.cdpage .cdStepper button{width:24px;height:24px;min-height:0;padding:0!important;border-radius:50%;border:1px solid #14111b;background:#fffdf8;color:#14111b;font-size:13px;line-height:1;display:grid;place-items:center;box-shadow:none}
+.cdpage .cdStepper button[data-cdstep="1"]{background:#14111b!important;color:#fff!important}
+.cdpage .cdStepper button:disabled{opacity:.35}
+.cdpage .cdStepper b{font-size:16px;font-weight:800;color:#14111b;min-width:16px;text-align:center}
+.cdpage .cdStepper span{font-size:9px;font-weight:700;color:#3f3a33}
+.cdpage .cdDActs{display:flex;flex-direction:column;gap:6px;margin:0 0 12px}
+.cdpage .cdAct{display:flex;align-items:center;gap:8px;border:1px solid #d9cbb0!important;border-radius:11px;background:#fffdf8!important;color:#14111b;padding:9px 11px!important;font-size:12px;font-weight:800;min-height:0;box-shadow:none;text-align:left}
+.cdpage .cdAct b{flex:1;min-width:0;font-weight:800}
+.cdpage .cdAct i{font-style:normal;font-size:14px;color:#14111b}
+.cdpage .cdActFav{border:1.5px solid #8b5cf6!important;color:#5b21b6!important;background:#faf6ff!important}
+.cdpage .cdActFav .cdActIco,.cdpage .cdActFav i{color:#6d28d9}
+.cdpage .cdActDark{background:#14111b!important;border-color:#14111b!important;color:#fff!important}
+.cdpage .cdActDark i{color:#fff}
+.cdpage .cdActIco{display:grid;place-items:center;flex:none}
+.cdpage .cdActOut{font-size:11px!important}
+.cdpage .cdSameHead{margin-top:4px}
+.cdpage .cdSameGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:2px 0 8px}
+.cdpage .cdSame{position:relative;border:1px solid #e2d5ba;border-radius:11px;background:#fffdf8;padding:6px 6px 7px;min-width:0;box-shadow:0 3px 8px #5740000a}
+.cdpage .cdSameLink{display:block;min-width:0}
+.cdpage .cdSameImg{display:block;width:100%;aspect-ratio:1.5/1;border-radius:7px;overflow:hidden;background:#f3ecdd;border:1px solid #e6dcc4;margin-bottom:5px}
+.cdpage .cdSameImg img{width:100%;height:100%;object-fit:cover;object-position:50% 32%;display:block}
+.cdpage .cdSameImg .art{display:grid;place-items:center;width:100%;height:100%;font-size:6px;color:#77694f}
+.cdpage .cdSameSet{display:block;font-size:10px;font-weight:800;color:#14111b;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cdpage .cdSameRow{display:flex;align-items:center;justify-content:space-between;gap:3px;margin-top:2px}
+.cdpage .cdSameRow small{font-size:8px;font-weight:600;color:#3f3a33}
+.cdpage .cdSameRow .cdRar{font-size:7px;padding:0 4px}
+.cdpage .cdSameOwn{display:block;font-size:8px;font-weight:600;color:#3f3a33;margin-top:2px}
+.cdpage .cdSameHeart{left:auto;right:8px;top:8px;width:17px;height:17px;background:#fffdf8d9!important;color:#14111b!important;font-size:11px}
+.cdpage .cdSameHeart.on{background:#6d28d9!important;color:#fff!important}
+.cdpage .cdDNote{display:flex;gap:7px;align-items:flex-start;border:1px solid #e2d5ba;border-radius:12px;background:#f6f1e4;padding:9px 11px;margin:0 0 10px}
+.cdpage .cdDNoteIco{flex:none;color:#14111b;margin-top:1px;display:grid;place-items:center}
+.cdpage .cdDNote p{margin:0;font-size:9px;font-weight:600;color:#2b2733;line-height:1.6}
+@media(max-width:350px){.cdpage .cdHeroTtl b{font-size:25px}.cdpage .cdCardName{font-size:9.5px}.cdpage .cdDName{font-size:18px}}
