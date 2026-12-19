@@ -52,7 +52,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  const select=(k,label,items)=>`<select aria-label="${label}" data-key="${k}"><option value="">${label}：すべて</option>${[...new Set(items.filter(Boolean))].sort().map(x=>`<option ${get(k)===x?'selected':''}>${h(x)}</option>`).join('')}</select>`
  const nav=[[1,'⌂','HOME'],[56,'⌕','検索'],[46,'▦','店舗'],[5,'↗','差益'],[7,'▤','在庫']]
  const side='<aside><b></b>'+titles.map((t,i)=>link(route([1,2,3,5,7,8,9,10,11,12,13,14,42,44,46,48,56,57].includes(page)?page:1,{t:title===t?'':t,id:'',set:'',shop:''},true),`<i>0${i+1}</i><span>${['ポケカ','ワンピース','遊戯王','ユニアリ','ＤＢ'][i]}</span>`,title===t?'on':'')).join('')+'</aside>'
- const bottom='<nav>'+nav.map(([n,i,label])=>link(route(n),`<b>${i}</b>${label}`,page===n||(n===7&&([8,9,10,11].includes(page)||(page>=15&&page<=17)))||(page===57||page===12||page===13||page===14)&&n===56||page===47&&n===46||(page>=18&&page<=19)&&n===5?'on':'')).join('')+'</nav>'
+ const bottom='<nav>'+nav.map(([n,i,label])=>link(route(n),`<b>${i}</b>${label}`,page===n||(n===7&&([8,9,10,11].includes(page)||(page>=15&&page<=17)))||(page===57||page===12||page===13||page===14)&&n===56||page===47&&n===46||(page>=18&&page<=19)&&n===5||(page>=20&&page<=25)&&n===1?'on':'')).join('')+'</nav>'
  const brand=`<div class="flex"><a class="brand" href="${route(1)}">CARD MARKET<sub>TRADING CARD PRICE & INVENTORY</sub></a>${link(route(56),'⌕')}　${link('market-alert.html','♧')}</div>`
  const menu=(n,label)=>link(typeof n==='number'?route(n):n,label,'row')
  function homePrices(){
@@ -685,7 +685,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
    return chips('state',{'':'確定価格のみ',all:'未取得も含む',confirmed:'確定価格あり',reference:'参考価格あり',unknown:'未確認・受付終了',expired:'期限切れ',none:'価格未取得'})+chips('t',{'':'全タイトル',...TITLES})+chips('method',{'':'店頭＋郵送',bring:'店頭のみ',mail:'郵送のみ',unknown:'方法未確認'})+'<div class="chips">'+select('set','収録弾',master.map(setOf))+select('rare','レアリティ',master.map(p=>p.r))+select('cond','状態',master.map(p=>p.cond))+'</div>'
  }
  function stepNav(){
-   if(page>=15&&page<=19&&!archiveMode)return ''
+   if(page>=15&&page<=25&&!archiveMode)return ''
    if(page>=9&&page<=11&&!archiveMode)return bulkSteps()
    const groups=[[9,11,['カード選択','購入情報','内容確認']],[15,17,['商品選択','売却情報','確認・登録']],[20,25,['商品選択','振り分け','ルート','経費','利益','比較']],[51,53,['商品選択','購入情報','登録確認']]]
    const flow=groups.find(([a,b])=>page>=a&&page<=b)
@@ -1562,14 +1562,15 @@ function detail(){
    const cdDetail=page===14&&!archiveMode
    const cdMode=cdTop||cdSet||cdDetail
    const sellMode=page>=15&&page<=19&&!archiveMode
+   const msMode=page>=20&&page<=25&&!archiveMode&&!(page===25&&get('plan'))
    const [name,en]=alertMode?['アラート','MARKET ALERT']:(pages[page]||['抽選・予約管理','LOTTERY & RESERVATION'])
    document.title=(bulkMode?'在庫追加':name)+' | CARD MARKET'
    const compact=[2,3,4,5,6,7,8,9,10,11,12,13,14].includes(page)
    const body=page===46&&get('sources')?sourcePanel():archiveMode?archiveRows():workflow(page)??(cdTop?cdTopPage():cdSet?cdSetPage():cdDetail?cdDetailPage():page===1?home():page===56?searchTop():[43,45,4].includes(page)?detail():pages[page]?listings():note('情報未取得'))
-   const header=alertMode?alertHeader():sellMode?sellHead(page):compact?(page===3&&!archiveMode?demandRadarHeader(name,en):profitList?profitRadarHeader(name,en):profitView?profitDetailHeader(name,en):invList?invListHeader():invView?invDetailHeader():bulkMode?bkHeader():cdTop?cdHeader('top'):cdSet?cdHeader('set'):cdDetail?cdHeader('detail'):page===2||page===3?pageHeader(name,en):`<header class="light"><div class="flex"><button id="back">‹</button><div class="grow"><h1>${h(page===2&&title?TITLES[title]+' ｜ '+name:name)}</h1><strong>${en}</strong></div>${link(route(1),'⌂')}</div></header>`):`<header data-bg="${en}">${brand}<br><div class="flex"><div class="grow"><h1>${name}</h1><strong>${en}</strong><small>${h(query||TITLES[title]||'全タイトル')}　${h((get('region')||'全国')+' ／ '+({bring:'店頭',mail:'郵送',unknown:'方法未確認'}[get('method')]||'全方法'))}</small></div><div class="side"><small>GLOBAL</small>${page>=56?'検索':page>=51||page===7||page===8?'在庫':page===50||page>=15&&page<=28?'売却':page>=32&&page<=40?'抽選':page===46||page===47?'比較':page===44||page===45?'鑑定':'相場'}</div></div></header>`
+   const header=alertMode?alertHeader():sellMode?sellHead(page):msMode?msHead(page):compact?(page===3&&!archiveMode?demandRadarHeader(name,en):profitList?profitRadarHeader(name,en):profitView?profitDetailHeader(name,en):invList?invListHeader():invView?invDetailHeader():bulkMode?bkHeader():cdTop?cdHeader('top'):cdSet?cdHeader('set'):cdDetail?cdHeader('detail'):page===2||page===3?pageHeader(name,en):`<header class="light"><div class="flex"><button id="back">‹</button><div class="grow"><h1>${h(page===2&&title?TITLES[title]+' ｜ '+name:name)}</h1><strong>${en}</strong></div>${link(route(1),'⌂')}</div></header>`):`<header data-bg="${en}">${brand}<br><div class="flex"><div class="grow"><h1>${name}</h1><strong>${en}</strong><small>${h(query||TITLES[title]||'全タイトル')}　${h((get('region')||'全国')+' ／ '+({bring:'店頭',mail:'郵送',unknown:'方法未確認'}[get('method')]||'全方法'))}</small></div><div class="side"><small>GLOBAL</small>${page>=56?'検索':page>=51||page===7||page===8?'在庫':page===50||page>=15&&page<=28?'売却':page>=32&&page<=40?'抽選':page===46||page===47?'比較':page===44||page===45?'鑑定':'相場'}</div></div></header>`
    const detailView=!archiveMode&&!!product&&[2,4,43,45].includes(page)
-   const movedMeta=((page===2||page===3||page===5)&&!archiveMode)||profitView||detailView||alertMode||invList||invView||bulkMode||cdMode||sellMode
-   app.innerHTML=side+'<main class="'+(page===1?'home':compact?'compact':'')+(page===2||page===3?' spage':'')+(page===3&&!archiveMode?' drpage':'')+(profitList?' prpage':'')+(profitView?' pdpage':'')+(invList?' invpage':'')+(invView?' invdpage':'')+(bulkMode?' bkpage':'')+(cdMode?' cdpage':'')+(sellMode?' sdpage':'')+(detailView?' dpage':'')+(alertMode?' alpage':'')+'">'+(page===1?'':header)+stepNav()+(movedMeta?'':'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div>'+historyEntrance())+body+'</main>'+bottom
+   const movedMeta=((page===2||page===3||page===5)&&!archiveMode)||profitView||detailView||alertMode||invList||invView||bulkMode||cdMode||sellMode||msMode
+   app.innerHTML=side+'<main class="'+(page===1?'home':compact?'compact':'')+(page===2||page===3?' spage':'')+(page===3&&!archiveMode?' drpage':'')+(profitList?' prpage':'')+(profitView?' pdpage':'')+(invList?' invpage':'')+(invView?' invdpage':'')+(bulkMode?' bkpage':'')+(cdMode?' cdpage':'')+(sellMode||msMode?' sdpage':'')+(msMode?' mspage':'')+(detailView?' dpage':'')+(alertMode?' alpage':'')+'">'+(page===1?'':header)+stepNav()+(movedMeta?'':'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div>'+historyEntrance())+body+'</main>'+bottom
    updateHints()
  }
  function change(k,v){
@@ -3172,6 +3173,914 @@ app.addEventListener('change',e=>{
   if(page===19&&tg.dataset&&tg.dataset.sdact==='sort'){draft.sortby=tg.value;sdPersist();const y=scrollY;render();scrollTo(0,y);return}
   if(page===18&&tg.id==='proofFile')return
 })
+// ===== MULTI STORE SELL (cm=20..25) : ideal design =====
+const MS_STEPS=[
+ {h1:'複数店舗売却',en:'MULTI SELL',label:'商品選択',sEn:'SELECT',ghost:'MULTI',sub:'在庫から売却したい商品を選んで、店舗ごと<br>に振り分けできます'},
+ {h1:'店舗振り分け',en:'ALLOCATION',label:'店舗振り分け',sEn:'ALLOCATE',ghost:'ALLOCATE',sub:'売却する店舗ごとに、数量を手動で振り分け<br>てください'},
+ {h1:'売却ルート確認',en:'ROUTE / ALLOCATION',label:'売却ルート確認',sEn:'ROUTE',ghost:'ROUTE',sub:'自分で決めた売却先の振り分けを確認し、合<br>計と内訳を見ます'},
+ {h1:'経費設定',en:'EXPENSES',label:'経費設定',sEn:'EXPENSES',ghost:'EXPENSES',sub:'売却方法ごとの経費を入力し、確定した金額<br>で利益を計算します'},
+ {h1:'利益確認',en:'PROFIT MATCHING',label:'利益確認',sEn:'PROFIT',ghost:'PROFIT',sub:'振り分けプランで利益を見込み計算します'},
+ {h1:'プラン比較',en:'PLAN COMPARISON',label:'プラン比較',sEn:'COMPARE',ghost:'PLAN',sub:'作成した売却プランを比較して、プランを保<br>存できます'}
+]
+const msPad2=n=>String(n).padStart(2,'0')
+const msNum=v=>{const s=String(v??'').trim();if(s==='')return null;const n=Number(s);return Number.isFinite(n)&&n>=0?Math.round(n):null}
+const msIco={
+ car:'<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 14l1.8-5.2A2 2 0 0 1 7.7 7.5h8.6a2 2 0 0 1 1.9 1.3L20 14v4h-2v-1.5H6V18H4z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="7.5" cy="14" r="1.2" fill="currentColor"/><circle cx="16.5" cy="14" r="1.2" fill="currentColor"/></svg>',
+ park:'<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="15" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 16.5V8h2.6a2.6 2.6 0 0 1 0 5.2H10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+ mail:'<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m4.5 7 7.5 6 7.5-6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+ box:'<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4.5 8 12 4.5 19.5 8v8L12 19.5 4.5 16z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M4.5 8 12 11.5 19.5 8M12 11.5v8" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
+ grid:'<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5 10h14M5 14h14M10 5v14M14 5v14" stroke="currentColor" stroke-width="1.1"/></svg>',
+ bank:'<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M4 9.5 12 5l8 4.5M5.5 10v7M10 10v7M14 10v7M18.5 10v7M4 18.5h16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ shared:'<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle cx="12" cy="6.5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="6.5" cy="16.5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="17.5" cy="16.5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 8.8v3.4M10.7 13.4 7.8 15.2M13.3 13.4l2.9 1.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>'
+}
+const msExpIcoOf=k=>({travel:msIco.car,parking:msIco.park,other:msIco.grid,postage:msIco.mail,packing:msIco.box,feeM:msIco.bank,otherM:msIco.grid})[k]||msIco.grid
+const MS_EXP={bring:[['travel','交通費','TRANSPORT'],['parking','駐車場代','PARKING'],['other','その他経費','OTHER']],mail:[['postage','送料','SHIPPING'],['packing','梱包費','PACKING'],['feeM','振込手数料','TRANSFER FEE'],['otherM','その他経費','OTHER']]}
+const msBadgeCls=st=>st==='確定'?'ok':st==='参考'?'ref':st==='未入力'?'none':st==='未振り分け'?'none':st==='配分超過'?'warn':st==='未配分'?'warn':'none'
+const msSigned=x=>x==null||!Number.isFinite(x)?'—':(x>0?'+':x<0?'−':'')+'¥'+Math.abs(Math.round(x)).toLocaleString('ja-JP')
+
+/* ---------- header / steps ---------- */
+function msHead(n){
+  const s=MS_STEPS[n-20]||MS_STEPS[0]
+  return `<header class="sdHead msHead" data-ghost="${s.ghost}">`+
+    `<div class="sdBrandRow"><a class="sdBrand" href="${h(route(1))}"><i class="sdSq" aria-hidden="true"></i><span><b>CARD MARKET</b><small>TRADING CARD PRICE &amp; INVENTORY</small></span></a>`+
+    `<span class="sdTools"><a href="${h(route(56))}" aria-label="検索">${sdIco.search}</a><a href="market-alert.html" aria-label="通知">${sdIco.bell}</a></span></div>`+
+    `<div class="sdHeadMain"><div class="sdHeadLeft"><h1>${h(s.h1)}</h1><b class="sdHeadEn">${h(s.en)}</b><p class="sdHeadSub">${s.sub}</p></div>`+
+    `<div class="sdStepBox"><small>STEP</small><div class="sdStepNum"><b>${n-19}</b><span>/6</span></div><strong>${h(s.label)}</strong><em>${h(s.sEn)}</em></div></div>`+
+    `<button type="button" class="sdHelp" data-mshelp aria-label="ヘルプ">?</button></header>`
+}
+function msSteps(cur){
+  return `<ol class="msSteps" aria-label="複数店舗売却 進行状況">`+MS_STEPS.map((s,i)=>{
+    const n=i+1,state=n<cur?'done':n===cur?'cur':'todo'
+    return `<li class="msStep ${state}"><i class="msStepNo">${state==='done'?sdIco.check:n}</i><span class="msStepT"><b>${h(s.label)}</b><small>${h(s.sEn)}</small></span></li>`
+  }).join('')+`</ol>`
+}
+const msHelpText=()=>({20:'在庫から売却する商品を選ぶか、手動で追加して「次へ：店舗振り分け」を押してください。数量は商品ごとに指定できます。',21:'店舗ごとに数量を手動で振り分けてください。自動振り分けは行いません。店舗は追加できます。',22:'自分で決めた振り分けを確認します。店頭訪問ルートと郵送は分けて表示し、矢印では接続しません。確定価格と参考価格を確認してください。',23:'店舗別経費と共通経費を入力します。未入力は0円として扱わず、確定した金額だけで計算します。共通経費は配分と未配分残額を二重計上しません。',24:'買取見込合計・確定経費・ロット別原価から暫定利益を見込みます。利益率は原価基準です。買取価格が確定でも利益の確定は実売却登録後です。',25:'現在の振り分けプラン（Plan B）と1店舗にまとめた場合（Plan A）を比較します。プラン保存だけでは在庫・資金は変わりません。'}[page]||'');
+
+/* ---------- shared helpers ---------- */
+const msShopIdSet=name=>{const set=new Set();SHOPS.forEach((s,i)=>{if(s[0]===String(name||'').trim()&&name)set.add(i)});return set}
+function msOffers(line,name,method){
+  if(!line||line.manual)return {valid:[],refs:[]}
+  const p=byId.get(line.id);if(!p)return {valid:[],refs:[]}
+  const ids=msShopIdSet(name);if(!ids.size)return {valid:[],refs:[]}
+  let x={valid:[],refs:[]};try{x=R3Prices.offers(p,{method:method==='mail'?'mail':'bring'})}catch{return {valid:[],refs:[]}}
+  return {valid:(x.valid||[]).filter(o=>ids.has(o[0])),refs:(x.refs||[]).filter(o=>ids.has(o[0]))}
+}
+const msOfferStamp=o=>{if(!o)return 0;try{return Math.max(R3Prices.stamp(o)||0,Date.parse(meta36(o)?.checkedAt||meta36(o)?.checked||0)||0)}catch{return 0}}
+function msPriceFor(line,name,method,raw){
+  const has=raw!==undefined&&raw!==null&&String(raw).trim()!==''
+  const x=msOffers(line,name,method)
+  const vmax=x.valid.slice().sort((a,b)=>b[2]-a[2])[0],rmax=x.refs.slice().sort((a,b)=>b[2]-a[2])[0]
+  if(!has){
+    if(vmax)return {price:vmax[2],state:'確定',auto:true,o:vmax}
+    if(rmax)return {price:rmax[2],state:'参考',auto:true,o:rmax}
+    return {price:null,state:'未確定',auto:true,o:null}
+  }
+  const n=msNum(raw)
+  if(n==null)return {price:null,state:'未確定',auto:false,o:null}
+  const v=x.valid.find(o=>o[2]===n),r=x.refs.find(o=>o[2]===n)
+  if(v)return {price:n,state:'確定',auto:false,o:v}
+  if(r)return {price:n,state:'参考',auto:false,o:r}
+  return {price:n,state:'参考',auto:false,o:null,manual:true}
+}
+function msStores(){
+  const ids=Array.isArray(draft.msStoreIds)&&draft.msStoreIds.length?draft.msStoreIds:['A','B']
+  return ids.map((id,i)=>({id,label:'店舗'+id,name:String(draft['msName_'+id]??'').trim(),method:draft['msMethod_'+id]==='mail'?'mail':'bring'}))
+}
+const msBaseLines=()=>Array.isArray(draft.original)&&draft.original.length?draft.original:selected()
+const msLineName=l=>{if(l.manual)return h(l.name||'手動商品');const p=byId.get(l.id);return p?sdNameHtml(p):h(l.name||'—')}
+const msLinePlain=l=>l.manual?(l.name||'手動商品'):(byId.get(l.id)?.n||'—')
+const msLineThumb=(l,cls)=>{const p=l.manual?null:byId.get(l.id);return p?sdThumb(p,cls):`<span class="sdThumb ${cls}"><span class="art">手動</span></span>`}
+const msLineSubHtml=l=>l.manual?'<small class="sdRowSub"><span>手動追加</span></small>':(()=>{const p=byId.get(l.id);return p?`<small class="sdRowSub"><span>${h(sdCodeOf(p))}</span>${sdRarHtml(p.r)}</small>`:''})()
+const msUnitOf=(lines)=>lines.length&&lines.every(l=>{const p=byId.get(l.id);return p&&sdUnitWord(p)==='枚'})?'枚':'点'
+
+/* ---------- STEP1 (cm=20) ---------- */
+function msFilter20(){
+  const q=(app.querySelector('#msSearch20')?.value||'').normalize('NFKC').toLowerCase().trim()
+  const active=app.querySelector('.sdChip[data-mscat].active')?.dataset.mscat||''
+  let shown=0
+  app.querySelectorAll('#msList20 .msRow').forEach(row=>{
+    const okQ=!q||(row.dataset.search||'').includes(q)||(row.dataset.search||'').split(/\s+/).some(w=>w.includes(q))
+    const okC=!active||row.dataset.cat===active
+    row.hidden=!(okQ&&okC);if(!row.hidden)shown++
+  })
+  const empty=app.querySelector('#msList20Empty');if(empty)empty.hidden=shown>0
+}
+function msSelUnitWord(){
+  const owned=sdOwned(),picked=owned.filter(p=>(Number(draft['q'+p.id])||0)>0)
+  const manual=Array.isArray(draft.msManual)?draft.msManual:[]
+  if(!picked.length&&!manual.length)return '枚'
+  const allSingle=picked.every(p=>sdUnitWord(p)==='枚')&&manual.every(m=>true)
+  return allSingle?'枚':'点'
+}
+function msSync20(){
+  const owned=sdOwned()
+  let kinds=0,units=0
+  app.querySelectorAll('#msList20 .msRow').forEach(row=>{
+    const id=row.dataset.id,hid=row.querySelector('input[type=hidden]');if(!hid)return
+    const q=Math.max(0,Number(hid.value)||0)
+    const max=Number(hid.dataset.max)||1
+    row.classList.toggle('on',q>0)
+    const chk=row.querySelector('.msChk')
+    if(chk){chk.classList.toggle('on',q>0);chk.setAttribute('aria-checked',String(q>0));chk.innerHTML=q>0?sdIco.check:''}
+    const tag=row.querySelector('.msRowSelTag');if(tag)tag.textContent=q>0?'売却選択':''
+    const qv=row.querySelector('[data-msqval]');if(qv)qv.textContent=String(q)
+    const bar=row.querySelector('[data-msrowbar]');if(bar)bar.style.width=Math.min(100,Math.round(q*100/max))+'%'
+    const txt=row.querySelector('[data-msrowtxt]');if(txt)txt.textContent=max+(sdUnitWord(byId.get(id))||'点')+'中'+q+(sdUnitWord(byId.get(id))||'点')+'選択'
+    if(q>0){kinds++;units+=q}
+    draft['q'+id]=String(q)
+  })
+  const manual=Array.isArray(draft.msManual)?draft.msManual:[]
+  for(const m of manual){kinds++;units+=(Number(m.qty)||0)}
+  const uword=msSelUnitWord()
+  const set=(k,v)=>{app.querySelectorAll('[data-msout="'+k+'"]').forEach(e=>e.textContent=v)}
+  set('kinds',String(kinds));set('units',String(units));set('unitWord',uword)
+  sdPersist()
+}
+function msPage20(){
+  const owned=sdOwned()
+  const mode=draft.msMode==='manual'?'manual':'stock'
+  const manual=Array.isArray(draft.msManual)?draft.msManual:[]
+  const selQty=p=>Math.max(0,Number(draft['q'+p.id])||0)
+  const toggles=`<div class="msToggle2">`+
+    `<button type="button" class="msToggle${mode==='stock'?' on':''}" data-msact="mode" data-mode="stock"><b>▦ 在庫から選ぶ</b><small>在庫リストから選ぶ</small>${mode==='stock'?`<i class="msTick">${sdIco.check}</i>`:''}</button>`+
+    `<button type="button" class="msToggle${mode==='manual'?' on':''}" data-msact="mode" data-mode="manual"><b>＋ 手動で追加</b><small>商品情報を入力する</small>${mode==='manual'?`<i class="msTick">${sdIco.check}</i>`:''}</button>`+
+    `</div>`
+  let stockBody=''
+  if(mode==='stock'){
+    if(!owned.length){
+      stockBody=`<div class="msEmptyBox"><b>売却できる在庫がありません</b><p>先に在庫を登録すると、ここから売却する商品を選べます。</p><a class="sdPurpleBtn" href="${h(route(51))}">在庫を登録する</a></div>`
+    }else{
+      const rows=owned.map(p=>{
+        const o=sdOwnInfo(p),max=Math.max(1,o.unalloc||o.remain),q=Math.min(max,selQty(p)),on=q>0
+        const search=[p.n,p.c,p.r,p.s,TITLES[p.t],p.cond].filter(Boolean).join(' ')
+        const cat=(p.y==='box'||p.y==='carton')?'box':p.y==='pack'?'pack':p.y==='single'?'single':(p.y==='psa'||p.y==='ars')?'graded':'other'
+        const uw=sdUnitWord(p)
+        const series=p.s||box36(p)?.set||''
+        return `<div class="msRow${on?' on':''}" data-id="${h(p.id)}" data-cat="${cat}" data-search="${h(search.normalize('NFKC').toLowerCase())}">`+
+          `<button type="button" class="msChk${on?' on':''}" data-mscheck="${h(p.id)}" role="checkbox" aria-checked="${on}" aria-label="${h(p.n)} を選択する">${on?sdIco.check:''}</button>`+
+          sdThumb(p,'row')+
+          `<div class="msRowMain"><div class="msRowTitle"><b class="sdRowName">${sdNameHtml(p)}</b>${sdRarHtml(p.r)}<span class="msRowSelTag">${on?'売却選択':''}</span></div>`+
+            `<small class="sdRowSub"><span>${h(sdCodeOf(p))}</span></small>`+
+            `<small class="sdRowSub2">${h(TITLES[p.t]||'')}${series?'／'+h(series):''}</small>`+
+            `<span class="msStockBadge">▦ 在庫 ${max}${uw}</span></div>`+
+          `<div class="msRowRight"><div class="msStepper"><button type="button" data-msq="${h(p.id)}" data-d="-1" aria-label="数量を減らす">−</button><b data-msqval="${h(p.id)}">${q}</b><button type="button" data-msq="${h(p.id)}" data-d="1" aria-label="数量を増やす">＋</button></div>`+
+            `<div class="msBar"><i data-msrowbar="${h(p.id)}" style="width:${Math.min(100,Math.round(q*100/max))}%"></i></div>`+
+            `<small data-msrowtxt="${h(p.id)}">${max}${uw}中${q}${uw}選択</small></div>`+
+          `<input type="hidden" name="q${h(p.id)}" value="${q}" data-max="${max}">`+
+        `</div>`
+      }).join('')
+      stockBody=`<div class="msSearchRow"><div class="sdSearch"><span class="sdSIco">${sdIco.search}</span><input type="search" id="msSearch20" placeholder="商品名・番号で検索" aria-label="商品名・番号で検索"></div><button type="button" class="msSearchBtn" data-msact="search20">検索</button></div>`+
+        `<div class="sdChips msChips" role="group" aria-label="種別絞り込み">`+
+          [['','すべて'],['box','BOX'],['pack','バラパック'],['single','シングル'],['graded','鑑定品']].map(([k,l])=>`<button type="button" class="sdChip msChipOn${k===''?' active':''}" data-mscat="${k}">${l}</button>`).join('')+
+        `</div>`+
+        `<div class="msList" id="msList20">${rows}</div><div class="sdListEmpty" id="msList20Empty" hidden>該当する在庫がありません</div>`
+    }
+  }else{
+    const list=manual.length?manual.map(m=>`<div class="msManualItem">${msLineThumb(m,'row')}<div class="msManualMain"><b>${h(m.name)}</b><small>${m.qty}点 ／ 原価 ${m.cost==null?'未確定':money(m.cost)}</small></div><button type="button" class="msManualDel" data-msact="delmanual" data-id="${h(m.id)}" aria-label="削除">×</button></div>`).join(''):'<p class="sdNoteLine">手動で追加した商品はまだありません。</p>'
+    stockBody=`<div class="msManualPanel"><div class="msManualForm">`+
+      `<label class="msField"><span>商品名</span><input type="text" name="msManName" value="${h(draft.msManName||'')}" placeholder="例）シロナ SR"></label>`+
+      `<div class="msTwoCol"><label class="msField"><span>数量</span><input type="number" name="msManQty" min="1" step="1" inputmode="numeric" value="${h(draft.msManQty??'1')}"></label>`+
+      `<label class="msField"><span>原価合計（任意）</span><input type="number" name="msManCost" min="0" step="1" inputmode="numeric" value="${h(draft.msManCost??'')}" placeholder="未入力なら原価未確定"></label></div>`+
+      `<button type="button" class="msAddManual" data-msact="addmanual">＋ 手動商品を追加</button>`+
+      `</div><div class="msManualList">${list}</div><p class="sdNoteLine">ⓘ 手動追加の商品は在庫ロットを持たないため、原価を入力しない場合は原価未確定として利益を算出しません。</p></div>`
+  }
+  let k0=0,u0=0
+  owned.forEach(p=>{const q=selQty(p);if(q>0){k0++;u0+=q}})
+  manual.forEach(m=>{k0++;u0+=(Number(m.qty)||0)})
+  const selBlack=`<div class="msSelBlack"><div class="msSelBlackTop"><div><b>選択中</b><small>在庫数量と売却選択数量は別表示</small></div>`+
+    `<div class="msSelCounts"><b data-msout="kinds">${k0}</b><small>種類</small><b data-msout="units">${u0}</b><small data-msout="unitWord">${msSelUnitWord()}</small></div></div>`+
+    `<div class="msSelNext"><span>引き継ぎ先</span><b>STEP2 店舗振り分け</b></div></div>`
+  const form=`<form class="flow sdForm msForm" id="msForm20">`+
+    `<section class="sdSec"><div class="sdSecHead"><span class="sdSecNo">01</span><div class="sdSecTtl"><small>SELECT TARGET CARDS</small><b>商品を選ぶ</b></div><span class="sdSecEn">SELECT CARDS</span></div>`+
+    toggles+stockBody+`</section>`+
+    selBlack+
+    `<p class="msNote">※ 選択した枚数は次のSTEP2で店舗ごとに手動振り分けできます。<br>BOX・バラパック・シングル・鑑定品も同じ形式で選択できます。</p>`+
+    `<footer class="sdDock sdFoot msFoot"><button type="submit" class="sdCta sdCtaNext msCtaFull">次へ：店舗振り分け <span aria-hidden="true">›</span></button></footer>`+
+    `</form>`
+  return msSteps(1)+form
+}
+
+/* ---------- STEP2 (cm=21) ---------- */
+function msAllocModel(){
+  const stores=msStores()
+  const lines=msBaseLines()
+  const rows=lines.map((l,i)=>{
+    const allocs=stores.map(s=>{
+      const q=msNum(draft['mq_'+s.id+'_'+i])||0
+      const raw=draft['mp_'+s.id+'_'+i]
+      const pr=msPriceFor(l,s.name,s.method,raw)
+      return {sid:s.id,qty:q,price:pr.price,state:pr.state,auto:pr.auto,o:pr.o,raw}
+    })
+    const allocated=allocs.reduce((n,a)=>n+a.qty,0)
+    return {l,i,allocs,allocated,unalloc:Math.max(0,l.qty-allocated),over:allocated>l.qty,done:allocated===l.qty}
+  })
+  const perStore=stores.map(s=>{
+    let qty=0,anyAlloc=false,anyRef=false,maxStamp=0
+    for(const r of rows){const a=r.allocs.find(x=>x.sid===s.id);if(!a)continue;if(a.qty>0){anyAlloc=true;qty+=a.qty;if(a.state!=='確定')anyRef=true;if(a.o){const st=msOfferStamp(a.o);if(st>maxStamp)maxStamp=st}}}
+    return {sid:s.id,qty,state:!anyAlloc?'未振り分け':anyRef?'参考':'確定',maxStamp}
+  })
+  const totalUnits=rows.reduce((n,r)=>n+r.l.qty,0)
+  const allocUnits=rows.reduce((n,r)=>n+r.allocated,0)
+  const unalloc=rows.reduce((n,r)=>n+r.unalloc,0)
+  let maxStamp=0
+  for(const r of rows)for(const a of r.allocs)if(a.qty>0&&a.o){const st=msOfferStamp(a.o);if(st>maxStamp)maxStamp=st}
+  if(!maxStamp)for(const r of rows)for(const a of r.allocs)if(a.o){const st=msOfferStamp(a.o);if(st>maxStamp)maxStamp=st}
+  return {stores,lines,rows,perStore,totalUnits,allocUnits,unalloc,maxStamp}
+}
+const msBadgeHtml=(st,cls='')=>`<em class="msBadge ${msBadgeCls(st)} ${cls}">${st==='確定'?'確定':st==='参考'?'参考':h(st)}</em>`
+function msPage21(){
+  const m=msAllocModel()
+  const stores=m.stores
+  const unit=msUnitOf(m.lines)
+  const storeStateOf=id=>m.perStore.find(s=>s.sid===id)?.state||'未振り分け'
+  const storeCards=stores.map((s,i)=>{
+    const st=storeStateOf(s.id)
+    return `<div class="msStoreCard${i===0?' on':''}" data-msstorecard="${s.id}">`+
+      `<span class="msStoreLbl">▦ 店舗${s.id}</span>`+
+      (stores.length>2?`<button type="button" class="msDelStore" data-msact="delstore" data-sid="${s.id}" aria-label="店舗${s.id}を削除">×</button>`:'')+
+      `<input class="msStoreName" type="text" name="msName_${s.id}" list="msShopList" value="${h(s.name)}" placeholder="店舗名を選択" autocomplete="off" aria-label="店舗${s.id}の店舗名">`+
+      `<small class="msStoreMeta" data-msstoremeta="${s.id}">${h(s.name||'店舗未設定')}（${s.method==='mail'?'郵送':'店頭'}）・${h(st)}${st==='参考'||st==='確定'?'価格':''}</small>`+
+      `<div class="msMethodSeg" role="group" aria-label="店舗${s.id}の売却方法"><button type="button" class="${s.method==='bring'?'on':''}" data-msmethod="${s.id}" data-m="bring">店頭</button><button type="button" class="${s.method==='mail'?'on':''}" data-msmethod="${s.id}" data-m="mail">郵送</button></div>`+
+      `<input type="hidden" name="msMethod_${s.id}" value="${s.method}">`+
+    `</div>`
+  }).join('')
+  const lineCards=m.rows.map(({l,i,allocs,allocated,unalloc,done})=>{
+    const uw=sdUnitWord(byId.get(l.id))||'点'
+    const boxes=allocs.map(a=>{
+      const s=stores.find(x=>x.id===a.sid)
+      const pct=l.qty?Math.round(a.qty*100/l.qty):0
+      const val=(a.raw!==undefined&&String(a.raw).trim()!=='')?String(a.raw):(a.price!=null?String(a.price):'')
+      const auto=(a.raw===undefined||String(a.raw).trim()==='')
+      return `<div class="msAllocBox" data-line="${i}" data-store="${a.sid}">`+
+        `<div class="msAllocBoxTop"><i class="msDot${s.method==='mail'?' mail':''}" data-msdot="${a.sid}_${i}"></i><span data-msboxtop="${a.sid}_${i}">店舗${a.sid}・${s.method==='mail'?'郵送':'店頭'}</span></div>`+
+        `<span class="msBadge ${msBadgeCls(a.state)}" data-msbadge="${a.sid}_${i}">${h(a.state)}</span>`+
+        `<div class="msPriceLbl">買取単価</div>`+
+        `<div class="msPriceField"><span>¥</span><input type="number" inputmode="numeric" min="0" step="1" name="mp_${a.sid}_${i}" value="${h(val)}" placeholder="未設定" data-msauto="${auto?1:0}" aria-label="${h(msLinePlain(l))} 店舗${a.sid} 買取単価"></div>`+
+        `<div class="msStepper sm"><button type="button" data-msaq="${a.sid}_${i}" data-d="-1" aria-label="店舗${a.sid}の数量を減らす">−</button><b data-msqval2="${a.sid}_${i}">${a.qty}</b><button type="button" data-msaq="${a.sid}_${i}" data-d="1" aria-label="店舗${a.sid}の数量を増やす">＋</button></div>`+
+        `<div class="msBar"><i data-msallocbar="${a.sid}_${i}" style="width:${pct}%"></i></div>`+
+        `<small class="msAllocTxt" data-msalloctxt="${a.sid}_${i}">${l.qty}${uw}中${a.qty}${uw}</small>`+
+        `<input type="hidden" name="mq_${a.sid}_${i}" value="${a.qty}">`+
+      `</div>`
+    }).join('')
+    return `<div class="msAllocCard${done?' done':''}" data-msline="${i}">`+
+      `<div class="msAllocHead">${msLineThumb(l,'row')}<div class="msAllocName"><div class="msAllocTitle"><b class="sdRowName">${msLineName(l)}</b>${l.manual?'':sdRarHtml(byId.get(l.id)?.r)}</div>${msLineSubHtml(l)}</div>`+
+      `<div class="msAllocState"><span class="msDoneTag${done?'':' off'}" data-mslinestate="${i}">${done?'✓ 振り分け完了':(allocated>l.qty?'振り分け超過':'未振り分け '+unalloc+uw)}</span><small data-mslinetxt="${i}">選択 ${l.qty}${uw}中 ${allocated}${uw}</small></div></div>`+
+      `<div class="msAllocGrid" style="grid-template-columns:repeat(${stores.length},minmax(0,1fr))">${boxes}</div>`+
+    `</div>`
+  }).join('')
+  const sumCols=stores.map(s=>{const ps=m.perStore.find(x=>x.sid===s.id);return `<div class="msSumCol"><small>▦ 店舗${s.id} <em class="msBadge tiny ${msBadgeCls(ps.state)}" data-mssumbadge="${s.id}">${h(ps.state)}</em></small><b data-mssum="${s.id}">${ps.qty}</b><span>${unit}</span></div>`}).join('')
+  const pctAlloc=m.totalUnits?Math.round(m.allocUnits*100/m.totalUnits):0
+  const rowsNote=m.lines.length?lineCards:`<p class="sdNoteLine">選択された商品がありません。STEP1に戻って商品を選んでください。</p>`
+  const form=`<form class="flow sdForm msForm" id="msForm21">`+
+    `<section class="sdSec"><div class="sdSecHead"><span class="sdSecNo">01</span><div class="sdSecTtl"><small>STORE ALLOCATION</small><b>振り分け先</b></div><span class="sdSecEn">MANUAL ONLY</span></div>`+
+    `<div class="msStores" style="grid-template-columns:repeat(${Math.min(stores.length,2)},minmax(0,1fr))">${storeCards}</div>`+
+    `<div class="msInfoBar"><span>ⓘ 自動振り分けは行いません。数量は手動で調整してください</span><button type="button" class="msAddStore" data-msact="addstore">＋ 店舗を追加</button></div></section>`+
+    `<section class="sdSec"><div class="sdSecHead"><span class="sdSecNo">02</span><div class="sdSecTtl"><small>QUANTITY / ALLOCATION</small><b>商品・振り分け</b></div><span class="sdSecEn">合計 <b data-msout="totalUnits">${m.totalUnits}</b>${unit}</span></div>`+
+    rowsNote+`</section>`+
+    `<section class="sdSec"><div class="sdSecHead"><span class="sdSecNo">03</span><div class="sdSecTtl"><small>SUMMARY</small><b>振り分けサマリー</b></div><span class="sdSecEn">MANUAL</span></div>`+
+    `<div class="msSummaryCard"><div class="msSumCols" style="grid-template-columns:repeat(${stores.length+1},minmax(0,1fr))">${sumCols}<div class="msSumCol total"><small>合計</small><b data-msout="allocTotal">${m.allocUnits}</b><span>${unit}</span></div></div>`+
+    `<div class="msSumBar"><i data-msoutbar="alloc" style="width:${pctAlloc}%"></i></div>`+
+    `<div class="msUnalloc${m.unalloc===0&&m.lines.length?' done':''}" data-msunallocwrap><span>▤ 未振り分け</span><b><span data-msout="unalloc">${m.unalloc}</span>${unit}</b><em data-msout="unallocMsg">${m.unalloc===0&&m.lines.length?'すべて振り分け済み':'未振り分けがあります'}</em></div></div></section>`+
+    `<p class="msNote">店舗は2店舗固定ではなく追加できます。選択数量を超える振り分けはできず、未振り分け商品は売却金額に含めません。</p>`+
+    `<div data-msstampwrap>${msStampBar(m.maxStamp)}</div>`+
+    `<footer class="sdDock sdFoot"><button type="button" class="sdGhostBtn" data-msback>‹ 戻る</button><button type="submit" class="sdCta sdCtaNext">次へ：売却ルート確認 <span aria-hidden="true">›</span></button></footer>`+
+    `<datalist id="msShopList">${msShopListHtml()}</datalist>`+
+    `</form>`
+  return msSteps(2)+form
+}
+let msShopListCache=null
+function msShopListHtml(){
+  if(!msShopListCache)msShopListCache=[...new Set(SHOPS.map(s=>s[0]))].sort((a,b)=>a.localeCompare(b,'ja')).map(n=>`<option value="${h(n)}"></option>`).join('')
+  return msShopListCache
+}
+function msStampBar(ts){
+  const fresh=!!ts&&ts<=Date.now()&&Date.now()-ts<259200000
+  return `<div class="msStampBar"><span class="msStampMain">${sdIco.cal}<small>価格取得</small><b>${ts?sdFmtDay(ts):'未取得'}</b></span><span class="msFresh${fresh?'':' warn'}">${fresh?'鮮度内・72時間以内':(ts?'72時間超・参考':'価格未取得')}</span></div>`
+}
+function msCapture21(){
+  const f=app.querySelector('#msForm21');if(!f)return
+  Object.assign(draft,Object.fromEntries(new FormData(f)));sdPersist()
+}
+function msResetAutoPrices(sid){
+  const m=msAllocModel()
+  const s=m.stores.find(x=>x.id===sid);if(!s)return
+  m.rows.forEach(({l,i})=>{
+    const inp=app.querySelector('#msForm21 [name="mp_'+sid+'_'+i+'"]');if(!inp||inp.dataset.msauto!=='1')return
+    const pr=msPriceFor(l,s.name,s.method,undefined)
+    inp.value=pr.price!=null?String(pr.price):''
+  })
+}
+function msSync21(){
+  const m=msAllocModel()
+  const stores=m.stores
+  const unit=msUnitOf(m.lines)
+  m.rows.forEach(({l,i,allocated,unalloc,done})=>{
+    const st=app.querySelector('[data-mslinestate="'+i+'"]')
+    if(st){st.textContent=done?'✓ 振り分け完了':(allocated>l.qty?'振り分け超過':'未振り分け '+unalloc+unit);st.classList.toggle('off',!done)}
+    const lt=app.querySelector('[data-mslinetxt="'+i+'"]');if(lt)lt.textContent='選択 '+l.qty+unit+'中 '+allocated+unit
+    const uw=sdUnitWord(byId.get(l.id))||'点'
+    m.stores.forEach(s=>{
+      const a=m.rows[i].allocs.find(x=>x.sid===s.id)
+      const qv=app.querySelector('[data-msqval2="'+s.id+'_'+i+'"]');if(qv)qv.textContent=String(a.qty)
+      const bar=app.querySelector('[data-msallocbar="'+s.id+'_'+i+'"]');if(bar)bar.style.width=Math.min(100,l.qty?Math.round(a.qty*100/l.qty):0)+'%'
+      const tx=app.querySelector('[data-msalloctxt="'+s.id+'_'+i+'"]');if(tx)tx.textContent=l.qty+uw+'中'+a.qty+uw
+      const bg=app.querySelector('[data-msbadge="'+s.id+'_'+i+'"]');if(bg){bg.textContent=a.state;bg.className='msBadge '+msBadgeCls(a.state)}
+      const bt=app.querySelector('[data-msboxtop="'+s.id+'_'+i+'"]');if(bt)bt.textContent='店舗'+s.id+'・'+(s.method==='mail'?'郵送':'店頭')
+      const dt=app.querySelector('[data-msdot="'+s.id+'_'+i+'"]');if(dt)dt.className='msDot'+(s.method==='mail'?' mail':'')
+    })
+  })
+  stores.forEach(s=>{
+    const ps=m.perStore.find(x=>x.sid===s.id)
+    const sm=app.querySelector('[data-mssum="'+s.id+'"]');if(sm)sm.textContent=String(ps.qty)
+    const sb=app.querySelector('[data-mssumbadge="'+s.id+'"]');if(sb){sb.textContent=ps.state;sb.className='msBadge tiny '+msBadgeCls(ps.state)}
+    const meta=app.querySelector('[data-msstoremeta="'+s.id+'"]');if(meta)meta.textContent=(s.name||'店舗未設定')+'（'+(s.method==='mail'?'郵送':'店頭')+'）・'+ps.state+(ps.state==='参考'||ps.state==='確定'?'価格':'')
+  })
+  const set=(k,v)=>{app.querySelectorAll('[data-msout="'+k+'"]').forEach(e=>e.textContent=v)}
+  set('allocTotal',String(m.allocUnits));set('unalloc',String(m.unalloc));set('totalUnits',String(m.totalUnits))
+  const msg=app.querySelector('[data-msout="unallocMsg"]');if(msg)msg.textContent=m.unalloc===0&&m.lines.length?'すべて振り分け済み':'未振り分けがあります'
+  const bar=app.querySelector('[data-msoutbar="alloc"]');if(bar)bar.style.width=(m.totalUnits?Math.round(m.allocUnits*100/m.totalUnits):0)+'%'
+  const unf=app.querySelector('[data-msunallocwrap]');if(unf)unf.classList.toggle('done',m.unalloc===0&&m.lines.length>0)
+  const sw=app.querySelector('[data-msstampwrap]');if(sw)sw.innerHTML=msStampBar(m.maxStamp)
+}
+function msDistributeCost(l,allocs){
+  const out=new Map();allocs.forEach(a=>out.set(a.sid,{cost:0,breakdown:[]}))
+  if(l.cost==null||!Number.isFinite(l.cost)){allocs.forEach(a=>{out.get(a.sid).cost=null});return out}
+  const bd=Array.isArray(l.breakdown)?l.breakdown:[]
+  if(!bd.length){
+    let used=0,prev=0
+    for(const a of allocs){
+      used+=a.qty
+      const share=a.qty===0?0:Math.round(l.cost*used/l.qty);const cost=share-prev;prev=share
+      const o=out.get(a.sid);o.cost+=cost;o.breakdown.push({lotId:null,qty:a.qty,cost})
+    }
+    return out
+  }
+  const st=bd.map(b=>({lotId:b.lotId,totalQty:b.qty,totalCost:b.cost,taken:0,takenCost:0}))
+  let bi=0
+  for(const a of allocs){
+    let need=a.qty;const o=out.get(a.sid)
+    while(need>0){
+      const s=st[bi]
+      if(!s||s.taken>=s.totalQty){bi++;continue}
+      const take=Math.min(need,s.totalQty-s.taken)
+      const share=(s.taken+take===s.totalQty)?s.totalCost-s.takenCost:Math.round(s.totalCost*(s.taken+take)/s.totalQty)-s.takenCost
+      s.taken+=take;s.takenCost+=share
+      o.cost+=share;o.breakdown.push({lotId:s.lotId,qty:take,cost:share})
+      need-=take
+    }
+  }
+  return out
+}
+function msSubmit21(d,tmp){
+  const stores=msStores()
+  const base=Array.isArray(d.original)&&d.original.length?d.original:selected()
+  check(base.length,'振り分ける商品がありません。STEP1からやり直してください')
+  const rows=base.map((l,i)=>{
+    const picks=stores.map(s=>({s,q:msNum(d['mq_'+s.id+'_'+i])||0})).filter(x=>x.q>0)
+    check(picks.length,'「'+msLinePlain(l)+'」の振り分け数量を入力してください')
+    check(picks.every(p=>p.s.name),'振り分け先の店舗名を入力してください')
+    check(sum(picks,p=>p.q)===l.qty,'商品の振り分け数量を確認してください（'+msLinePlain(l)+'）')
+    return {l,picks}
+  })
+  d.original=base
+  const out=[]
+  rows.forEach(({l,picks},i)=>{
+    const shares=msDistributeCost(l,picks.map(p=>({sid:p.s.id,qty:p.q})))
+    picks.forEach(p=>{
+      const pr=msPriceFor(l,p.s.name,p.s.method,d['mp_'+p.s.id+'_'+i])
+      const sh=shares.get(p.s.id)||{cost:null,breakdown:[]}
+      out.push({id:l.id,manual:!!l.manual,name:l.name,qty:p.q,dest:p.s.name,destKey:p.s.id,key:p.s.id,method:p.s.method,price:pr.price,priceState:pr.state,cost:sh.cost,breakdown:sh.breakdown})
+    })
+  })
+  d.lines=out;d.msDone=true
+  step(22)
+}
+
+/* ---------- expense / plan model ---------- */
+function msExpOf(sid,method){
+  const defs=MS_EXP[method==='mail'?'mail':'bring']
+  const items=defs.map(([k,label,en])=>{const raw=draft['me_'+sid+'_'+k]??'';const n=msNum(raw);return {k,label,en,raw:String(raw),n,blank:String(raw).trim()===''}})
+  const total=items.reduce((s,x)=>s+(x.n!=null?x.n:0),0)
+  const blank=items.filter(x=>x.blank).map(x=>x.label)
+  return {items,total,blank,complete:blank.length===0}
+}
+function msSharedModel(activeStores){
+  const totalRaw=draft.msSharedTotal??''
+  const total=msNum(totalRaw)
+  const map={};let allocSum=0,anyBlank=false,allBlank=true
+  for(const s of activeStores){
+    const raw=draft['msShared_'+s.id]??''
+    const n=msNum(raw)
+    map[s.id]=n||0
+    if(n!=null){allocSum+=n;allBlank=false}else anyBlank=true
+  }
+  const unalloc=total!=null?total-allocSum:null
+  return {total,totalBlank:String(totalRaw).trim()==='',map,allocSum,anyBlank,allBlank,unalloc,over:unalloc!=null&&unalloc<0}
+}
+function msPlanModel(lines){
+  lines=lines||selected()
+  const stores=msStores()
+  const active=stores.filter(s=>lines.some(l=>l.key===s.id))
+  const shared=msSharedModel(active)
+  const storeRows=stores.map(s=>{
+    const ls=lines.filter(l=>l.key===s.id)
+    if(!ls.length)return null
+    let buy=0,confBuy=0,refBuy=0,unpriced=0,hasRef=false
+    for(const l of ls){
+      if(l.price==null||!Number.isFinite(l.price)){unpriced+=l.qty;continue}
+      const amt=l.price*l.qty;buy+=amt
+      if(l.priceState==='確定')confBuy+=amt;else{refBuy+=amt;hasRef=true}
+    }
+    const exp=msExpOf(s.id,s.method)
+    const sharedAlloc=shared.map[s.id]||0
+    let cost=0,costKnown=true
+    for(const l of ls){if(l.cost==null||!Number.isFinite(l.cost))costKnown=false;else cost+=l.cost}
+    const expKnown=exp.total+sharedAlloc
+    const profit=costKnown?buy-expKnown-cost:null
+    let stamp=0
+    for(const l of ls){for(const o of [...msOffers(l,s.name,s.method).valid,...msOffers(l,s.name,s.method).refs]){if(o[2]===l.price){const t=msOfferStamp(o);if(t>stamp)stamp=t}}}
+    return {sid:s.id,label:s.label,name:s.name||('店舗'+s.id),method:s.method,qty:sum(ls,l=>l.qty),lines:ls,buy,confBuy,refBuy,unpriced,hasRef,exp,sharedAlloc,expKnown,expComplete:exp.complete,cost:costKnown?cost:cost,costKnown,profit,stamp,
+      priceState:unpriced>0?'未確定':hasRef?'参考':'確定'}
+  }).filter(Boolean)
+  const buyTotal=sum(storeRows,s=>s.buy)
+  const confTotal=sum(storeRows,s=>s.confBuy)
+  const refTotal=sum(storeRows,s=>s.refBuy)
+  const unpriced=sum(storeRows,s=>s.unpriced)
+  const costKnown=storeRows.length>0&&storeRows.every(s=>s.costKnown)
+  const costTotal=sum(storeRows,s=>sum(s.lines,l=>l.cost!=null&&Number.isFinite(l.cost)?l.cost:0))
+  const storeExpConfirmed=sum(storeRows,s=>s.exp.total)
+  const expConfirmed=storeExpConfirmed+(shared.total!=null?shared.total:0)
+  const expUncertain=storeRows.some(s=>!s.exp.complete)||shared.totalBlank||shared.over
+  const expBlankLabels=[...new Set(storeRows.flatMap(s=>s.exp.blank))]
+  const net=buyTotal-expConfirmed
+  const profit=costKnown?net-costTotal:null
+  const rate=costKnown&&costTotal>0?profit*100/costTotal:null
+  const uncertain=unpriced>0||refTotal>0||expUncertain||!costKnown
+  const maxStamp=storeRows.reduce((t,s)=>Math.max(t,s.stamp||0),0)
+  return {lines,stores:storeRows,allStores:stores,shared,buyTotal,confTotal,refTotal,unpriced,costKnown,costTotal,expConfirmed,expUncertain,expBlankLabels,net,profit,rate,uncertain,qty:sum(lines,l=>l.qty),maxStamp}
+}
+const msStoreBuyText=s=>s.unpriced>0?(s.buy?money(s.buy)+' + 未確定 '+s.unpriced:'未確定'):money(s.buy)
+const msExpTotalText=(total,complete)=>complete?money(total):(total>0?money(total):'¥0')+' + 未確定'
+
+/* ---------- STEP3 (cm=22) ---------- */
+function msPage22(){
+  const lines=selected()
+  const model=msPlanModel(lines)
+  const unit=msUnitOf(lines)
+  const bring=model.stores.filter(s=>s.method==='bring')
+  const mail=model.stores.filter(s=>s.method==='mail')
+  const routeStops=bring.length?bring.map((s,i)=>`<div class="msRouteStop"><span class="msRouteNo">${i+1}</span><div class="msRouteMain"><b>${h(s.name)}（店頭）</b><small>${s.qty}${unit}を持ち込み売却</small></div><span class="msBadge ${s.priceState==='確定'?'ok':'ref'}">${s.priceState} ${msStoreBuyText(s)}</span>${bring.length>1?`<span class="msOrd"><button type="button" data-msact="ordmove" data-sid="${s.sid}" data-d="-1" aria-label="上へ">↑</button><button type="button" data-msact="ordmove" data-sid="${s.sid}" data-d="1" aria-label="下へ">↓</button></span>`:''}</div>`).join(''):`<div class="msRouteStop empty"><span class="msRouteNo">—</span><div class="msRouteMain"><b>店頭訪問なし</b><small>すべて郵送のため店頭訪問ルートはありません</small></div></div>`
+  const routeNote=bring.length===1?`店頭訪問は${h(bring[0].name)}のみ`:bring.length>1?`店頭訪問は${bring.length}店舗（上から順に訪問）`:'店頭訪問ルートなし'
+  const mailStops=mail.length?mail.map(s=>`<div class="msMailStop"><div class="msRouteMain"><b>✉ ${h(s.name)}（郵送）</b><small>${s.qty}${unit}を郵送売却／店頭訪問ルート外（矢印では接続しません）</small></div><span class="msBadge ${s.priceState==='確定'?'ok':'ref'}">${s.priceState} ${msStoreBuyText(s)}</span></div>`).join(''):''
+  const breakCards=model.stores.map(s=>{
+    const rows=s.lines.map(l=>`<div class="msBreakRow">${msLineThumb(l,'item')}<div class="msBreakName"><b>${msLineName(l)}</b>${msLineSubHtml(l)}</div><div class="msBreakCalc"><b>${l.qty} × ${l.price!=null?money(l.price):'未設定'}<br>= ${l.price!=null?money(l.price*l.qty):'未確定'}</b><em class="msBadge tiny ${l.priceState==='確定'?'ok':'ref'}">${l.priceState==='確定'?'確定':'参考'}</em></div></div>`).join('')
+    const st=s.priceState==='確定'?'確定価格':s.priceState==='参考'?'参考価格':'未確定'
+    const cls=s.priceState==='確定'?'ok':s.priceState==='参考'?'ref':'none'
+    return `<div class="msBreakCard${s.method==='mail'?' mail':''}"><div class="msBreakHead"><span class="msBreakShop">${s.method==='mail'?'✉':'▦'} ${h(s.name)}・${s.method==='mail'?'郵送買取':'店頭買取'}</span><button type="button" class="msChangeLink" data-msact="to21">変更</button><em class="msBadge ${cls}">${s.priceState==='確定'?'✓ ':''}${st}</em></div>`+
+      rows+`<div class="msBreakSub"><span>${h(s.name)} 小計（${s.qty}${unit}）</span><b>${msStoreBuyText(s)}</b></div></div>`
+  }).join('')
+  const form=`<form class="flow sdForm msForm" id="msForm22">`+
+    `<section class="sdSec"><div class="sdSecHead"><span class="sdSecNo">01</span><div class="sdSecTtl"><small>YOUR ROUTE</small><b>売却ルート</b></div><span class="sdSecEn">${model.stores.length} STORES / ${model.qty} CARDS</span></div>`+
+    `<div class="msRouteCard"><div class="msRouteHead"><span>▦ 店頭訪問ルート</span>${bring.length>1?'<span class="msRouteHint">⇅ 訪問順序を変更</span>':''}</div>`+
+    routeStops+`<div class="msRouteNote">${routeNote}</div>`+mailStops+`</div></section>`+
+    `<section class="sdSec"><div class="sdSecHead"><span class="sdSecNo">02</span><div class="sdSecTtl"><small>STORE BREAKDOWN</small><b>店舗別内訳</b></div><span class="sdSecEn">店舗別買取</span></div>${breakCards}</section>`+
+    `<div class="msGrand"><div class="msGrandRow"><span>確定価格合計</span><b>${money(model.confTotal)}</b></div><div class="msGrandRow"><span>参考価格合計</span><b>${money(model.refTotal)}</b></div><div class="msGrandTotal"><span>割振り合計（${model.qty}${unit}）<small>GRAND TOTAL</small></span><b>${money(model.buyTotal)}${model.unpriced?`<small>+ 未確定 ${model.unpriced}${unit}</small>`:''}</b></div></div>`+
+    `<div class="sdLegend msLegend"><span class="ok">✓ 確定価格</span> ＝ 受付・条件確認済み <i>|</i> <span class="ref">参考価格</span> ＝ 未確認・減額可能性あり</div>`+
+    msStampBar(model.maxStamp)+
+    `<p class="msNote">STEP2で設定した店舗・数量・売却方法をそのまま反映しています。自動で売却先や振り分けは変更しません。確定価格でも、利益の確定は実売却登録後です。</p>`+
+    `<footer class="sdDock sdFoot"><button type="button" class="sdGhostBtn" data-msback>‹ 戻る</button><button type="submit" class="sdCta sdCtaNext">次へ：経費設定 <span aria-hidden="true">›</span></button></footer>`+
+    `</form>`
+  return msSteps(3)+form
+}
+
+/* ---------- STEP4 (cm=23) ---------- */
+function msExpRowHtml(s,it){
+  return `<div class="msExpRow"><span class="msExpIco">${msExpIcoOf(it.k)}</span><div class="msExpLbl"><b>${h(it.label)}</b><small>${h(it.en)}</small></div>`+
+    `<div class="msExpField"><input type="number" inputmode="numeric" min="0" step="1" name="me_${s.sid}_${it.k}" value="${h(it.raw)}" placeholder="未入力" aria-label="${h(s.name)} ${h(it.label)}"></div>`+
+    `<em class="msBadge ${it.blank?'none':'ok'}" data-ms4fb="${s.sid}_${it.k}">${it.blank?'未入力':'✓ 確定'}</em></div>`
+}
+function msPage23(){
+  const lines=selected()
+  const model=msPlanModel(lines)
+  const shared=model.shared
+  const stores=model.stores
+  const tabs=stores.map(s=>`<button type="button" class="msExpTab${s.exp.blank.length?' warn':''}" data-msact="expjump" data-sid="${s.sid}"><b>${s.label} ${h(s.name)}</b><small>${s.method==='mail'?'BY MAIL ／ 郵送':'IN STORE ／ 店頭'}</small><em class="msTabState${s.exp.complete?' ok':' warn'}" data-ms4tabstate="${s.sid}">${s.exp.complete?(s.exp.total>0?'✓ 確定済み':'✓ 確定（¥0）'):'！未確定経費あり'}</em></button>`).join('')
+  const sections=stores.map((s,i)=>{
+    const exp=s.exp
+    const stateCls=exp.complete?'ok':'warn'
+    return `<section class="sdSec" id="msExp_${s.sid}" data-msexp="${s.sid}"><div class="sdSecHead"><span class="sdSecNo">${msPad2(i+1)}</span><div class="sdSecTtl"><small>EXPENSE BREAKDOWN</small><b>経費内訳</b></div><span class="sdSecEn">${s.label}・${s.method==='mail'?'郵送':'店頭'}</span></div>`+
+      `<div class="sdPanel msExpPanel">${exp.items.map(it=>msExpRowHtml(s,it)).join('')}`+
+      `<div class="msExpTotalBox"><div><b>${s.label}${s.method==='mail'?' 郵送':' 店頭'} 合計</b><small data-ms4sub="${s.sid}">${exp.complete?'確定済み':'未入力分は含みません'}</small></div>`+
+      `<div class="msExpTotalVal"><b data-ms4total="${s.sid}">${money(exp.total)}</b><em class="msBadge ${stateCls}" data-ms4state="${s.sid}">${exp.complete?'確定':(exp.total>0?'+ 未確定':'未確定')}</em></div></div></div></section>`
+  }).join('')
+  const sharedRows=stores.map(s=>{
+    const raw=draft['msShared_'+s.sid]??'';const blank=String(raw).trim()===''
+    return `<div class="msExpRow"><span class="msExpIco">${s.method==='mail'?msIco.mail:msIco.grid}</span><div class="msExpLbl"><b>${s.label}へ配分</b><small>STORE ${s.sid}</small></div>`+
+      `<div class="msExpField"><input type="number" inputmode="numeric" min="0" step="1" name="msShared_${s.sid}" value="${h(String(raw))}" placeholder="未入力" aria-label="${s.label}へ配分"></div>`+
+      `<em class="msBadge ${blank?'none':'ok'}" data-ms4sb="${s.sid}">${blank?'未入力':'✓ 確定'}</em></div>`
+  }).join('')
+  const totalRaw=draft.msSharedTotal??'';const totalBlank=String(totalRaw).trim()===''
+  const commonSection=`<section class="sdSec" id="msExpShared"><div class="sdSecHead"><span class="sdSecNo">${msPad2(stores.length+1)}</span><div class="sdSecTtl"><small>COMMON EXPENSES</small><b>共通経費</b></div><span class="sdSecEn" data-ms4sharedhead>${totalBlank?'未入力':'配分 '+(shared.unalloc===0?'完了':'未配分 '+money(shared.unalloc||0))}</span></div>`+
+    `<div class="sdPanel msExpPanel"><div class="msExpRow"><span class="msExpIco">${msIco.shared}</span><div class="msExpLbl"><b>共通経費合計</b><small>TOTAL</small></div>`+
+    `<div class="msExpField"><input type="number" inputmode="numeric" min="0" step="1" name="msSharedTotal" value="${h(String(totalRaw))}" placeholder="未入力" aria-label="共通経費合計"></div>`+
+    `<em class="msBadge ${totalBlank?'none':'ok'}" data-ms4sb="total">${totalBlank?'未入力':'✓ 確定'}</em></div>`+
+    sharedRows+
+    `<div class="msExpRow"><span class="msExpIco">${msIco.grid}</span><div class="msExpLbl"><b>未配分残額</b><small>UNALLOCATED</small></div>`+
+    `<div class="msExpStatic" data-ms4unalloc>${totalBlank?'未入力':money(shared.unalloc??0)}</div>`+
+    `<em class="msBadge ${totalBlank?'none':shared.over?'warn':(shared.unalloc>0?'warn':'ok')}" data-ms4sstate>${totalBlank?'未入力':shared.over?'配分超過':(shared.unalloc>0?'未配分':'✓ 確定')}</em></div></div>`+
+    `<p class="sdNoteLine">ⓘ 共通経費は店舗への配分と未配分残額を分けて表示し、店舗別経費と二重計上しません。</p></section>`
+  const bottomCols=stores.map(s=>`<div class="msExpBottomCol"><small>${s.method==='mail'?'✉':'▦'} ${s.label} ${h(s.name)}</small><b data-ms4sum="${s.sid}">${money(s.exp.total)}</b><em class="msExpSumState${s.exp.complete?'':' warn'}" data-ms4sumstate="${s.sid}">${s.exp.complete?'✓ 確定':'+ 未確定'}</em></div>`).join('')
+  const bottomTotal=`<div class="msExpBottomTotal"><small>確定済み経費</small><b data-ms4expconf>${money(model.expConfirmed)}</b><small data-ms4expnote>${model.expBlankLabels.length?h(model.expBlankLabels.join('・'))+'は未確定':'すべて確定済み'}${shared.unalloc>0?' ／ 未配分 '+money(shared.unalloc):''}</small></div>`
+  const noteBox=`<div class="msExpNote"><b>ⓘ 未入力と0円の違い</b><div><em class="msBadge none">未入力</em><span>未確定のため合計に含めず、0円として仮計算しません。</span></div><div><em class="msBadge ok">¥0</em><span>確定した金額として計算します。店舗別経費と共通経費は分け、二重計上を防止します。</span></div></div>`
+  const form=`<form class="flow sdForm msForm" id="msForm23">`+
+    `<div class="msExpTabs" style="grid-template-columns:repeat(${Math.min(stores.length,2)},minmax(0,1fr))">${tabs}</div>`+
+    sections+commonSection+noteBox+
+    `<div class="msExpBottom"><div class="msExpBottomCols" style="grid-template-columns:repeat(${stores.length},minmax(0,1fr))">${bottomCols}</div>${bottomTotal}</div>`+
+    `<footer class="sdDock sdFoot"><button type="button" class="sdGhostBtn" data-msback>‹ 戻る</button><button type="submit" class="sdCta sdCtaNext">次へ：利益確認 <span aria-hidden="true">›</span></button></footer>`+
+    `</form>`
+  return msSteps(4)+form
+}
+function msCalc4(){
+  const f=app.querySelector('#msForm23');if(!f)return
+  Object.assign(draft,Object.fromEntries(new FormData(f)));sdPersist()
+  const lines=selected();const model=msPlanModel(lines);const stores=model.stores
+  for(const s of stores){
+    const exp=s.exp
+    stores.forEach(()=>{})
+    const set=(sel,txt)=>{const e=app.querySelector(sel);if(e)e.textContent=txt}
+    set('[data-ms4total="'+s.sid+'"]',money(exp.total))
+    const st=app.querySelector('[data-ms4state="'+s.sid+'"]');if(st){st.textContent=exp.complete?'確定':(exp.total>0?'+ 未確定':'未確定');st.className='msBadge '+(exp.complete?'ok':'warn')}
+    set('[data-ms4sub="'+s.sid+'"]',exp.complete?'確定済み':'未入力分は含みません')
+    set('[data-ms4sum="'+s.sid+'"]',money(exp.total))
+    const ss=app.querySelector('[data-ms4sumstate="'+s.sid+'"]');if(ss){ss.textContent=exp.complete?'✓ 確定':'+ 未確定';ss.className='msExpSumState'+(exp.complete?'':' warn')}
+    const tab=app.querySelector('[data-ms4tabstate="'+s.sid+'"]');if(tab){tab.textContent=exp.complete?(exp.total>0?'✓ 確定済み':'✓ 確定（¥0）'):'！未確定経費あり';tab.className='msTabState'+(exp.complete?' ok':' warn')}
+    for(const it of exp.items){const fb=app.querySelector('[data-ms4fb="'+s.sid+'_'+it.k+'"]');if(fb){fb.textContent=it.blank?'未入力':'✓ 確定';fb.className='msBadge '+(it.blank?'none':'ok')}}
+  }
+  const shared=model.shared
+  const su=app.querySelector('[data-ms4unalloc]');if(su)su.textContent=shared.totalBlank?'未入力':money(shared.unalloc??0)
+  const ss=app.querySelector('[data-ms4sstate]');if(ss){ss.textContent=shared.totalBlank?'未入力':shared.over?'配分超過':(shared.unalloc>0?'未配分':'✓ 確定');ss.className='msBadge '+(shared.totalBlank?'none':(shared.over||shared.unalloc>0)?'warn':'ok')}
+  const stm=app.querySelector('[data-ms4sb="total"]');if(stm){stm.textContent=shared.totalBlank?'未入力':'✓ 確定';stm.className='msBadge '+(shared.totalBlank?'none':'ok')}
+  for(const s of model.allStores){const raw=draft['msShared_'+s.id]??'';const sr=app.querySelector('[data-ms4sb="'+s.id+'"]');if(sr){const b=String(raw).trim()==='';sr.textContent=b?'未入力':'✓ 確定';sr.className='msBadge '+(b?'none':'ok')}}
+  const head=app.querySelector('[data-ms4sharedhead]');if(head)head.textContent=shared.totalBlank?'未入力':'配分 '+(shared.unalloc===0?'完了':'未配分 '+money(shared.unalloc||0))
+  const ec=app.querySelector('[data-ms4expconf]');if(ec)ec.textContent=money(model.expConfirmed)
+  const en=app.querySelector('[data-ms4expnote]');if(en)en.textContent=(model.expBlankLabels.length?model.expBlankLabels.join('・')+'は未確定':'すべて確定済み')+(shared.unalloc>0?' ／ 未配分 '+money(shared.unalloc):'')
+}
+function msSubmit23(d){
+  const stores=msStores()
+  const lines=selected()
+  const shared=msSharedModel(stores.filter(s=>lines.some(l=>l.key===s.id)))
+  check(!shared.over,'共通経費の配分額が共通経費合計を超えています')
+  step(24)
+}
+
+/* ---------- STEP5 (cm=24) ---------- */
+function msPage24(){
+  const lines=selected()
+  const model=msPlanModel(lines)
+  const unit=msUnitOf(lines)
+  const hero=`<div class="msProfitHero"><div class="msHeroGrid">`+
+    `<div class="msHeroCell"><small>◎ 買取見込合計</small><b>${money(model.buyTotal)}${model.unpriced?`<i class="msPlus"> + 未確定</i>`:''}</b><em>${model.stores.map(s=>s.label+' '+money(s.buy)).join(' + ')||'—'}</em></div>`+
+    `<div class="msHeroCell"><small>⊖ 経費合計（確定分）</small><b>${money(model.expConfirmed)}${model.expUncertain?'<i class="msPlus"> + 未確定</i>':''}</b><em>${model.expBlankLabels.length?h(model.expBlankLabels.join('・'))+'は未入力':'すべて確定'}</em></div>`+
+    `<div class="msHeroCell"><small>✋ 手取り暫定見込み</small><b class="msNetVal">${money(model.net)}</b><em>未確定経費を除く暫定値</em></div>`+
+    `<div class="msHeroCell"><small>▤ 原価合計（ロット別）</small><b>${money(model.costTotal)}${model.costKnown?'':'<i class="msPlus"> + 未確定</i>'}</b><em>平均単価には置き換えません</em></div>`+
+    `</div><div class="msHeroProfit"><div><small>↗ 暫定利益見込み</small><small>利益率 ${model.rate!=null?model.rate.toFixed(1)+'%（原価基準）':'—'}${model.uncertain?'・未確定':''}</small></div>`+
+    `<b class="${(model.profit||0)>0?'gain':(model.profit||0)<0?'loss':''}">${model.profit!=null?msSigned(model.profit):'未確定'}</b></div></div>`
+  const storeRows=model.stores.map((s,i)=>{
+    const mark=s.priceState==='確定'?'確定':'参考'
+    const expKnown=s.exp.total+s.sharedAlloc
+    const profit=s.costKnown?s.buy-expKnown-s.cost:null
+    const tentative=mark!=='確定'||!s.exp.complete||!s.costKnown
+    return `<div class="msSpRow"><div class="msSpMain"><b><span class="msSpLetter">${s.sid}</span> ${s.label} ${h(s.name)}（${s.method==='mail'?'郵送':'店頭'}）</b><em class="msBadge ${mark==='確定'?'ok':'ref'}">${mark}</em>`+
+      `<small>買取 ${money(s.buy)}${s.unpriced?` + 未確定 ${s.unpriced}${unit}`:''} − 経費 ${money(expKnown)}${s.exp.complete?'':' + 未確定'} − 原価 ${s.costKnown?money(s.cost):'未確定'}</small></div>`+
+      `<div class="msSpAmt"><b class="${(profit||0)>0?'gain':(profit||0)<0?'loss':''}">${profit!=null?msSigned(profit):'未確定'}</b>${tentative?'<small>暫定</small>':''}</div></div>`
+  }).join('')
+  const finalProfit=`<div class="msFinalProfit"><span>最終利益</span><b>${model.uncertain?'未確定（参考価格・未確定経費を含む）':(model.profit!=null?msSigned(model.profit):'未確定')}</b></div>`
+  const chunks=[]
+  for(const s of model.stores){
+    for(const l of s.lines){
+      const p=l.manual?null:byId.get(l.id)
+      if(l.cost==null){chunks.push(`<div class="msLotRow">${msLineThumb(l,'row')}<div class="msLotMain"><b>${msLineName(l)}</b><small>${msLineSubHtml(l)}</small><small class="msLotSub">原価未確定 ／ ${h(s.name)} ／ ${l.qty}${unit}</small></div><div class="msLotAmt"><b>未確定</b></div></div>`);continue}
+      const bd=Array.isArray(l.breakdown)&&l.breakdown.length?l.breakdown:[{lotId:null,qty:l.qty,cost:l.cost}]
+      for(const b of bd){
+        const lot=p&&b.lotId!=null?invPeek(p)?.lots.find(x=>x.id===b.lotId):null
+        const u=sdUnitWord(p||{})||'点'
+        const unitPrice=lot&&lot.qty>0?Math.round(lotCost(lot)/lot.qty):null
+        const lotTxt=lot?`ロット#${lot.id} ${b.qty}${u} × ${unitPrice!=null?money(unitPrice):'単価未確認'} → ${h(s.name)}`:`${b.lotId==null?'手動費用 '+b.qty+'点':'ロット#'+b.lotId+' '+b.qty+'点'} → ${h(s.name)}`
+        chunks.push(`<div class="msLotRow">${msLineThumb(l,'row')}<div class="msLotMain"><b>${msLineName(l)}${p&&p.r?` <em class="sdRar ${sdRarCls(p.r)}">${h(p.r)}</em>`:''}</b><small>${p?`${h(sdCodeOf(p))}・`:''}${lotTxt}</small></div><div class="msLotAmt"><b>${money(b.cost)}</b></div></div>`)
+      }
+    }
+  }
+  const lotFoot=model.stores.map(s=>`${s.label} ${s.costKnown?money(s.cost):money(s.cost)+' + 未確定'}`).join(' ／ ')
+  const confirmBox=`<div class="msConfirmNote"><b>確認事項</b><p>試算段階では在庫・資金は変動しません。買取価格が「確定」でも、利益の確定は実際の売却登録後です。利益率は原価基準（利益 ÷ 原価）です。</p></div>`
+  const form=`<form class="flow sdForm msForm" id="msForm24">`+
+    `<section class="sdSec"><div class="sdSecHead"><span class="sdSecNo">01</span><div class="sdSecTtl"><small>PROFIT SUMMARY</small><b>利益サマリー</b></div><span class="sdSecEn">STEP 05</span></div>${hero}</section>`+
+    `<section class="sdSec"><div class="sdSecHead"><span class="sdSecNo">02</span><div class="sdSecTtl"><small>STORE PROFIT</small><b>店舗別・確定／参考</b></div><span class="sdSecEn">${model.stores.length}件</span></div>`+
+    `<div class="msStoreProfit">${storeRows}${finalProfit}</div></section>`+
+    `<section class="sdSec"><div class="sdSecHead"><span class="sdSecNo">03</span><div class="sdSecTtl"><small>LOT / STORE COST</small><b>購入ロットと店舗原価</b></div><span class="sdSecEn">FIFO自動割当</span></div>`+
+    `<div class="msLotCard">${chunks.join('')}<div class="msLotFoot"><span>店舗別原価</span><b>${lotFoot}</b></div><div class="msLotFoot total"><span>合計</span><b>${model.costKnown?money(model.costTotal):money(model.costTotal)+' + 未確定'}</b></div></div></section>`+
+    confirmBox+msStampBar(model.maxStamp)+
+    `<footer class="sdDock sdFoot"><button type="button" class="sdGhostBtn" data-msback>‹ 戻る</button><button type="submit" class="sdCta sdCtaNext">次へ：プラン比較 <span aria-hidden="true">›</span></button></footer>`+
+    `</form>`
+  return msSteps(5)+form
+}
+
+/* ---------- STEP6 (cm=25) ---------- */
+function msPlanA(lines){
+  const prods=new Map()
+  for(const l of lines){
+    if(l.manual)continue
+    const p=byId.get(l.id);if(!p)continue
+    let e=prods.get(l.id);if(!e){e={p,qty:0,costKnown:true,cost:0,breakdown:[]};prods.set(l.id,e)}
+    e.qty+=l.qty
+    if(l.cost==null||!Number.isFinite(l.cost))e.costKnown=false;else e.cost+=l.cost
+    for(const b of (l.breakdown||[]))e.breakdown.push(b)
+  }
+  if(!prods.size)return null
+  const manualCostUnknown=lines.some(l=>l.manual&&(l.cost==null))
+  const cands=new Map()
+  for(const {p,qty,costKnown,cost,breakdown} of prods.values()){
+    for(const mth of ['bring','mail']){
+      let x={valid:[],refs:[]};try{x=R3Prices.offers(p,{method:mth})}catch{}
+      const best=new Map()
+      for(const o of x.valid){const n=SHOPS[o[0]]?.[0];if(!n)continue;const cur=best.get(n);if(!cur||o[2]>cur.price)best.set(n,{price:o[2],kind:'確定',o})}
+      for(const o of x.refs){const n=SHOPS[o[0]]?.[0];if(!n||best.has(n))continue;const cur=best.get(n);if(!cur||o[2]>cur.price)best.set(n,{price:o[2],kind:'参考',o})}
+      for(const [name,b] of best){
+        const key=name+'|'+mth
+        let c=cands.get(key);if(!c){c={name,method:mth,buy:0,confBuy:0,refBuy:0,hasRef:false,covered:new Set(),lines:[],stamp:0};cands.set(key,c)}
+        c.covered.add(p.id);c.buy+=b.price*qty
+        if(b.kind==='確定')c.confBuy+=b.price*qty;else{c.refBuy+=b.price*qty;c.hasRef=true}
+        c.lines.push({id:p.id,qty,price:b.price,priceState:b.kind,cost:costKnown?cost:null,costKnown,breakdown})
+        c.stamp=Math.max(c.stamp,msOfferStamp(b.o))
+      }
+    }
+  }
+  const prodCount=prods.size
+  const list=[...cands.values()].map(c=>{
+    const uncovered=[...prods.values()].filter(({p})=>!c.covered.has(p.id)).map(e=>({name:e.p.n,qty:e.qty}))
+    const costKnown=c.lines.every(l=>l.costKnown)&&!manualCostUnknown
+    const cost=c.lines.reduce((n,l)=>n+(l.cost!=null?l.cost:0),0)
+    const st=msStores().find(s=>s.name===c.name&&s.method===c.method&&selected().some(l=>l.key===s.id))
+    let exp
+    if(st){const e=msExpOf(st.id,st.method);const sh=msNum(draft['msShared_'+st.id])||0;exp={total:e.total+sh,complete:e.complete,blank:e.blank,fromPlan:true}}
+    else exp={total:0,complete:false,blank:['経費未入力'],fromPlan:false}
+    const qty=c.lines.reduce((n,l)=>n+l.qty,0)
+    const net=c.buy-exp.total
+    const profit=costKnown?net-cost:null
+    const rate=costKnown&&cost>0?profit*100/cost:null
+    const uncertain=c.hasRef||!exp.complete||!costKnown||uncovered.length>0
+    return {...c,uncovered,cost,costKnown,exp,net,profit,rate,uncertain,qty,full:uncovered.length===0,prodCount}
+  })
+  list.sort((a,b)=>Number(b.full)-Number(a.full)||b.confBuy-a.confBuy||b.buy-a.buy||b.covered.size-a.covered.size)
+  return list[0]||null
+}
+function msPlanAForSave(A){
+  if(!A)return []
+  const exps=A.lines.map(l=>({qty:l.qty,expense:0}))
+  if(A.exp.total>0&&exps.length){try{distribute(exps,A.exp.total)}catch{}}
+  return A.lines.map((l,i)=>({id:l.id,qty:l.qty,dest:A.name,method:A.method,price:l.price,cost:l.cost!=null?l.cost:0,key:'A',expense:exps[i]?.expense||0,breakdown:l.breakdown||[]}))
+}
+function msPlanBForSave(){
+  const lines=selected();const model=msPlanModel(lines)
+  const share=new Map()
+  for(const s of model.stores){
+    const total=s.exp.total+s.sharedAlloc
+    const ls=s.lines.map(l=>({qty:l.qty,expense:0}))
+    if(total>0&&ls.length){try{distribute(ls,total)}catch{}}
+    s.lines.forEach((l,k)=>share.set(l,ls[k]?.expense||0))
+  }
+  const out=[]
+  for(const s of model.stores)for(const l of s.lines){
+    if(l.manual)continue
+    out.push({id:l.id,qty:l.qty,dest:l.dest||s.name,method:l.method||s.method,price:l.price??0,priceState:l.priceState,cost:l.cost??0,key:l.key,expense:share.get(l)||0,breakdown:l.breakdown||[]})
+  }
+  return out
+}
+async function msSavePlanLines(lines){
+  if(!lines.length)return null
+  const write=()=>{
+    const raw=localStorage.getItem(preview)||localStorage.getItem('cm-inv-v1')||'{"v":1,"inv":{}}'
+    const db=JSON.parse(raw);db.savedPlans??=[];db.operations??=[];db.v??=1;db.inv??={}
+    const idx=db.savedPlans.push(lines)-1
+    localStorage.setItem(preview,JSON.stringify(db));return idx
+  }
+  if(navigator.locks&&'request'in navigator.locks)return await navigator.locks.request(preview,write)
+  return write()
+}
+async function msDeletePlan(i){
+  const del=()=>{const raw=localStorage.getItem(preview)||localStorage.getItem('cm-inv-v1');if(!raw)return;const db=JSON.parse(raw);if(Array.isArray(db.savedPlans))db.savedPlans.splice(i,1);localStorage.setItem(preview,JSON.stringify(db))}
+  if(navigator.locks&&'request'in navigator.locks){await navigator.locks.request(preview,del)}else del()
+  location.replace(route(25,{flow:get('flow'),msSaved:null},true))
+}
+async function msGoSellNow(){
+  const lines=msPlanBForSave()
+  if(!lines.length){alert('在庫商品のないプランはすぐ売却に引き継げません');return}
+  await msSavePlanLines(lines)
+  const nf=crypto.randomUUID()
+  const qty={}
+  for(const l of lines)qty[l.id]=(qty[l.id]||0)+l.qty
+  const nd={}
+  for(const [id,q] of Object.entries(qty))nd['q'+id]=String(q)
+  try{sessionStorage.setItem('cm44-flow-'+nf,JSON.stringify(nd))}catch{}
+  location.assign(route(15,{flow:nf},true))
+}
+async function msSubmit25(d){await msGoSellNow()}
+function msPage25(){
+  const lines=selected()
+  const model=msPlanModel(lines)
+  const A=msPlanA(lines)
+  const flash=get('msSaved')
+  const unit=msUnitOf(lines)
+  const planCardB=(()=>{
+    const storesTxt=model.stores.map(s=>s.label+'（'+(s.method==='mail'?'郵送':'店頭')+'）').join(' + ')
+    const warn=model.uncertain
+    return `<div class="msPlanCard b"><div class="msPlanTop"><span class="msPlanLet b">B</span><b>PLAN B</b></div>`+
+      `<div class="msPlanStore"><span>▦ ${h(storesTxt)}</span><em class="msBadge tiny ok">${model.stores.length}店舗</em></div>`+
+      `<small class="msPlanStoreSub">${h(model.stores.map(s=>s.name).join(' + '))}</small>`+
+      (warn?'<div class="msPlanWarn">参考価格・未確定経費含む</div>':'<div class="msPlanWarn none">全品・確定価格／確定経費</div>')+
+      `<div class="msPlanRow"><span>◎ 買取見込み</span><b>${money(model.buyTotal)}${model.unpriced?'<em class="msPlanPlus">+未確定</em>':''}</b></div>`+
+      `<div class="msPlanRow"><span>⊖ 経費合計</span><b>${money(model.expConfirmed)}${model.expUncertain?'<em class="msBadge tiny warn">+未確定</em>':''}</b></div>`+
+      `<div class="msPlanRow net"><span>✋ 手取り${warn?'暫定':''}</span><b>${money(model.net)}</b></div>`+
+      `<div class="msPlanRow"><span>▤ 原価合計</span><b>${money(model.costTotal)}${model.costKnown?'':'<em class="msPlanPlus">+未確定</em>'}</b></div>`+
+      `<div class="msPlanProfit"><small>${warn?'暫定利益見込み':'利益'}</small><b class="${(model.profit||0)>0?'gain':(model.profit||0)<0?'loss':''}">${model.profit!=null?msSigned(model.profit):'未確定'}</b><em>利益率 ${model.rate!=null?model.rate.toFixed(1)+'%（原価基準）':'—'}${model.uncertain?'・未確定':''}</em></div></div>`
+  })()
+  const planCardA=A?(()=>{
+    const warn=A.uncertain
+    const storeLine=`▦ ${h(A.name)}（${A.method==='mail'?'郵送':'店頭'}）`
+    return `<div class="msPlanCard a"><div class="msPlanTop"><span class="msPlanLet">A</span><b>PLAN A</b></div>`+
+      `<div class="msPlanStore"><span>${storeLine}</span><em class="msBadge tiny ok">1店舗</em></div>`+
+      `<small class="msPlanStoreSub">${A.full?`全${A.qty}${unit}`:`一部対象外（${h(A.uncovered.map(u=>u.name+'×'+u.qty).join('・'))}）`}</small>`+
+      (warn?'<div class="msPlanWarn">参考価格・未確定経費含む</div>':'<div class="msPlanWarn none">全品・確定価格</div>')+
+      `<div class="msPlanRow"><span>◎ 買取合計</span><b>${money(A.buy)}${A.hasRef?'<em class="msPlanPlus">参考</em>':''}</b></div>`+
+      `<div class="msPlanRow"><span>⊖ 経費合計</span><b>${A.exp.complete?money(A.exp.total):(A.exp.total>0?money(A.exp.total)+' <em class="msBadge tiny warn">+未確定</em>':'未入力')}</b></div>`+
+      `<div class="msPlanRow net"><span>✋ 最終手取り</span><b>${money(A.net)}</b></div>`+
+      `<div class="msPlanRow"><span>▤ 原価合計</span><b>${A.costKnown?money(A.cost):money(A.cost)+' +未確定'}</b></div>`+
+      `<div class="msPlanProfit"><small>${warn?'暫定利益見込み':'利益'}</small><b class="${(A.profit||0)>0?'gain':(A.profit||0)<0?'loss':''}">${A.profit!=null?msSigned(A.profit):'未確定'}</b><em>利益率 ${A.rate!=null?A.rate.toFixed(1)+'%（原価基準）':'—'}${A.uncertain?'・未確定':''}</em></div></div>`
+  })():`<div class="msPlanCard a"><div class="msPlanTop"><span class="msPlanLet">A</span><b>PLAN A</b></div><p class="sdNoteLine">比較できる1店舗プランがありません。</p></div>`
+  const diffProfit=A&&model.profit!=null&&A.profit!=null?model.profit-A.profit:null
+  const diffNet=A?model.net-A.net:null
+  const Awin=diffProfit!=null&&diffProfit<0
+  const label=diffProfit==null?'比較不可':Math.abs(diffProfit)<1?'同額':(Awin?'Plan Aが有利':(A.uncertain||model.uncertain?'参考上有利':'有利'))
+  const diffPill=`<div class="msVsDiff"><small>${A&&model.uncertain?'差額（暫定）':'差額'}</small><b>${diffProfit!=null?msSigned(diffProfit):'—'}</b><em class="${Awin?'':''}">${label}</em></div>`
+  const dt=(lab,a,b,fmt)=>{const dv=(a!=null&&b!=null)?b-a:null;return `<div class="msDtRow"><span>${lab}</span><b>${a!=null?fmt(a):'—'}</b><b>${b!=null?fmt(b):'—'}</b><b class="diff">${dv!=null?msSigned(dv):'—'}</b></div>`}
+  const diffTable=`<div class="msDiffTable"><div class="msDtRow head"><span></span><b>Plan A<br><small>1店舗</small></b><b>Plan B<br><small>${model.stores.length}店舗</small></b><b>差額</b></div>`+
+    dt('買取合計',A?A.buy:null,model.buyTotal,money)+
+    `<div class="msDtRow"><span>経費合計</span><b>${A?(A.exp.complete?money(A.exp.total):(A.exp.total>0?money(A.exp.total):'未入力')):'—'}${A&&!A.exp.complete?'<em class="msBadge tiny warn">+未確定</em>':''}</b><b>${money(model.expConfirmed)}${model.expUncertain?'<em class="msBadge tiny warn">+未確定</em>':''}</b><b class="diff">${A?(model.expConfirmed-A.exp.total>=0?'+':'−')+'¥'+Math.abs(model.expConfirmed-A.exp.total).toLocaleString('ja-JP'):'—'}${model.expUncertain||(A&&!A.exp.complete)?'<em class="msBadge tiny warn">+未確定</em>':''}</b></div>`+
+    `<div class="msDtRow net"><span>最終手取り</span><b>${A?money(A.net):'—'}</b><b>${money(model.net)}${model.uncertain?'（暫定）':''}</b><b class="diff">${diffNet!=null?msSigned(diffNet)+(model.uncertain?'（暫定）':''):'—'}</b></div>`+
+    dt('原価合計',A&&A.costKnown?A.cost:null,model.costTotal,money)+
+    `<div class="msDtRow profit"><span>利益</span><b>${A&&A.profit!=null?msSigned(A.profit):'—'}</b><b>${model.profit!=null?msSigned(model.profit):'—'}${model.uncertain?'（暫定）':''}</b><b class="diff">${diffProfit!=null?msSigned(diffProfit)+(model.uncertain?'（暫定）':''):'—'}</b></div></div>`
+  const savedList=ledger.savedPlans.length?`<div class="msSavedList"><h3>保存済みプラン <small>SAVED PLANS</small></h3>`+ledger.savedPlans.map((a,i)=>{
+    const arr=Array.isArray(a)?a:[]
+    const amt=arr.reduce((n,l)=>n+(Number(l.price)||0)*(Number(l.qty)||0),0)
+    const exp=arr.reduce((n,l)=>n+(Number(l.expense)||0),0)
+    const dests=[...new Set(arr.map(l=>l.dest).filter(Boolean))]
+    return `<div class="msSavedRow"><div><b>プラン ${i+1} <small>${arr.length}明細 ／ ${dests.length}店舗</small></b><small>${h(dests.join(' / ')||'—')}　買取 ${money(amt)} ／ 経費 ${money(exp)} ／ 手取り ${money(amt-exp)}</small></div><button type="button" class="msPlanDel" data-msact="delplan" data-i="${i}">${sdIco.trash}</button></div>`
+  }).join('')+`</div>`:''
+  const form=`<form class="flow sdForm msForm" id="msForm25">`+
+    `<section class="sdSec"><div class="sdSecHead"><span class="sdSecNo">01</span><div class="sdSecTtl"><small>PLAN COMPARISON</small><b>プラン比較</b></div><span class="sdSecEn">COMPARE</span></div>`+
+    `<div class="msVs">${planCardA}<div class="msVsMid"><span class="msVsCircle">VS</span>${diffPill}</div>${planCardB}</div></section>`+
+    `<section class="sdSec"><div class="sdSecHead"><span class="sdSecNo">02</span><div class="sdSecTtl"><small>DIFFERENCE</small><b>比較の内訳</b></div><span class="sdSecEn">DIFFERENCE</span></div>${diffTable}</section>`+
+    `<div class="msSaveBtns"><button type="button" class="msSaveBtn a${flash==='A'?' done':''}" data-msact="saveA">${sdIco.save} ${flash==='A'?'Plan Aを保存しました ✓':'Plan Aを保存'}</button><button type="button" class="msSaveBtn b${flash==='B'?' done':''}" data-msact="saveB">${sdIco.save} ${flash==='B'?'Plan Bを保存しました ✓':'Plan Bを保存'}</button></div>`+
+    `<div class="msSellBox"><p>ⓘ 保存は在庫・資金に影響しません。<br>参考価格・未確定経費を含むPlan Bは確定したおすすめではありません。実際の売却は「すぐ売却」から登録し、その時点で利益が確定します。</p><button type="button" data-msact="sellnow">すぐ売却<br><small>SELL NOW ›</small></button></div>`+
+    msStampBar(Math.max(model.maxStamp,A?.stamp||0))+
+    savedList+
+    `<footer class="sdDock sdFoot"><button type="button" class="sdGhostBtn" data-msback>‹ 前の画面に戻る</button><button type="submit" class="sdCta sdCtaNext">このプランですぐ売却へ <span aria-hidden="true">›</span></button></footer>`+
+    `</form>`
+  return msSteps(6)+form
+}
+function msPage(n){
+  const cur=n-19
+  if(n===20)return msPage20()
+  const lines=selected()
+  if(!lines.length){
+    return msSteps(cur)+`<div class="sdEmpty"><b>振り分けプランがありません</b><p>STEP1で在庫から売却する商品を選んで、店舗への振り分けを作成してください。</p><a class="sdPurpleBtn" href="${h(route(20,{flow:started()},true))}">複数店舗売却 STEP1へ</a></div>`
+  }
+  if(n===21)return msPage21()
+  if(n===22)return msPage22()
+  if(n===23)return msPage23()
+  if(n===24)return msPage24()
+  return msPage25()
+}
+
+/* ---------- interactions (cm=20..25) ---------- */
+app.addEventListener('click',async e=>{
+  if(page<20||page>25)return
+  const t=e.target
+  if(t.closest('[data-mshelp]')){alert(msHelpText());return}
+  const chip=t.closest('.sdChip[data-mscat]')
+  if(chip&&page===20){e.preventDefault();app.querySelectorAll('.sdChip[data-mscat]').forEach(c=>c.classList.remove('active'));chip.classList.add('active');msFilter20();return}
+  const act=t.closest('[data-msact]')
+  if(act){
+    e.preventDefault()
+    const a=act.dataset.msact
+    if(a==='search20'){msFilter20();return}
+    if(a==='mode'){draft.msMode=act.dataset.mode==='manual'?'manual':'stock';sdPersist();const y=scrollY;render();scrollTo(0,y);return}
+    if(a==='addmanual'){
+      const f=app.querySelector('#msForm20');if(f){Object.assign(draft,Object.fromEntries(new FormData(f)));sdPersist()}
+      const name=String(draft.msManName||'').trim();const qty=msNum(draft.msManQty)
+      if(!name){alert('商品名を入力してください');return}
+      if(qty==null||qty<1){alert('数量を1以上で入力してください');return}
+      const rawCost=String(draft.msManCost??'').trim()
+      const cost=rawCost===''?null:msNum(rawCost)
+      draft.msManual=Array.isArray(draft.msManual)?draft.msManual:[]
+      draft.msManual.push({id:'m'+Date.now().toString(36),name,qty,cost})
+      delete draft.msManName;delete draft.msManQty;delete draft.msManCost
+      sdPersist();const y=scrollY;render();scrollTo(0,y);return
+    }
+    if(a==='delmanual'){draft.msManual=(Array.isArray(draft.msManual)?draft.msManual:[]).filter(m=>m.id!==act.dataset.id);sdPersist();const y=scrollY;render();scrollTo(0,y);return}
+    if(a==='addstore'){
+      msCapture21();const ids=msStores().map(s=>s.id)
+      let code='';for(let c=65;c<90;c++){const L=String.fromCharCode(c);if(!ids.includes(L)){code=L;break}}
+      if(!code){alert('これ以上店舗を追加できません');return}
+      ids.push(code);draft.msStoreIds=ids;sdPersist();const y=scrollY;render();scrollTo(0,y);return
+    }
+    if(a==='delstore'){
+      msCapture21();let ids=msStores().map(s=>s.id)
+      if(ids.length<=2){alert('店舗は最低2店舗必要です');return}
+      ids=ids.filter(id=>id!==act.dataset.sid);draft.msStoreIds=ids;sdPersist();const y=scrollY;render();scrollTo(0,y);return
+    }
+    if(a==='to21'){location.assign(route(21,{flow:get('flow')},true));return}
+    if(a==='expjump'){const el=app.querySelector('#msExp_'+act.dataset.sid);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
+    if(a==='ordmove'){
+      const ids=msStores().map(s=>s.id);const i=ids.indexOf(act.dataset.sid),j=i+Number(act.dataset.d)
+      if(i<0||j<0||j>=ids.length)return
+      ;[ids[i],ids[j]]=[ids[j],ids[i]];draft.msStoreIds=ids;sdPersist();const y=scrollY;render();scrollTo(0,y);return
+    }
+    if(a==='saveA'){
+      const A=msPlanA(selected());if(!A){alert('保存できるプランがありません');return}
+      await msSavePlanLines(msPlanAForSave(A));location.replace(route(25,{flow:get('flow'),msSaved:'A'},true));return
+    }
+    if(a==='saveB'){
+      const pl=msPlanBForSave();if(!pl.length){alert('保存できるプランがありません');return}
+      await msSavePlanLines(pl);location.replace(route(25,{flow:get('flow'),msSaved:'B'},true));return
+    }
+    if(a==='sellnow'){await msGoSellNow();return}
+    if(a==='delplan'){await msDeletePlan(Number(act.dataset.i));return}
+    return
+  }
+  const chk=t.closest('[data-mscheck]')
+  if(chk&&page===20){
+    const id=chk.dataset.mscheck;const hid=app.querySelector('#msForm20 input[name="q'+id+'"]');if(!hid)return
+    const cur=Number(hid.value)||0;const next=cur>0?0:1
+    hid.value=String(next);draft['q'+id]=String(next);sdPersist();msSync20();return
+  }
+  const q1=t.closest('[data-msq]')
+  if(q1&&page===20){
+    const id=q1.dataset.msq;const hid=app.querySelector('#msForm20 input[name="q'+id+'"]');if(!hid)return
+    const cur=Number(hid.value)||0,max=Number(hid.dataset.max)||1
+    const next=Math.max(0,Math.min(max,cur+Number(q1.dataset.d)))
+    hid.value=String(next);draft['q'+id]=String(next);sdPersist();msSync20();return
+  }
+  const aq=t.closest('[data-msaq]')
+  if(aq&&page===21){
+    msCapture21()
+    const [sid,i]=aq.dataset.msaq.split('_')
+    const lines=msBaseLines();const l=lines[Number(i)];if(!l)return
+    const key='mq_'+sid+'_'+i
+    const cur=msNum(draft[key])||0
+    const other=msStores().reduce((n,s)=>n+(s.id===sid?0:(msNum(draft['mq_'+s.id+'_'+i])||0)),0)
+    const max=Math.max(0,l.qty-other)
+    const next=Math.max(0,Math.min(max,cur+Number(aq.dataset.d)))
+    draft[key]=String(next)
+    const inp=app.querySelector('#msForm21 input[name="'+key+'"]');if(inp)inp.value=String(next)
+    sdPersist();msSync21();return
+  }
+  const mm=t.closest('[data-msmethod]')
+  if(mm&&page===21){
+    msCapture21()
+    const sid=mm.dataset.msmethod,m=mm.dataset.m==='mail'?'mail':'bring'
+    draft['msMethod_'+sid]=m
+    const hid=app.querySelector('#msForm21 input[name="msMethod_'+sid+'"]');if(hid)hid.value=m
+    app.querySelectorAll('[data-msmethod="'+sid+'"]').forEach(b=>b.classList.toggle('on',b.dataset.m===m))
+    msResetAutoPrices(sid);msCapture21();sdPersist();msSync21();return
+  }
+  const bk=t.closest('[data-msback]')
+  if(bk){
+    e.preventDefault()
+    if(page===20){if(history.length>1)history.back();else location.assign(route(50,{},true));return}
+    if(page===25&&get('msSaved')==='1'){location.replace(route(25,{flow:get('flow')},true));return}
+    if(page>20){location.assign(route(page-1,{flow:get('flow')},true));return}
+    return
+  }
+})
+app.addEventListener('input',e=>{
+  if(page<20||page>25)return
+  const t=e.target
+  if(page===20&&t.id==='msSearch20'){msFilter20();return}
+  if(page===21){
+    if(t.name&&/^mp_/.test(t.name)){t.dataset.msauto='0';msCapture21();msSync21();return}
+    if(t.name&&/^mq_/.test(t.name)){msCapture21();msSync21();return}
+    if(t.name&&/^msName_/.test(t.name)){msCapture21();return}
+  }
+  if(page===23&&t.name&&(/^me_/.test(t.name)||/^msShared/.test(t.name))){msCalc4();return}
+})
+app.addEventListener('change',e=>{
+  if(page<20||page>25)return
+  const t=e.target
+  if(page===21&&t.name&&/^msName_/.test(t.name)){
+    msCapture21();const sid=t.name.slice(7);msResetAutoPrices(sid);msCapture21();sdPersist();msSync21();return
+  }
+  if(page===21&&t.name&&/^mp_/.test(t.name)){t.dataset.msauto='0';msCapture21();msSync21();return}
+})
  function workflow(n){
    if(n===2&&product)return detail()
    if(n===5||n===6)return margins(n)
@@ -3194,7 +4103,8 @@ app.addEventListener('change',e=>{
      return form(bar(1,'登録内容確認')+card(h(pick.n)+report(h(draft.date),h(draft.src))+report('数量 × 単価',draft.qty+' × '+money(+draft.unit))+report('取得経費合計',money(costs()))+report('原価合計',money(total))+report('1点あたり原価',money(total/draft.qty)))+bar(2,'現在相場・参考利益')+card(report('最高確定買取',money(o?.[2]))+report('参考利益（全数量）',o?profit(o[2]*draft.qty-total):'算出不可')+report('参考利益率（原価基準）',o&&total?((o[2]*draft.qty-total)*100/total).toFixed(1)+'%':'—'))+note('全数量の買取を保証するものではありません。')+confirmNote,'この内容で登録する')
    }
    if([15,16,17,18,19].includes(n))return sellPage(n)
-   if([20,21,22,23,24,25,26,27,28,50].includes(n))return selling(n)
+   if([20,21,22,23,24,25].includes(n))return n===25&&get('plan')?selling(n):msPage(n)
+   if([26,27,28,50].includes(n))return selling(n)
  }
 
 
@@ -3794,12 +4704,28 @@ app.addEventListener('change',e=>{
      }
      if(n===52){if(d.cert){const ids=d.cert.trim().split(/\s+/);check(ids.length===Number(d.qty)&&new Set(ids).size===ids.length,'鑑定番号の件数・重複を確認してください')}num(num(d.qty,1)*num(d.unit)+costs());step(53)}
      if(n===53&&!get('rid'))await save(db=>addLot(db,pick,{...d,extra:costs(),fees:Object.fromEntries(fees.map(k=>[k,+d[k]]))}),7)
-     if([15,18,20].includes(n)){
+     if([15,18].includes(n)){
        delete d.original;d.lines=owned.filter(p=>+d['q'+p.id]>0&&(!product||p.id===product||n===15||n===18)).map(p=>{
          const line={id:p.id,qty:num(d['q'+p.id],1)}
          return {...line,...allocation(tmp,line)}
        })
        check(d.lines.length,'売却数量を入力してください');step(n+1)
+     }
+     if(n===20){
+       delete d.original
+       const nextLines=owned.filter(p=>+d['q'+p.id]>0&&(!product||p.id===product)).map(p=>{
+         const line={id:p.id,qty:num(d['q'+p.id],1)}
+         return {...line,...allocation(tmp,line)}
+       })
+       for(const m of (Array.isArray(d.msManual)?d.msManual:[])){
+         const qty=num(m.qty,1)
+         check(String(m.name||'').trim(),'手動追加の商品名を入力してください')
+         nextLines.push({id:m.id,manual:true,name:String(m.name).trim(),qty,cost:m.cost===''||m.cost==null?null:num(m.cost),breakdown:[]})
+       }
+       const sig=nextLines.map(l=>l.id+':'+l.qty).join(',')
+       if(d.msSig!==sig){for(const k of Object.keys(d))if(/^(mq_|mp_)/.test(k))delete d[k]}
+       d.msSig=sig;d.lines=nextLines;delete d.msDone
+       check(d.lines.length,'売却数量を入力してください');step(21)
      }
      if(n===16&&get('plan')){
        d.lines=lines.map((l,i)=>({...l,price:num(d['price'+i]),expense:num(d['expense'+i]),payment:d['payment'+i]}))
@@ -3819,27 +4745,9 @@ app.addEventListener('change',e=>{
          inv.history.unshift({t:todayISO(),text:'売却 '+l.qty+'点'})
        }),26)
      }
-     if(n===21){
-       const orig=d.original||lines
-       d.original=orig
-       d.lines=orig.flatMap((l,i)=>{
-         check(sum(storeKeys(),k=>num(d['qty'+k+i]))===l.qty,'商品の振り分け数量を確認してください')
-         return storeKeys().filter(k=>+d['qty'+k+i]).map(k=>{
-           const line={id:l.id,qty:+d['qty'+k+i],dest:d['dest'+k],method:d['method'+k],price:num(d['price'+k+i]),key:k}
-           return {...line,...allocation(tmp,line)}
-         })
-       })
-       step(22)
-     }
+     if(n===21){msSubmit21(d,tmp)}
      if(n===22||n===24)step(n+1)
-     if(n===23){
-       for(const l of lines)l.expense=0
-       for(const k of storeKeys()){
-         const part=lines.filter(l=>l.key===k)
-         if(part.length||+d['expense'+k])distribute(part,num(d['expense'+k]))
-       }
-       distribute(lines,num(d.shared));step(24)
-     }
+     if(n===23){msSubmit23(d)}
      if(n===25&&get('plan')){
        const plan=ledger.savedPlans[+get('plan')]
        check(plan?.length,'プラン未取得')
@@ -3849,7 +4757,7 @@ app.addEventListener('change',e=>{
          return {...l,...actual}
        })
        step(16)
-     }else if(n===25)await save(db=>db.savedPlans.push(lines),50)
+     }else if(n===25){await msSubmit25(d)}
      if(n===35)await save(db=>{
        const qty=num(d.qty,1),unit=num(d.unit),paid=num(d.paid)
        check(paid<=num(qty*unit),'内金が総額を超えています')

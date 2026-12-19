@@ -1713,3 +1713,352 @@ header.bkHead h1{font-size:15.5px;font-weight:800;letter-spacing:-.01em;line-hei
   .sdpage .sdCfmCols,.sdpage .sdCfmRow{grid-template-columns:26px minmax(0,1fr) 50px 52px 54px}
   .sdpage .sdStepT b{font-size:8.5px}
 }
+/* ===== MULTI STORE SELL (cm=20..25) : ideal design ===== */
+.mspage{padding-top:0;padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+.mspage .msForm label:not([class]){display:block;margin:0;font-size:inherit;font-weight:inherit}
+.mspage .msForm input,.mspage .msForm select{margin:0;display:block;min-width:0}
+.mspage .msHead{min-height:164px}
+.mspage .msHead h1{font-size:clamp(28px,8vw,36px)}
+.mspage .gain{color:#00875a}
+.mspage .loss{color:#c53032}
+
+/* stepper (6) */
+.mspage .msSteps{list-style:none;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0;margin:0 0 12px;padding:4px 0 9px;border-bottom:1px solid #e6d9be}
+.mspage .msStep{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;min-width:0;color:#7c7362}
+.mspage .msStepNo{width:24px;height:24px;border-radius:50%;border:1.4px solid #b9ae99;display:grid;place-items:center;font-style:normal;font-size:10px;font-weight:800;color:#5d5445;background:#fffaf0;line-height:1}
+.mspage .msStepNo svg{width:11px;height:11px}
+.mspage .msStepT{display:block;min-width:0;line-height:1.15}
+.mspage .msStepT b{display:block;font-size:7.4px;font-weight:800;white-space:nowrap;letter-spacing:-.03em;color:#5d5445}
+.mspage .msStepT small{display:block;font-size:5.8px;font-weight:700;letter-spacing:.03em;color:#9b917c;margin-top:1px;white-space:nowrap}
+.mspage .msStep.done .msStepNo{background:#e9dcff;border-color:#7c3aed;color:#5b21b6}
+.mspage .msStep.done .msStepT b{color:#5b21b6}
+.mspage .msStep.cur .msStepNo{background:linear-gradient(125deg,#8b5cf6,#5b21b6);border-color:transparent;color:#fff;box-shadow:0 4px 10px #6627de44}
+.mspage .msStep.cur .msStepT b{color:#14111b}
+
+/* badges */
+.mspage .msBadge{display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:8.5px;font-weight:800;border-radius:999px;padding:2px 8px;line-height:1.3;white-space:nowrap;letter-spacing:.01em}
+.mspage .msBadge.tiny{font-size:6.8px;padding:1px 5px}
+.mspage .msBadge.ok{background:linear-gradient(125deg,#8b5cf6,#5b21b6);color:#fff}
+.mspage .msBadge.ref{background:#f1ece0;border:1px solid #b9ae99;color:#5d5445}
+.mspage .msBadge.none{background:#f3efe6;border:1px dashed #c2b69f;color:#7c7362}
+.mspage .msBadge.warn{background:#fdf1d6;border:1px solid #e2b84a;color:#8a5a00}
+
+/* STEP1 */
+.mspage .msToggle2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 9px}
+.mspage .msToggle{position:relative;text-align:left;border:1.5px solid #e0d3b8!important;border-radius:14px;background:#fffdf8!important;color:#14111b!important;padding:10px 10px 9px!important;line-height:1.3;min-height:62px}
+.mspage .msToggle b{display:block;font-size:12.5px;font-weight:800}
+.mspage .msToggle small{display:block;font-size:9px;color:#6d6455;font-weight:600;margin-top:3px}
+.mspage .msToggle.on{background:#efe7ff!important;border-color:#7c3aed!important;box-shadow:0 4px 12px #6627de24}
+.mspage .msTick{position:absolute;right:8px;top:8px;width:18px;height:18px;border-radius:50%;background:linear-gradient(125deg,#8b5cf6,#5b21b6);color:#fff;display:grid;place-items:center}
+.mspage .msTick svg{width:11px;height:11px}
+.mspage .msSearchRow{display:flex;gap:7px;align-items:center;margin-bottom:8px;min-width:0}
+.mspage .msSearchRow .sdSearch{flex:1;margin:0;min-width:0;max-width:calc(100% - 70px);overflow:hidden}
+.mspage .msSearchRow .sdSearch input{width:100%;min-width:0;flex:1}
+.mspage .msSearchBtn{border:none!important;background:linear-gradient(125deg,#8b5cf6,#5b21b6)!important;color:#fff!important;border-radius:10px;font-size:12px;font-weight:800;padding:0 18px;height:42px;flex:none;min-height:0}
+.mspage .sdChips{max-width:100%}
+.mspage .msChips{margin-bottom:8px}
+.mspage .sdChip.msChipOn.active{background:#14111b!important;border-color:#14111b!important;color:#fff!important}
+.mspage .msRow{display:flex;align-items:center;gap:7px;border:1px solid #e5d8be;border-radius:14px;background:#fffdf8;padding:8px 8px;margin:0 0 8px;box-shadow:0 3px 8px #5740000a}
+.mspage .msRow.on{background:#efe7ff;border:1.5px solid #7c3aed;box-shadow:0 4px 12px #6627de24}
+.mspage .msRow[hidden]{display:none}
+.mspage .msChk{flex:none;width:22px;height:22px;border-radius:6px;border:1.6px solid #8f8068;background:#fffdf8;display:grid;place-items:center;padding:0!important;min-height:0;color:#fff}
+.mspage .msChk svg{width:12px;height:12px}
+.mspage .msChk.on{background:#7c3aed;border-color:#7c3aed}
+.mspage .msRowMain{flex:1;min-width:0}
+.mspage .msRowTitle{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.mspage .msRowTitle .sdRowName{flex:none;max-width:100%;font-size:13.5px}
+.mspage .msRowSelTag{font-size:8.5px;font-weight:800;color:#6d28d9;margin-left:auto;white-space:nowrap}
+.mspage .msRowMain .sdRowSub{margin-top:1px}
+.mspage .sdRowSub2{display:block;font-size:9px;color:#5d5445;font-weight:600;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mspage .msStockBadge{display:inline-block;margin-top:3px;background:#f3ecdd;border-radius:6px;padding:2px 6px;font-size:8.5px;font-weight:800;color:#3f3a33}
+.mspage .msRowRight{flex:none;width:86px;display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.mspage .msRowRight small{font-size:7.6px;text-align:right;line-height:1.2}
+.mspage .msStepper{display:flex;align-items:center;gap:3px}
+.mspage .msStepper button{width:24px;height:24px;border-radius:50%;border:1px solid #cbbd9f!important;background:#fffdf8!important;color:#14111b!important;font-size:14px;font-weight:700;display:grid;place-items:center;padding:0!important;min-height:0;line-height:1}
+.mspage .msStepper b{min-width:18px;text-align:center;font-size:17px;font-weight:900;line-height:1}
+.mspage .msStepper.sm button{width:22px;height:22px;font-size:13px}
+.mspage .msStepper.sm b{font-size:14px;min-width:14px}
+.mspage .msBar{display:block;width:100%;height:5px;border-radius:4px;background:#efe6d3;overflow:hidden}
+.mspage .msBar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,#8b5cf6,#5b21b6)}
+.mspage .msSelBlack{background:radial-gradient(ellipse at top right,#31264a,transparent 64%),#111018;border-radius:16px;color:#fff;padding:12px 13px 12px;margin:2px 0 8px}
+.mspage .msSelBlackTop{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mspage .msSelBlackTop b{display:block;font-size:14px;font-weight:800}
+.mspage .msSelBlackTop small{display:block;font-size:8.5px;color:#cfc9db;margin-top:2px}
+.mspage .msSelCounts{display:flex;align-items:baseline;gap:4px;flex:none}
+.mspage .msSelCounts b{font-size:24px;font-weight:900;line-height:1}
+.mspage .msSelCounts b:last-of-type{color:#c4b5fd;margin-left:8px}
+.mspage .msSelCounts small{font-size:9px;color:#e4e0ec;margin:0}
+.mspage .msSelNext{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #ffffff26;margin-top:10px;padding-top:9px}
+.mspage .msSelNext span{font-size:10px;color:#cfc9db}
+.mspage .msSelNext b{font-size:15px;font-weight:900;letter-spacing:.01em}
+.mspage .msNote{margin:6px 0 10px;font-size:8.6px;line-height:1.6;color:#5d5445;font-weight:600}
+.mspage .msFoot{margin-top:4px}
+.mspage .msCtaFull{width:100%;flex:none!important;font-size:14.5px;font-weight:900;min-height:48px;border-radius:26px}
+.mspage .msEmptyBox{background:#fffdf8;border:1px solid #e5d8be;border-radius:14px;padding:16px;text-align:center}
+.mspage .msEmptyBox p{font-size:11px;color:#5d5445;margin:6px 0 10px}
+.mspage .sdPurpleBtn{display:block;text-align:center;border-radius:22px;background:linear-gradient(125deg,#8b5cf6,#5b21b6);color:#fff;font-weight:800;padding:11px;margin:6px 0}
+.mspage .msManualPanel{background:#fffdf8;border:1px solid #e5d8be;border-radius:14px;padding:10px;margin-bottom:8px}
+.mspage .msField span{display:block;font-size:9px;font-weight:700;color:#5d5445;margin-bottom:3px}
+.mspage .msField input{width:100%;border:1px solid #d9cbb0;border-radius:9px;padding:8px 9px;font-size:13px;background:#fffdf8}
+.mspage .msTwoCol{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:7px}
+.mspage .msAddManual{display:block;width:100%;margin-top:9px!important;border:none!important;border-radius:10px;background:linear-gradient(125deg,#8b5cf6,#5b21b6)!important;color:#fff!important;font-size:12px;font-weight:800;padding:11px!important}
+.mspage .msManualList{margin-top:8px}
+.mspage .msManualItem{display:flex;align-items:center;gap:7px;padding:6px 0;border-top:1px solid #eee4cf}
+.mspage .msManualMain{flex:1;min-width:0}
+.mspage .msManualMain b{display:block;font-size:12px}
+.mspage .msManualMain small{font-size:8.5px}
+.mspage .msManualDel{width:24px;height:24px;border-radius:50%;border:1px solid #d9cbb0!important;background:#fffdf8!important;color:#14111b!important;padding:0!important;font-size:13px;min-height:0;line-height:1}
+
+/* STEP2 */
+.mspage .msStores{display:grid;gap:8px;margin-bottom:9px}
+.mspage .msStoreCard{position:relative;background:#fffdf8;border:1.5px solid #e0d3b8;border-radius:14px;padding:8px 9px;min-width:0}
+.mspage .msStoreCard.on{background:#efe7ff;border-color:#7c3aed;box-shadow:0 4px 12px #6627de1f}
+.mspage .msStoreLbl{display:flex;align-items:center;gap:4px;font-size:10px;font-weight:800;color:#14111b}
+.mspage .msStoreLbl:before{content:'';display:inline-block;width:9px;height:9px;background:linear-gradient(125deg,#8b5cf6,#5b21b6);border-radius:2px}
+.mspage .msStoreName{width:100%;margin-top:4px!important;border:1px solid #d9cbb0;border-radius:8px;background:#fffdf8;padding:5px 6px!important;font-size:11.5px;font-weight:800;color:#14111b}
+.mspage .msStoreMeta{display:block;margin-top:3px;font-size:8px;font-weight:700;color:#5d5445;line-height:1.35;white-space:normal;overflow-wrap:anywhere;min-height:22px;max-height:22px;overflow:hidden}
+.mspage .msMethodSeg{display:flex;gap:4px;margin-top:5px}
+.mspage .msMethodSeg button{flex:1;border:1px solid #d9cbb0!important;border-radius:999px;background:#fffaf0!important;color:#29232f!important;font-size:8.5px;font-weight:800;padding:3px 2px!important;min-height:0;line-height:1.2}
+.mspage .msMethodSeg button.on{background:#14111b!important;border-color:#14111b!important;color:#fff!important}
+.mspage .msDelStore{position:absolute;right:5px;top:5px;width:18px;height:18px;border-radius:50%;border:1px solid #cbbd9f!important;background:#fffdf8!important;color:#14111b!important;padding:0!important;min-height:0;font-size:11px;line-height:1}
+.mspage .msInfoBar{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#fffdf8;border:1px solid #e5d8be;border-radius:12px;padding:7px 9px;font-size:8.4px;line-height:1.45;color:#5d5445;font-weight:600}
+.mspage .msAddStore{flex:none;border:none!important;border-radius:999px;background:linear-gradient(125deg,#8b5cf6,#5b21b6)!important;color:#fff!important;font-size:8.6px;font-weight:800;padding:6px 10px!important;min-height:0;line-height:1.2;white-space:nowrap}
+.mspage .msAllocCard{background:#fffdf8;border:1px solid #e5d8be;border-radius:14px;padding:8px 9px;margin-bottom:9px;box-shadow:0 3px 10px #5740000d}
+.mspage .msAllocCard.done{border-color:#c9b6f5}
+.mspage .msAllocHead{display:flex;align-items:center;gap:7px}
+.mspage .msAllocName{flex:1;min-width:0}
+.mspage .msAllocTitle{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.mspage .msAllocTitle .sdRowName{font-size:13px;white-space:normal;overflow:visible}
+.mspage .msAllocState{flex:none;text-align:right;max-width:112px}
+.mspage .msDoneTag{display:inline-block;background:linear-gradient(125deg,#8b5cf6,#5b21b6);color:#fff;font-size:8px;font-weight:800;border-radius:999px;padding:3px 8px;white-space:nowrap;line-height:1.2}
+.mspage .msDoneTag.off{background:#efe6d3;color:#6d6455}
+.mspage .msAllocState small{font-size:8px;white-space:nowrap;margin-top:2px;text-align:right}
+.mspage .msAllocGrid{display:grid;gap:6px;margin-top:8px}
+.mspage .msAllocBox{background:#faf6ec;border:1px solid #e5d8be;border-radius:11px;padding:7px 6px;min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:3px}
+.mspage .msAllocBoxTop{display:flex;align-items:center;gap:4px;font-size:9px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#14111b}
+.mspage .msDot{flex:none;display:inline-block;width:8px;height:8px;border-radius:50%;background:#14111b}
+.mspage .msDot.mail{background:transparent;border:1.5px solid #14111b}
+.mspage .msAllocBox .msBadge{align-self:flex-start}
+.mspage .msPriceLbl{font-size:7.6px;font-weight:700;color:#5d5445;margin-top:2px}
+.mspage .msPriceField{display:flex;align-items:center;gap:1px;border:1px solid #d9cbb0;border-radius:8px;background:#fffdf8;padding:0 5px;height:29px;min-width:0}
+.mspage .msPriceField span{font-size:10px;font-weight:700;color:#5d5445;flex:none}
+.mspage .msPriceField input{flex:1;min-width:0;width:100%;border:none!important;background:transparent!important;padding:2px 0!important;font-size:12px;font-weight:800;color:#14111b;text-align:right;height:26px}
+.mspage .msPriceField input::placeholder{color:#a89c84;font-weight:600;font-size:9px}
+.mspage .msAllocBox .msStepper{justify-content:center;margin-top:2px}
+.mspage .msAllocTxt{font-size:7.6px;text-align:center;line-height:1.2;white-space:nowrap}
+.mspage .msSummaryCard{background:#fffdf8;border:1px solid #e5d8be;border-radius:14px;padding:11px 10px 12px;margin-bottom:8px}
+.mspage .msSumCols{display:grid;text-align:center}
+.mspage .msSumCol{padding:0 2px;border-left:1px solid #eee4cf;min-width:0}
+.mspage .msSumCol:first-child{border-left:none}
+.mspage .msSumCol small{font-size:8px;font-weight:800;color:#5d5445;display:flex;flex-direction:column;align-items:center;gap:2px;white-space:nowrap;line-height:1.3}
+.mspage .msSumCol b{display:block;font-size:24px;font-weight:900;line-height:1.15;margin-top:3px}
+.mspage .msSumCol span{font-size:9px;color:#5d5445;font-weight:700}
+.mspage .msSumCol.total b{color:#5b21b6}
+.mspage .msSumBar{display:block;height:8px;border-radius:999px;background:#efe6d3;overflow:hidden;margin:9px 0 9px}
+.mspage .msSumBar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#8b5cf6,#5b21b6)}
+.mspage .msUnalloc{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800;color:#14111b}
+.mspage .msUnalloc b{font-size:19px;font-weight:900;display:flex;align-items:baseline;gap:1px}
+.mspage .msUnalloc em{margin-left:auto;font-style:normal;font-size:8.5px;font-weight:800;color:#6d28d9;white-space:nowrap}
+.mspage .msUnalloc.done em{color:#6d28d9}
+.mspage .msStampBar{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #e5d8be;border-radius:11px;background:#fffdf8;padding:6px 9px;margin:8px 0}
+.mspage .msStampMain{display:flex;align-items:center;gap:5px;min-width:0}
+.mspage .msStampMain small{font-size:7.6px;color:#5d5445;font-weight:700;white-space:nowrap}
+.mspage .msStampMain b{font-size:9px;font-weight:800;color:#14111b;white-space:nowrap}
+.mspage .msFresh{flex:none;border-radius:999px;background:linear-gradient(125deg,#8b5cf6,#5b21b6);color:#fff;font-size:7.6px;font-weight:800;padding:4px 9px;white-space:nowrap}
+.mspage .msFresh.warn{background:#fdf1d6;border:1px solid #e2b84a;color:#8a5a00}
+
+/* STEP3 */
+.mspage .msRouteCard{background:#fffdf8;border:1px solid #e5d8be;border-radius:14px;padding:10px 10px 12px;margin-bottom:9px}
+.mspage .msRouteHead{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:800;margin-bottom:7px}
+.mspage .msRouteHint{font-size:8px;color:#5d5445;font-weight:700}
+.mspage .msRouteStop{display:flex;align-items:center;gap:7px;background:radial-gradient(ellipse at top right,#31264a,transparent 66%),#111018;color:#fff;border-radius:13px;padding:9px 10px;margin-bottom:6px}
+.mspage .msRouteStop.empty{background:#f3ecdd;color:#14111b}
+.mspage .msRouteNo{flex:none;width:22px;height:22px;border-radius:50%;background:#2c2640;color:#fff;font-size:11px;font-weight:900;display:grid;place-items:center}
+.mspage .msRouteStop.empty .msRouteNo{background:#e2d5ba;color:#5d5445}
+.mspage .msRouteMain{flex:1;min-width:0}
+.mspage .msRouteMain b{display:block;font-size:11.5px;font-weight:800;line-height:1.3;overflow-wrap:anywhere}
+.mspage .msRouteMain small{display:block;font-size:8px;color:#cfc9db;margin-top:1px;font-weight:600}
+.mspage .msRouteStop.empty .msRouteMain small{color:#5d5445}
+.mspage .msRouteStop .msBadge{flex:none;font-size:8px;padding:3px 8px}
+.mspage .msRouteStop .msBadge.ok{background:#7c3aed;color:#fff}
+.mspage .msRouteStop .msBadge.ref{background:#fffaf0;border:1px solid #cbbd9f;color:#14111b}
+.mspage .msOrd{display:flex;flex-direction:column;gap:2px;flex:none}
+.mspage .msOrd button{width:20px;height:17px;border-radius:5px;border:1px solid #ffffff55!important;background:#ffffff18!important;color:#fff!important;font-size:8px;padding:0!important;min-height:0;line-height:1;display:grid;place-items:center}
+.mspage .msRouteNote{text-align:center;font-size:9.5px;font-weight:800;color:#6d28d9;margin:2px 0 9px}
+.mspage .msMailStop{display:flex;align-items:center;gap:7px;border:1.3px dashed #b9ae99;border-radius:13px;padding:9px 10px;background:#fffaef;margin-bottom:6px}
+.mspage .msMailStop .msRouteMain b{color:#14111b}
+.mspage .msMailStop .msRouteMain small{color:#5d5445}
+.mspage .msBreakCard{background:#fffdf8;border:1px solid #e5d8be;border-radius:14px;padding:9px 10px;margin-bottom:9px}
+.mspage .msBreakCard.mail{border-style:dashed;background:#fffcf3}
+.mspage .msBreakHead{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:3px}
+.mspage .msBreakShop{flex:1;min-width:0;font-size:11px;font-weight:800;color:#14111b;overflow-wrap:anywhere}
+.mspage .msChangeLink{border:none!important;background:none!important;color:#6d28d9!important;font-size:8.5px;font-weight:800;text-decoration:underline;padding:0!important;min-height:0;line-height:1.2}
+.mspage .msBreakRow{display:flex;align-items:center;gap:7px;padding:7px 0;border-bottom:1px solid #eee4cf}
+.mspage .msBreakName{flex:1;min-width:0}
+.mspage .msBreakName b{display:block;font-size:12px;font-weight:800;line-height:1.3}
+.mspage .msBreakCalc{flex:none;text-align:right}
+.mspage .msBreakCalc b{display:block;font-size:11px;font-weight:800;line-height:1.35;white-space:nowrap}
+.mspage .msBreakCalc .msBadge{margin-top:2px}
+.mspage .msBreakSub{display:flex;justify-content:space-between;align-items:center;padding-top:7px;font-size:10px;font-weight:800;color:#14111b}
+.mspage .msBreakSub b{font-size:18px;font-weight:900}
+.mspage .msGrand{background:radial-gradient(ellipse at top right,#31264a,transparent 64%),#111018;border-radius:15px;color:#fff;padding:11px 13px;margin-bottom:9px}
+.mspage .msGrandRow{display:flex;justify-content:space-between;align-items:center;padding:5px 0;border-bottom:1px solid #ffffff1f;font-size:11px;font-weight:700;color:#e4e0ec}
+.mspage .msGrandRow b{font-size:15px;font-weight:800}
+.mspage .msGrandTotal{display:flex;justify-content:space-between;align-items:flex-end;gap:8px;padding-top:8px}
+.mspage .msGrandTotal span{font-size:11px;font-weight:800}
+.mspage .msGrandTotal span small{display:block;font-size:7px;letter-spacing:.12em;color:#b9b3c6;margin-top:2px}
+.mspage .msGrandTotal b{font-size:25px;font-weight:900;line-height:1;letter-spacing:-.01em;white-space:nowrap;text-align:right}
+.mspage .msGrandTotal b small{display:block;font-size:8px;color:#ffd27a;margin-top:2px}
+.mspage .msLegend{margin-bottom:9px}
+
+/* STEP4 */
+.mspage .msExpTabs{display:grid;gap:7px;margin-bottom:10px}
+.mspage .msExpTab{text-align:left;background:#fffdf8!important;border:1.5px solid #e0d3b8!important;border-radius:12px;padding:8px 9px!important;min-width:0;color:#14111b!important}
+.mspage .msExpTab b{display:block;font-size:11px;font-weight:800;line-height:1.3}
+.mspage .msExpTab small{display:block;font-size:7px;font-weight:700;letter-spacing:.06em;color:#6d6455;margin-top:2px}
+.mspage .msTabState{display:inline-block;font-style:normal;font-size:7.6px;font-weight:800;border-radius:999px;padding:2px 7px;margin-top:4px}
+.mspage .msTabState.ok{background:#efe7ff;color:#5b21b6}
+.mspage .msTabState.warn{background:#fdf1d6;color:#8a5a00}
+.mspage .msExpPanel{padding:2px 11px 11px}
+.mspage .msExpRow{display:flex;align-items:center;gap:6px;padding:7px 0;border-bottom:1px solid #eee4cf}
+.mspage .msExpRow:last-of-type{border-bottom:none}
+.mspage .msExpIco{flex:none;width:26px;height:26px;border-radius:8px;background:#f1e9ff;color:#5b21b6;display:grid;place-items:center}
+.mspage .msExpLbl{flex:1;min-width:0}
+.mspage .msExpLbl b{display:block;font-size:10.5px;font-weight:800;line-height:1.3}
+.mspage .msExpLbl small{display:block;font-size:6.4px;letter-spacing:.08em;color:#8b7f69;font-weight:700;margin-top:1px}
+.mspage .msExpField{flex:none;width:88px}
+.mspage .msExpField input{width:100%;height:30px;border:1px solid #d9cbb0;border-radius:9px;background:#fffdf8;padding:4px 8px!important;font-size:12.5px;font-weight:800;text-align:right;color:#14111b}
+.mspage .msExpField input::placeholder{color:#a89c84;font-weight:600;font-size:9px}
+.mspage .msExpRow .msBadge{flex:none;min-width:44px;font-size:7.6px;padding:3px 5px}
+.mspage .msExpStatic{flex:none;width:88px;height:30px;border:1px dashed #cbbd9f;border-radius:9px;background:#faf6ec;display:flex;align-items:center;justify-content:flex-end;padding:0 8px;font-size:12px;font-weight:800}
+.mspage .msExpTotalBox{display:flex;justify-content:space-between;align-items:center;gap:8px;background:radial-gradient(ellipse at top right,#31264a,transparent 64%),#111018;color:#fff;border-radius:12px;padding:10px 12px;margin-top:8px}
+.mspage .msExpTotalBox b{display:block;font-size:12px;font-weight:800}
+.mspage .msExpTotalBox small{display:block;font-size:8px;color:#cfc9db;margin-top:2px}
+.mspage .msExpTotalVal{display:flex;align-items:center;gap:6px}
+.mspage .msExpTotalVal b{font-size:25px;font-weight:900;line-height:1}
+.mspage .msExpTotalVal .msBadge{font-size:8px}
+.mspage .msExpNote{background:#f1ecff;border:1px solid #ddd0ff;border-radius:13px;padding:9px 11px;margin:2px 0 10px}
+.mspage .msExpNote b{display:block;font-size:11px;font-weight:800;color:#14111b;margin-bottom:4px}
+.mspage .msExpNote div{display:flex;align-items:flex-start;gap:6px;margin:3px 0}
+.mspage .msExpNote .msBadge{flex:none;min-width:40px}
+.mspage .msExpNote span{font-size:8.6px;line-height:1.5;color:#3f3a33;font-weight:600}
+.mspage .msExpBottom{background:#fffdf8;border:1px solid #e5d8be;border-radius:14px;padding:10px;margin-bottom:8px}
+.mspage .msExpBottomCols{display:grid;gap:4px;text-align:center}
+.mspage .msExpBottomCol{min-width:0;padding:0 3px;border-left:1px solid #eee4cf}
+.mspage .msExpBottomCol:first-child{border-left:none}
+.mspage .msExpBottomCol small{font-size:7.4px;font-weight:800;color:#5d5445;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mspage .msExpBottomCol b{display:block;font-size:20px;font-weight:900;line-height:1.2;margin-top:2px}
+.mspage .msExpSumState{display:block;font-style:normal;font-size:8.5px;font-weight:800;color:#5b21b6}
+.mspage .msExpSumState.warn{color:#a56a00}
+.mspage .msExpBottomTotal{border-top:1px solid #eee4cf;margin-top:8px;padding-top:7px;text-align:right}
+.mspage .msExpBottomTotal b{display:block;font-size:22px;font-weight:900;color:#5b21b6;line-height:1.2}
+.mspage .msExpBottomTotal small{font-size:8px}
+
+/* STEP5 */
+.mspage .msProfitHero{background:radial-gradient(ellipse at top right,#31264a,transparent 64%),#111018;border-radius:16px;color:#fff;padding:13px 13px 12px;margin-bottom:10px}
+.mspage .msHeroGrid{display:grid;grid-template-columns:1fr 1fr;gap:11px 9px}
+.mspage .msHeroCell small{display:block;font-size:8.6px;font-weight:700;color:#cfc9db;line-height:1.3}
+.mspage .msHeroCell b{display:block;font-size:23px;font-weight:900;line-height:1.15;margin:2px 0 1px;white-space:nowrap}
+.mspage .msHeroCell b.msNetVal{color:#c4b5fd}
+.mspage .msHeroCell em{display:block;font-style:normal;font-size:7.6px;color:#b9b3c6;font-weight:600;line-height:1.35}
+.mspage .msPlus{font-style:normal;font-size:10px;color:#ffd27a;font-weight:800}
+.mspage .msHeroProfit{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #ffffff26;margin-top:11px;padding-top:10px}
+.mspage .msHeroProfit small{display:block;font-size:9px;font-weight:800;color:#e4e0ec;line-height:1.45}
+.mspage .msHeroProfit b{font-size:30px;font-weight:900;line-height:1;white-space:nowrap}
+.mspage .msHeroProfit b.gain{color:#33d69f}
+.mspage .msHeroProfit b.loss{color:#ff8585}
+.mspage .msStoreProfit{background:#fffdf8;border:1px solid #e5d8be;border-radius:14px;padding:4px 11px 10px;margin-bottom:9px}
+.mspage .msSpRow{display:flex;align-items:center;gap:7px;padding:9px 0;border-bottom:1px solid #eee4cf}
+.mspage .msSpMain{flex:1;min-width:0}
+.mspage .msSpMain b{display:block;font-size:10.5px;font-weight:800;line-height:1.35}
+.mspage .msSpLetter{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:#14111b;color:#fff;font-size:8px;margin-right:2px}
+.mspage .msSpMain .msBadge{margin:2px 0}
+.mspage .msSpMain small{font-size:8px;line-height:1.45;color:#5d5445;font-weight:600}
+.mspage .msSpAmt{flex:none;text-align:right}
+.mspage .msSpAmt b{display:block;font-size:16px;font-weight:900;line-height:1.1;white-space:nowrap}
+.mspage .msSpAmt small{font-size:7.6px;text-align:right}
+.mspage .msFinalProfit{display:flex;justify-content:space-between;align-items:center;gap:6px;padding-top:9px;font-size:10px;font-weight:800}
+.mspage .msFinalProfit b{font-size:10px;font-weight:800;text-align:right}
+.mspage .msLotCard{background:#fffdf8;border:1px solid #e5d8be;border-radius:14px;padding:4px 11px 10px;margin-bottom:9px}
+.mspage .msLotRow{display:flex;align-items:center;gap:7px;padding:8px 0;border-bottom:1px solid #eee4cf}
+.mspage .msLotMain{flex:1;min-width:0}
+.mspage .msLotMain b{display:block;font-size:11px;font-weight:800;line-height:1.3}
+.mspage .msLotMain b .sdRar{display:inline;font-style:normal;font-size:9px;font-weight:800}
+.mspage .msLotMain small{display:block;font-size:8px;line-height:1.4;color:#5d5445;font-weight:600}
+.mspage .msLotMain small.msLotSub{font-size:8.4px;color:#3f3a33}
+.mspage .msLotAmt{flex:none;text-align:right}
+.mspage .msLotAmt b{font-size:12px;font-weight:800;white-space:nowrap}
+.mspage .msLotFoot{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:8px;font-size:8.6px;font-weight:800}
+.mspage .msLotFoot b{font-size:9px;font-weight:800;text-align:right}
+.mspage .msLotFoot.total b{font-size:14px;font-weight:900}
+.mspage .msConfirmNote{background:#f1ecff;border:1px solid #ddd0ff;border-radius:13px;padding:9px 11px;margin-bottom:8px}
+.mspage .msConfirmNote b{display:block;font-size:10px;font-weight:800;margin-bottom:3px}
+.mspage .msConfirmNote p{margin:0;font-size:8.4px;line-height:1.6;color:#3f3a33;font-weight:600}
+
+/* STEP6 */
+.mspage .msVs{display:grid;grid-template-columns:minmax(0,1fr) 54px minmax(0,1fr);gap:3px;align-items:stretch;margin-bottom:9px}
+.mspage .msPlanCard{background:#fffdf8;border:1.5px solid #d9cbb0;border-radius:15px;padding:8px 6px;min-width:0;display:flex;flex-direction:column}
+.mspage .msPlanCard.b{border-color:#7c3aed;box-shadow:0 4px 14px #6627de26}
+.mspage .msPlanTop{display:flex;align-items:center;gap:4px;margin-bottom:5px}
+.mspage .msPlanLet{flex:none;width:18px;height:18px;border-radius:50%;border:1.5px solid #7c3aed;color:#5b21b6;font-size:9px;font-weight:900;display:grid;place-items:center}
+.mspage .msPlanLet.b{background:linear-gradient(125deg,#8b5cf6,#5b21b6);border-color:transparent;color:#fff}
+.mspage .msPlanTop b{font-size:10px;font-weight:900;letter-spacing:.04em}
+.mspage .msPlanStore{display:flex;align-items:flex-start;justify-content:space-between;gap:3px;font-size:8.6px;font-weight:700;line-height:1.35;color:#3f3a33}
+.mspage .msPlanStore span{min-width:0;overflow-wrap:anywhere}
+.mspage .msPlanStore .msBadge{flex:none}
+.mspage .msPlanStoreSub{display:block;font-size:7.2px;line-height:1.35;color:#5d5445;margin-top:2px;min-height:10px;overflow-wrap:anywhere}
+.mspage .msPlanWarn{display:block;font-size:6.8px;font-weight:800;color:#8a5a00;background:#fdf1d6;border-radius:5px;padding:2px 4px;margin:4px 0;line-height:1.35}
+.mspage .msPlanWarn.none{color:#3d6b57;background:#e6f4ee}
+.mspage .msPlanRow{display:flex;justify-content:space-between;align-items:flex-start;gap:2px;padding:4px 0;border-bottom:1px solid #eee4cf;font-size:7.8px;font-weight:700;color:#3f3a33;line-height:1.3}
+.mspage .msPlanRow span{min-width:0}
+.mspage .msPlanRow b{font-size:9.6px;font-weight:800;color:#14111b;text-align:right;white-space:nowrap}
+.mspage .msPlanRow b .msPlanPlus{display:block;font-style:normal;font-size:6.8px;color:#a56a00;font-weight:800}
+.mspage .msPlanRow.net{background:#f3edff;border-radius:6px;padding:4px 3px;border-bottom:none;margin:2px 0}
+.mspage .msPlanRow.net b{color:#14111b;font-size:10.4px}
+.mspage .msPlanProfit{background:#e6f4ee;border-radius:9px;padding:6px 5px;margin-top:5px;text-align:center}
+.mspage .msPlanProfit small{display:block;font-size:7.4px;font-weight:800;color:#14111b}
+.mspage .msPlanProfit b{display:block;font-size:17px;font-weight:900;line-height:1.15;margin:1px 0}
+.mspage .msPlanProfit em{display:block;font-style:normal;font-size:6.8px;font-weight:700;color:#5d5445;line-height:1.35}
+.mspage .msVsMid{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:0}
+.mspage .msVsCircle{flex:none;width:28px;height:28px;border-radius:50%;background:#14111b;color:#fff;font-size:10px;font-weight:900;display:grid;place-items:center;letter-spacing:.02em}
+.mspage .msVsDiff{text-align:center;border:1px solid #ddd0ff;background:#f5efff;border-radius:8px;padding:4px 2px;width:100%}
+.mspage .msVsDiff small{display:block;font-size:6.4px;font-weight:800;color:#5d5445;line-height:1.3}
+.mspage .msVsDiff b{display:block;font-size:9px;font-weight:900;color:#14111b;line-height:1.3;white-space:nowrap}
+.mspage .msVsDiff em{display:block;font-style:normal;font-size:6.6px;font-weight:800;color:#6d28d9;line-height:1.3}
+.mspage .msDiffTable{background:#fffdf8;border:1px solid #e5d8be;border-radius:14px;padding:4px 9px 8px;margin-bottom:9px}
+.mspage .msDtRow{display:grid;grid-template-columns:1.05fr 1fr 1fr 1.05fr;gap:2px;align-items:center;padding:6px 0;border-bottom:1px solid #eee4cf;font-size:8px;font-weight:700;color:#3f3a33}
+.mspage .msDtRow:last-child{border-bottom:none}
+.mspage .msDtRow span{font-weight:800;color:#14111b;font-size:8.4px;line-height:1.3}
+.mspage .msDtRow b{font-size:8.8px;font-weight:800;color:#14111b;text-align:right;line-height:1.3;overflow-wrap:anywhere}
+.mspage .msDtRow b small{display:block;font-size:6.6px;color:#6d6455;font-weight:700}
+.mspage .msDtRow.head{border-bottom:1.5px solid #14111b;padding-top:7px}
+.mspage .msDtRow.head b{font-size:9px;font-weight:900}
+.mspage .msDtRow b.diff{color:#5b21b6}
+.mspage .msDtRow.net{background:#f3edff;border-radius:8px;padding:6px 4px;margin:2px 0;border-bottom:none}
+.mspage .msDtRow.profit{background:#e6f4ee;border-radius:8px;padding:6px 4px;margin-top:2px}
+.mspage .msDtRow .msBadge{display:inline-block;margin-left:2px;vertical-align:middle}
+.mspage .msSaveBtns{display:flex;gap:7px;margin-bottom:9px}
+.mspage .msSaveBtn{flex:1;min-height:42px;border-radius:11px!important;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:4px;padding:8px 4px!important;line-height:1.2}
+.mspage .msSaveBtn svg{width:14px;height:14px;flex:none}
+.mspage .msSaveBtn.a{border:1.5px solid #7c3aed!important;background:#fffdf8!important;color:#5b21b6!important}
+.mspage .msSaveBtn.b{border:none!important;background:linear-gradient(125deg,#8b5cf6,#5b21b6)!important;color:#fff!important}
+.mspage .msSaveBtn.done{opacity:.92;box-shadow:0 3px 10px #6627de33}
+.mspage .msSellBox{display:flex;align-items:center;gap:8px;background:#fffdf8;border:1px solid #e5d8be;border-radius:13px;padding:9px 10px;margin-bottom:8px}
+.mspage .msSellBox p{flex:1;margin:0;font-size:7.8px;line-height:1.6;color:#3f3a33;font-weight:600}
+.mspage .msSellBox button{flex:none;border:1.5px solid #7c3aed!important;border-radius:10px;background:#fffdf8!important;color:#5b21b6!important;font-size:10px;font-weight:900;padding:7px 8px!important;line-height:1.3;min-height:0}
+.mspage .msSellBox button small{display:block;font-size:6.6px;letter-spacing:.04em;font-weight:800;margin:0}
+.mspage .msSavedList{background:#fffdf8;border:1px solid #e5d8be;border-radius:14px;padding:8px 11px;margin-bottom:8px}
+.mspage .msSavedList h3{margin:0 0 4px;font-size:11px;font-weight:800}
+.mspage .msSavedList h3 small{display:inline;font-size:7px;letter-spacing:.1em;color:#8b7f69;margin-left:4px}
+.mspage .msSavedRow{display:flex;align-items:center;gap:6px;padding:6px 0;border-top:1px solid #eee4cf}
+.mspage .msSavedRow>div{flex:1;min-width:0}
+.mspage .msSavedRow b{display:block;font-size:9.6px;font-weight:800}
+.mspage .msSavedRow b small{display:inline;font-size:7.6px;font-weight:700;color:#5d5445}
+.mspage .msSavedRow small{font-size:8px;line-height:1.4}
+.mspage .msPlanDel{flex:none;width:28px;height:28px;border-radius:9px;border:1px solid #e3c7c7!important;background:#fff6f6!important;color:#c53032!important;display:grid;place-items:center;padding:0!important;min-height:0}
+.mspage .msPlanDel svg{width:14px;height:14px}
+@media(max-width:350px){
+  .mspage .msStepT b{font-size:6.6px}
+  .mspage .msPlanRow b{font-size:8.6px}
+  .mspage .msPlanProfit b{font-size:15px}
+}
