@@ -2062,3 +2062,258 @@ header.bkHead h1{font-size:15.5px;font-weight:800;letter-spacing:-.01em;line-hei
   .mspage .msPlanRow b{font-size:8.6px}
   .mspage .msPlanProfit b{font-size:15px}
 }
+/* ===== SELL MANAGEMENT (cm=50) / SELL HISTORY (cm=26/27/28) : ideal design ===== */
+.shpage{padding-top:0;padding-bottom:calc(150px + env(safe-area-inset-bottom));overflow-wrap:anywhere}
+.shpage .gain{color:#00875a}
+.shpage .loss{color:#c53032}
+.shpage .off{color:#8b8170}
+.shpage .shHead{margin:-12px -13px 12px;padding:12px 14px 18px;min-height:158px}
+.shpage .shHead .sdHeadMain{align-items:flex-start}
+.shpage .shHead h1{font-size:clamp(29px,8.2vw,36px);line-height:1.08;letter-spacing:.005em}
+.shpage .shHead .sdHeadEn{margin-top:6px;white-space:normal;line-height:1.5}
+.shpage .shHead .sdHeadSub{margin-top:8px}
+.shpage .shSide{flex:none;position:relative;text-align:left;padding-left:10px;border-left:1px solid #ffffff40;width:88px;min-width:88px;max-width:88px;display:flex;flex-direction:column;align-items:flex-start}
+.shpage .shSide small{display:block;font-size:8px;font-weight:800;letter-spacing:.2em;color:#ded9ea;line-height:1.1}
+.shpage .shSide strong{display:block;font-size:26px;font-weight:900;color:#fff;line-height:1.15;margin-top:3px;letter-spacing:.01em;white-space:nowrap}
+.shpage .shSide em{display:block;font-style:normal;font-size:9.5px;font-weight:800;color:#fff;margin-top:4px;line-height:1.25;white-space:nowrap}
+.shpage .shSide span{display:block;font-size:6.5px;font-weight:700;letter-spacing:.18em;color:#cfc9db;margin-top:6px;line-height:1}
+/* section heading */
+.shpage .shSecHead{display:flex;align-items:center;gap:8px;margin:14px 0 9px;min-width:0}
+.shpage .shSecNo{flex:none;font:900 30px/0.9 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:-.04em;color:#14111b}
+.shpage .shSecMid{flex:none;min-width:0}
+.shpage .shSecMid b{display:block;font-size:16.5px;font-weight:800;color:#14111b;line-height:1.2;white-space:nowrap}
+.shpage .shSecMid small{display:block;font-size:6.8px;font-weight:800;letter-spacing:.14em;color:#6d6455;line-height:1.2;margin-top:2px}
+.shpage .shSecRight{flex:1;min-width:0;text-align:right;font-size:8.8px;font-weight:700;color:#6d6455;border-top:1px solid #d9cbb0;padding-top:3px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shpage .shSmallNote{font-size:8.8px;line-height:1.55;color:#6d6455;margin:4px 2px 9px}
+.shpage .shIco{display:inline-grid;place-items:center;flex:none;color:#77694f}
+.shpage .shIco svg{width:11px;height:11px}
+.shpage .shPurple{color:#6d28d9}
+/* generic thumb extra sizes */
+.shpage .sdThumb.shrow{width:44px;height:58px;flex:none}
+.shpage .sdThumb.shitem{width:38px;height:50px;flex:none}
+.shpage .sdThumb.shtx{width:56px;height:76px;flex:none}
+.shpage .sdThumb .art{width:100%;height:100%;display:grid;place-items:center;font-size:8px}
+/* page 50 */
+.shpage .shSumGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 4px}
+.shpage .shSumCard{background:radial-gradient(ellipse at top right,#33264d,transparent 70%),#111018;border-radius:16px;color:#fff;padding:11px 12px;min-height:92px;display:flex;flex-direction:column;justify-content:space-between;min-width:0;overflow:hidden}
+.shpage .shSumCard small{display:block;font-size:9.5px;font-weight:700;color:#c4b5fd;line-height:1.35;min-height:26px;letter-spacing:.01em}
+.shpage .shSumCard b{display:block;font-size:21px;font-weight:900;line-height:1.2;margin:3px 0 2px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shpage .shSumCard b.gain{color:#34d399}
+.shpage .shSumCard b.loss{color:#f87171}
+.shpage .shSumCard em{display:block;font-style:normal;font-size:8.3px;color:#c9c3d9;font-weight:600;line-height:1.4}
+.shpage .shPlus{font-style:normal;font-size:8px;color:#fbbf24;margin-left:2px}
+.shpage .shMenuList{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.shpage .shMenu{display:flex;align-items:center;gap:8px;background:#fffdf8;border:1px solid #e6d9be;border-radius:16px;padding:12px 11px;text-decoration:none;color:inherit;box-shadow:0 3px 10px #5740000a;min-width:0}
+.shpage .shMenuNo{flex:none;width:44px;text-align:center;font:900 27px/1 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:-.03em;color:#cdbdfb}
+.shpage .shMenuMain{flex:1;min-width:0;display:block}
+.shpage .shMenuMain b{display:block;font-size:14.5px;font-weight:800;color:#14111b;line-height:1.25}
+.shpage .shMenuMain small{display:block;font-size:9.3px;font-weight:600;color:#6d6455;line-height:1.45;margin-top:2px}
+.shpage .shMenuArrow{flex:none;width:32px;height:32px;border-radius:50%;background:linear-gradient(125deg,#8b5cf6,#5b21b6);color:#fff;display:grid;place-items:center;font-size:18px;font-weight:700;line-height:1;box-shadow:0 4px 10px #6627de38}
+.shpage .shProgCard{background:#fffdf8;border:1px solid #e6d9be;border-radius:16px;padding:0 12px;box-shadow:0 4px 12px #57400009;margin-bottom:8px}
+.shpage .shProgRow{display:flex;align-items:center;gap:9px;padding:11px 0;border-bottom:1px solid #eee4cf;text-decoration:none;color:inherit;min-width:0}
+.shpage .shProgRow:last-child{border-bottom:0}
+.shpage .shProgMain{flex:1;min-width:0;display:block}
+.shpage .shProgName{display:block;font-size:13.5px;font-weight:800;color:#14111b;line-height:1.3;overflow-wrap:anywhere}
+.shpage .shProgName .sdRar{vertical-align:1px;margin-left:3px}
+.shpage .shProgSub{display:block;font-size:9.3px;color:#6d6455;font-weight:600;line-height:1.4;margin-top:2px}
+.shpage .shmTag{display:inline-block;background:#f1e6cf;color:#5a4b2a;font-size:8.8px;font-weight:800;border-radius:7px;padding:3px 7px;line-height:1.3;margin-top:4px}
+.shpage .shProgAmt{flex:none;font-size:14px;font-weight:900;color:#14111b;white-space:nowrap;letter-spacing:-.01em}
+.shpage .shProgAmt.gain{color:#00875a}
+.shpage .shProgAmt.off{color:#8b8170;font-size:12px}
+.shpage .shEmptyIn{padding:20px 0;text-align:center;font-size:11.5px;color:#6d6455;margin:0}
+.shpage .shMoreLine{margin:0 0 8px;text-align:right}
+.shpage .shMoreLink{display:inline-block;font-size:10px;font-weight:800;color:#5b21b6;text-decoration:none;padding:2px 0}
+.shpage .shNote{background:#f3efff;border:1px solid #e3d8fb;border-radius:14px;color:#5d5470;padding:11px 12px;font-size:10px;line-height:1.65;margin:0 0 10px}
+.shpage .shNote b{color:#3f3558}
+.shpage .shLinksGrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:4px}
+.shpage .shLinkBtn{display:flex;align-items:center;justify-content:center;border:1.5px solid #7c3aed;border-radius:14px;background:#fffdf8;color:#5b21b6;font-size:12.5px;font-weight:800;padding:11px 6px;text-decoration:none;min-height:44px;text-align:center}
+.shpage .shLinkBtn.primary{background:linear-gradient(125deg,#8b5cf6,#5b21b6);border-color:transparent;color:#fff;letter-spacing:.02em;box-shadow:0 5px 14px #6627de33}
+/* dock */
+.shpage .shDock{position:fixed;left:34px;right:0;bottom:calc(55px + env(safe-area-inset-bottom));z-index:5;padding:8px 12px 9px;background:linear-gradient(180deg,#faf5e7ee,#faf5e7);border-top:1px solid #e6d9be;display:flex;gap:8px;align-items:center}
+.shpage .shDock .sdCta,.shpage .shCta{flex:1;min-height:48px;border-radius:26px!important;font-size:15px;font-weight:900;letter-spacing:.02em;padding:13px 12px!important;gap:4px}
+.shpage .shDock .sdGhostBtn{flex:0 0 auto;border-radius:24px!important;padding:11px 18px!important;font-size:12.5px!important;min-height:46px}
+.shpage .shDock a.sdCta{text-decoration:none}
+.shpage .shBackBtn{flex:0 0 auto}
+/* page 26 filters */
+.shpage .shTabs{display:flex;background:#fffdf8;border:1px solid #e6d9be;border-radius:16px;overflow:hidden;margin:0 0 10px}
+.shpage .shTabs a{flex:1;text-align:center;padding:11px 4px;font-size:14px;font-weight:800;color:#77694f;text-decoration:none}
+.shpage .shTabs a.on{background:linear-gradient(125deg,#8b5cf6,#5b21b6);color:#fff;box-shadow:0 5px 12px #6627de33}
+.shpage form.shSearch{display:flex;align-items:center;gap:6px;margin:0 0 8px}
+.shpage .shSearchIco{display:grid;place-items:center;flex:none;width:34px;height:44px;color:#8b8170;position:absolute;margin-left:2px;pointer-events:none;z-index:1}
+.shpage .shSearchIco svg{width:16px;height:16px}
+.shpage form.shSearch input[type=search]{flex:1;min-width:0;height:44px;border:1px solid #d9cbb0;border-radius:12px;background:#fffdf8;padding:0 10px 0 34px!important;font-size:13px;color:#14111b;margin:0}
+.shpage .shSearchBtn{flex:none;height:44px;border:none!important;border-radius:12px;background:linear-gradient(125deg,#8b5cf6,#5b21b6)!important;color:#fff!important;font-size:12.5px;font-weight:800;padding:0 16px!important;min-height:0;box-shadow:0 4px 10px #6627de33}
+.shpage .shFilters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 8px}
+.shpage .shSel{display:flex;align-items:center;gap:0;background:#f3eeff;border:1.5px solid #8b5cf6;border-radius:12px;padding:0 8px;height:44px;min-width:0}
+.shpage .shSel span{font-size:11px;font-weight:800;color:#5b21b6;white-space:nowrap;flex:none}
+.shpage .shSel select{flex:1;min-width:0;border:none!important;background:transparent!important;font-size:11.5px;font-weight:800;color:#5b21b6;padding:0 2px!important;appearance:none;-webkit-appearance:none;box-shadow:none;height:42px;text-overflow:ellipsis;margin:0}
+.shpage .shSel:after{content:'⌄';flex:none;font-size:12px;font-weight:800;color:#5b21b6;margin-left:2px;margin-top:-4px}
+.shpage .shSelFull{grid-column:1/-1}
+.shpage .shChips{display:flex;gap:5px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+.shpage .shChip{flex:none;border:1px solid #d9cbb0!important;border-radius:999px;background:#fffaf0!important;color:#29232f!important;font-size:10.5px;font-weight:800;padding:6px 10px!important;min-height:0;white-space:nowrap}
+.shpage .shChip.on{background:linear-gradient(125deg,#8b5cf6,#5b21b6)!important;border-color:transparent!important;color:#fff!important}
+.shpage .shPeriodHead{display:flex;align-items:center;gap:8px;margin:4px 0 8px}
+.shpage .shPeriodNo{flex:none;font:900 32px/0.9 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:-.04em;color:#14111b}
+.shpage .shPeriodTtl{flex:1;min-width:0}
+.shpage .shPeriodTtl b{display:block;font-size:15.5px;font-weight:800;color:#14111b;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shpage .shPeriodTtl small{display:block;font-size:6.8px;font-weight:800;letter-spacing:.14em;color:#6d6455;margin-top:2px}
+.shpage .shPeriodCount{flex:none;font-size:9.5px;font-weight:700;color:#6d6455;border-top:1px solid #d9cbb0;padding-top:3px;white-space:nowrap;min-width:60px;text-align:right}
+.shpage .shTotalBar{display:grid;grid-template-columns:1.12fr 1fr 1fr;gap:5px;align-items:center;background:radial-gradient(ellipse at top right,#312541,transparent 68%),#100f17;border-radius:16px;padding:11px 12px;color:#fff;margin:0 0 10px;position:relative;overflow:hidden}
+.shpage .shTotalBar:before{content:attr(data-bg);position:absolute;right:-6px;bottom:-16px;font:900 56px/1 -apple-system,sans-serif;letter-spacing:-.02em;color:#ffffff0a;pointer-events:none}
+.shpage .shTotalCell{min-width:0;position:relative;z-index:1}
+.shpage .shTotalCell:nth-child(2){text-align:center}
+.shpage .shTotalCell:nth-child(3){text-align:right}
+.shpage .shTotalCell small{display:block;font-size:8px;font-weight:700;color:#c9c3d9;line-height:1.35;white-space:nowrap}
+.shpage .shTotalCell b{display:block;font-size:15.5px;font-weight:900;line-height:1.3;white-space:nowrap;letter-spacing:-.01em}
+.shpage .shTotalCell b.gain{color:#34d399}
+.shpage .shTotalCell b.loss{color:#f87171}
+.shpage .shListCard{background:#fffdf8;border:1px solid #e6d9be;border-radius:16px;padding:0 11px;box-shadow:0 4px 12px #57400009;margin-bottom:8px}
+.shpage .shListRow{display:flex;align-items:center;gap:8px;padding:12px 0;border-bottom:1px solid #eee4cf;color:inherit;text-decoration:none;min-width:0}
+.shpage .shListRow:last-child{border-bottom:0}
+.shpage .shListMain{flex:1;min-width:0;display:block}
+.shpage .shListTop{display:flex;align-items:center;gap:6px;line-height:1.2}
+.shpage .shDate{font-size:9px;font-weight:700;color:#6d6455;letter-spacing:.01em}
+.shpage .shKindBadge{display:inline-block;border:1px dashed #b9ae99;border-radius:8px;padding:2px 7px;font-size:8px;font-weight:800;color:#5d5445;background:#faf5e7;line-height:1.3}
+.shpage .shListTitle{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:2px;line-height:1.25}
+.shpage .shListTitle b{font-size:13.5px;font-weight:800;color:#14111b;overflow-wrap:anywhere}
+.shpage .shListTitle .sdRar{flex:none}
+.shpage .shListSub{display:block;font-size:9.3px;color:#6d6455;font-weight:600;line-height:1.4;margin-top:1px}
+.shpage .shListFoot{display:flex;align-items:center;gap:6px;margin-top:4px;flex-wrap:wrap}
+.shpage .shShopTag{display:inline-block;background:#f1e6cf;color:#5a4b2a;border-radius:7px;font-size:8.8px;font-weight:800;padding:2px 6px;line-height:1.4;max-width:150px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shpage .shQtyTxt{font-size:9px;font-weight:700;color:#5d5445;white-space:nowrap}
+.shpage .shListRight{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:3px;text-align:right;margin-left:2px}
+.shpage .shProfit{font-size:14.5px;font-weight:900;white-space:nowrap;letter-spacing:-.01em;line-height:1.15}
+.shpage .shProfitLbl{font-size:8px;color:#6d6455;font-weight:700;white-space:nowrap}
+.shpage .shPayBadge{display:inline-block;border-radius:999px;padding:2px 8px;font-size:8.2px;font-weight:800;white-space:nowrap;line-height:1.5;font-style:normal}
+.shpage .shPayBadge.paid{background:#dff3ea;color:#0b6b4a}
+.shpage .shPayBadge.unpaid,.shpage .shPayBadge.partial{background:#fdf1d6;color:#8a5a00}
+.shpage .shPayBadge.assess{background:#f1e6cf;color:#5a4b2a}
+.shpage .shPayBadge.unknown{background:#efece4;color:#6d6455}
+.shpage .shEmpty{background:#fffdf8;border:1px solid #e6d9be;border-radius:16px;padding:24px 14px;text-align:center;font-size:12px;color:#6d6455;margin-bottom:10px;line-height:1.8}
+.shpage .shEmpty a{color:#5b21b6;font-weight:800}
+/* page 28 */
+.shpage .shSpanSeg{display:flex;background:#fffdf8;border:1px solid #e6d9be;border-radius:14px;overflow:hidden;margin:0 0 9px}
+.shpage .shSpanSeg a{flex:1;text-align:center;padding:10px 2px;font-size:12.5px;font-weight:800;color:#77694f;text-decoration:none}
+.shpage .shSpanSeg a.on{background:linear-gradient(125deg,#8b5cf6,#5b21b6);color:#fff}
+.shpage .shPeriodNav{display:flex;align-items:center;justify-content:space-between;background:#fffdf8;border:1px solid #e6d9be;border-radius:14px;padding:5px 8px;margin-bottom:4px}
+.shpage .shPeriodNav>a{flex:none;width:30px;height:34px;display:grid;place-items:center;font-size:20px;font-weight:700;color:#14111b;text-decoration:none;border-radius:8px}
+.shpage .shPeriodMid{display:flex;align-items:center;gap:8px;min-width:0}
+.shpage .shPeriodMid b{font-size:15.5px;font-weight:800;color:#14111b;white-space:nowrap}
+.shpage .shPeriodMid span{display:grid;place-items:center;color:#14111b}
+.shpage .shPeriodMid svg{width:16px;height:16px}
+.shpage .shStatGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 4px}
+.shpage .shStat{background:#fffdf8;border:1px solid #e6d9be;border-radius:16px;padding:10px 12px;min-width:0;box-shadow:0 3px 10px #57400008}
+.shpage .shStat small{display:flex;align-items:center;gap:4px;font-size:9px;font-weight:700;color:#6d6455;line-height:1.3}
+.shpage .shStat b{display:block;font-size:19.5px;font-weight:900;color:#14111b;line-height:1.2;margin-top:4px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shpage .shStat b.shPurple{color:#6d28d9}
+.shpage .shStat em{display:block;font-style:normal;font-size:8px;color:#8b8170;font-weight:600;margin-top:2px;line-height:1.35}
+.shpage .shChartCard{background:#fffdf8;border:1px solid #e6d9be;border-radius:16px;padding:10px 6px 6px;margin-bottom:4px;box-shadow:0 4px 12px #57400009}
+.shpage .shChart{display:flex;align-items:flex-end;justify-content:space-around;gap:4px;height:190px;padding:6px 0 0}
+.shpage .shBarCol{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;text-decoration:none;color:inherit}
+.shpage .shBarVal{font-size:8.8px;font-weight:800;white-space:nowrap;margin-bottom:3px;line-height:1.2}
+.shpage .shBar{width:72%;max-width:34px;border-radius:8px 8px 3px 3px;background:linear-gradient(180deg,#a78bfa,#5b21b6);min-height:7px;display:block}
+.shpage .shBar.loss{background:linear-gradient(180deg,#fca5a5,#dc2626)}
+.shpage .shBarCol.on .shBar{box-shadow:0 0 0 2px #7c3aed55}
+.shpage .shBarLbl{font-size:9.5px;font-weight:700;color:#5d5445;margin-top:5px;white-space:nowrap}
+.shpage .shTitleTable{background:#fffdf8;border:1px solid #e6d9be;border-radius:16px;padding:0 12px;margin-bottom:4px;box-shadow:0 4px 12px #57400009;overflow:hidden}
+.shpage .shTitleRow{display:grid;grid-template-columns:20px minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #eee4cf}
+.shpage .shTitleRow:last-child{border-bottom:0}
+.shpage .shTNo{font-size:10.5px;font-weight:800;color:#14111b}
+.shpage .shTName{font-size:12.5px;font-weight:800;color:#14111b;min-width:0;line-height:1.3}
+.shpage .shTName small{font-size:7.5px;font-weight:600;color:#8b8170;margin-top:1px}
+.shpage .shTCount{font-size:11.5px;font-weight:700;color:#2b2733;text-align:right;white-space:nowrap}
+.shpage .shTProfit{font-size:12.5px;font-weight:900;text-align:right;white-space:nowrap;min-width:62px;letter-spacing:-.01em}
+.shpage .shTitleRow.total{background:#eefaf5;margin:0 -12px;padding:10px 12px;border-bottom:0}
+.shpage .shTitleRow.total .shTName,.shpage .shTitleRow.total .shTCount,.shpage .shTitleRow.total .shTProfit{color:#0b6b4a}
+/* page 27 */
+.shpage .shTxCard{display:flex;gap:9px;background:#fffdf8;border:1px solid #e6d9be;border-radius:16px;padding:12px;margin-bottom:10px;box-shadow:0 4px 12px #57400009;align-items:flex-start}
+.shpage .shTxMain{flex:1;min-width:0;display:block}
+.shpage .shTxTitle{display:flex;align-items:center;gap:5px;flex-wrap:wrap;line-height:1.25}
+.shpage .shTxTitle b{font-size:15px;font-weight:800;color:#14111b}
+.shpage .shTxCount{display:inline-block;background:linear-gradient(125deg,#8b5cf6,#5b21b6);color:#fff;border-radius:6px;font-size:8.8px;font-weight:800;padding:2px 7px;white-space:nowrap}
+.shpage .shTxMeta{font-size:10px;color:#5d5445;font-weight:600;line-height:1.45;margin-top:3px}
+.shpage .shTxTags{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.shpage .shTag{display:inline-block;background:#f1e6cf;color:#5a4b2a;border-radius:6px;font-size:8.5px;font-weight:800;padding:2px 7px;line-height:1.4}
+.shpage .shTxSide{flex:none;max-width:98px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;text-align:right}
+.shpage .shTxSide small{font-size:8.3px;font-weight:700;color:#5d5445;line-height:1.35;white-space:nowrap}
+.shpage .shShopCard{background:#fff;border:1px solid #e6d9be;border-radius:16px;padding:10px 12px 4px;margin-bottom:10px;box-shadow:0 4px 12px #57400008}
+.shpage .shShopCard.mail{border:1.5px dashed #c9b6f5;background:#fffdf8}
+.shpage .shShopHead{display:flex;align-items:center;gap:6px;margin-bottom:2px;min-width:0}
+.shpage .shShopIco{flex:none;font-size:13px;color:#14111b;line-height:1}
+.shpage .shShopHead b{flex:1;min-width:0;font-size:12.5px;font-weight:800;color:#14111b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shpage .shShopHead .shPayBadge{flex:none}
+.shpage .shShopItem{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eee4cf;min-width:0}
+.shpage .shShopItemMain{flex:1;min-width:0;display:block}
+.shpage .shShopItemMain b{display:block;font-size:11px;font-weight:800;color:#14111b;line-height:1.3}
+.shpage .shRarTxt{display:inline;font-style:normal;font-weight:800;font-size:8.6px;color:#5d5445;margin-left:1px}
+.shpage .shShopItemMain small{display:block;font-size:8.8px;color:#6d6455;font-weight:600;line-height:1.4;margin-top:1px}
+.shpage .shShopItemCalc{flex:none;text-align:right}
+.shpage .shShopItemCalc b{display:block;font-size:10.6px;font-weight:800;color:#14111b;white-space:nowrap}
+.shpage .shShopItemCalc small{display:block;font-size:10.6px;font-weight:800;color:#14111b;line-height:1.35}
+.shpage .shCalcRow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eee4cf;font-size:11px;font-weight:700;color:#2b2733;min-width:0}
+.shpage .shCalcRow span{min-width:0}
+.shpage .shCalcRow b{font-size:11.5px;font-weight:900;white-space:nowrap;color:#14111b}
+.shpage .shCalcRow.profit{border-bottom:0;font-size:12px}
+.shpage .shCalcRow.profit b{font-size:16px}
+.shpage .shLotCard{background:#fffdf8;border:1px solid #e6d9be;border-radius:16px;padding:4px 12px;margin-bottom:10px;box-shadow:0 4px 12px #57400008}
+.shpage .shLotLine{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eee4cf;font-size:10px;font-weight:700;line-height:1.45;color:#2b2733;min-width:0}
+.shpage .shLotLine span{min-width:0}
+.shpage .shLotLine b{flex:none;font-size:11px;font-weight:900;white-space:nowrap;color:#14111b}
+.shpage .shLotLine.total{border-bottom:0;font-weight:800}
+.shpage .shDark{background:radial-gradient(ellipse at top right,#33264d,transparent 62%),#111018;border-radius:16px;color:#fff;padding:10px 14px;margin-bottom:10px;position:relative;overflow:hidden}
+.shpage .shDark:before{content:attr(data-bg);position:absolute;right:-4px;bottom:-14px;font:900 72px/1 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:-.04em;color:#ffffff0a;pointer-events:none}
+.shpage .shDarkRow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #ffffff22;font-size:11px;font-weight:600;color:#e4e0ec;position:relative;z-index:1}
+.shpage .shDarkRow span{min-width:0}
+.shpage .shDarkRow b{flex:none;font-size:12px;font-weight:900;color:#fff;white-space:nowrap}
+.shpage .shDarkRow.net b{font-size:19px;color:#c4b5fd;letter-spacing:-.01em}
+.shpage .shDarkProfit{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:10px;position:relative;z-index:1}
+.shpage .shDarkProfit b{display:block;font-size:12px;font-weight:800;color:#fff}
+.shpage .shDarkProfit small{display:block;font-size:8.8px;color:#cfc9db;margin-top:2px;line-height:1.35}
+.shpage .shDarkProfit strong{flex:none;font-size:23px;font-weight:900;white-space:nowrap;letter-spacing:-.01em;color:#fff}
+.shpage .shDark .gain{color:#34d399}
+.shpage .shDark .loss{color:#f87171}
+.shpage .shPayCard{background:#fffdf8;border:1px solid #e6d9be;border-radius:16px;padding:10px 12px;margin-bottom:10px;box-shadow:0 4px 12px #57400008}
+.shpage .shPayHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:2px}
+.shpage .shPayHead b{font-size:13px;font-weight:800;color:#14111b}
+.shpage .shPayLine{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #eee4cf;min-width:0}
+.shpage .shPayLine div{min-width:0}
+.shpage .shPayLine div b{display:block;font-size:11px;font-weight:700;color:#2b2733;line-height:1.4}
+.shpage .shPayLine div small{display:block;font-size:8.8px;color:#6d6455;font-weight:600;line-height:1.4;margin-top:1px}
+.shpage .shPayLine>b{flex:none;font-size:12.5px;font-weight:900;white-space:nowrap;color:#14111b}
+.shpage .shPayLine>b.gain{color:#00875a}
+.shpage .shPayBtn{display:block;width:100%;margin:8px 0 4px!important;border:1.5px solid #7c3aed!important;border-radius:10px;background:#f3eeff!important;color:#5b21b6!important;font-size:11px;font-weight:800;padding:9px!important;min-height:0}
+.shpage .shMemoCard{background:#fffdf8;border:1px solid #e6d9be;border-radius:16px;padding:10px 12px;margin-bottom:8px}
+.shpage .shMemoCard b{display:block;font-size:12.5px;font-weight:800;color:#14111b}
+.shpage .shMemoCard p{margin:4px 0 0;font-size:10.5px;color:#3f3a33;line-height:1.6;font-weight:600}
+.shpage .shProof{margin:0 0 8px}
+.shpage .shProof button{width:100%;border:1px solid #cbbd9f!important;border-radius:12px;background:#fffdf8!important;color:#5b21b6!important;font-size:11px;font-weight:800;padding:10px!important;min-height:0}
+.shpage .shEditActions{display:flex;gap:8px;margin-bottom:8px;align-items:stretch}
+.shpage .shEditBtn{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;border:1.5px solid #7c3aed;border-radius:14px;background:#fffdf8;color:#5b21b6;font-size:12.5px;font-weight:800;padding:11px 6px;text-decoration:none;min-height:46px;text-align:center}
+.shpage .shDelBtn{flex:1;display:flex;align-items:center;justify-content:center;gap:4px;border:1.5px solid #f1b8b8!important;border-radius:14px;background:#fffdf8!important;color:#c53032!important;font-size:12.5px;font-weight:800;padding:11px 6px!important;min-height:46px}
+/* edit form */
+.shpage .shEditForm{display:block}
+.shpage .shEditCard{background:#fffdf8;border:1px solid #e6d9be;border-radius:16px;padding:10px 12px;margin-bottom:10px}
+.shpage .shEditForm label{display:block!important;margin:8px 0!important;font-size:11px;font-weight:700;color:#2b2733}
+.shpage .shEditForm label>span{display:block;font-size:9px;font-weight:700;color:#6d6455;margin-bottom:3px}
+.shpage .shEditForm input,.shpage .shEditForm select{width:100%;border:1px solid #d9cbb0;border-radius:9px;background:#fffdf8;font-size:14px;padding:8px 9px;color:#14111b;margin:0}
+.shpage .shEditBlock{border-top:1px dashed #e0d3b8;margin-top:10px;padding-top:4px}
+.shpage .shEditItem{padding:6px 0 2px}
+.shpage .shEditItem b{display:block;font-size:12.5px;font-weight:800;color:#14111b}
+.shpage .shEditItem small{display:block;font-size:8.8px;color:#6d6455;font-weight:600;margin-top:2px}
+.shpage .shEditFields{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}
+.shpage .shEditFields .shEFull{grid-column:1/-1}
+.shpage .shEditForm .shEFull{margin:8px 0!important}
+@media(max-width:350px){
+  .shpage .shSumCard b{font-size:19px}
+  .shpage .shSecRight{font-size:8px}
+  .shpage .shSide{width:80px;min-width:80px;max-width:80px}
+  .shpage .shSide strong{font-size:23px}
+  .shpage .shProgAmt{font-size:13px}
+  .shpage .shTotalCell b{font-size:14px}
+  .shpage .shStat b{font-size:18px}
+}
+@media(max-width:340px){
+  .shpage .shSumGrid{gap:8px}
+  .shpage .shSumCard{padding:10px 10px}
+  .shpage .shSumCard b{font-size:18px}
+}

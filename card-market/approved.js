@@ -52,7 +52,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  const select=(k,label,items)=>`<select aria-label="${label}" data-key="${k}"><option value="">${label}：すべて</option>${[...new Set(items.filter(Boolean))].sort().map(x=>`<option ${get(k)===x?'selected':''}>${h(x)}</option>`).join('')}</select>`
  const nav=[[1,'⌂','HOME'],[56,'⌕','検索'],[46,'▦','店舗'],[5,'↗','差益'],[7,'▤','在庫']]
  const side='<aside><b></b>'+titles.map((t,i)=>link(route([1,2,3,5,7,8,9,10,11,12,13,14,42,44,46,48,56,57].includes(page)?page:1,{t:title===t?'':t,id:'',set:'',shop:''},true),`<i>0${i+1}</i><span>${['ポケカ','ワンピース','遊戯王','ユニアリ','ＤＢ'][i]}</span>`,title===t?'on':'')).join('')+'</aside>'
- const bottom='<nav>'+nav.map(([n,i,label])=>link(route(n),`<b>${i}</b>${label}`,page===n||(n===7&&([8,9,10,11].includes(page)||(page>=15&&page<=17)))||(page===57||page===12||page===13||page===14)&&n===56||page===47&&n===46||(page>=18&&page<=19)&&n===5||(page>=20&&page<=25)&&n===1?'on':'')).join('')+'</nav>'
+ const bottom='<nav>'+nav.map(([n,i,label])=>link(route(n),`<b>${i}</b>${label}`,page===n||(n===7&&([8,9,10,11].includes(page)||(page>=15&&page<=17)||[26,27,28,50].includes(page)))||(page===57||page===12||page===13||page===14)&&n===56||page===47&&n===46||(page>=18&&page<=19)&&n===5||(page>=20&&page<=25)&&n===1?'on':'')).join('')+'</nav>'
  const brand=`<div class="flex"><a class="brand" href="${route(1)}">CARD MARKET<sub>TRADING CARD PRICE & INVENTORY</sub></a>${link(route(56),'⌕')}　${link('market-alert.html','♧')}</div>`
  const menu=(n,label)=>link(typeof n==='number'?route(n):n,label,'row')
  function homePrices(){
@@ -1563,14 +1563,15 @@ function detail(){
    const cdMode=cdTop||cdSet||cdDetail
    const sellMode=page>=15&&page<=19&&!archiveMode
    const msMode=page>=20&&page<=25&&!archiveMode&&!(page===25&&get('plan'))
+   const shMode=[26,27,28,50].includes(page)&&!archiveMode
    const [name,en]=alertMode?['アラート','MARKET ALERT']:(pages[page]||['抽選・予約管理','LOTTERY & RESERVATION'])
    document.title=(bulkMode?'在庫追加':name)+' | CARD MARKET'
    const compact=[2,3,4,5,6,7,8,9,10,11,12,13,14].includes(page)
    const body=page===46&&get('sources')?sourcePanel():archiveMode?archiveRows():workflow(page)??(cdTop?cdTopPage():cdSet?cdSetPage():cdDetail?cdDetailPage():page===1?home():page===56?searchTop():[43,45,4].includes(page)?detail():pages[page]?listings():note('情報未取得'))
-   const header=alertMode?alertHeader():sellMode?sellHead(page):msMode?msHead(page):compact?(page===3&&!archiveMode?demandRadarHeader(name,en):profitList?profitRadarHeader(name,en):profitView?profitDetailHeader(name,en):invList?invListHeader():invView?invDetailHeader():bulkMode?bkHeader():cdTop?cdHeader('top'):cdSet?cdHeader('set'):cdDetail?cdHeader('detail'):page===2||page===3?pageHeader(name,en):`<header class="light"><div class="flex"><button id="back">‹</button><div class="grow"><h1>${h(page===2&&title?TITLES[title]+' ｜ '+name:name)}</h1><strong>${en}</strong></div>${link(route(1),'⌂')}</div></header>`):`<header data-bg="${en}">${brand}<br><div class="flex"><div class="grow"><h1>${name}</h1><strong>${en}</strong><small>${h(query||TITLES[title]||'全タイトル')}　${h((get('region')||'全国')+' ／ '+({bring:'店頭',mail:'郵送',unknown:'方法未確認'}[get('method')]||'全方法'))}</small></div><div class="side"><small>GLOBAL</small>${page>=56?'検索':page>=51||page===7||page===8?'在庫':page===50||page>=15&&page<=28?'売却':page>=32&&page<=40?'抽選':page===46||page===47?'比較':page===44||page===45?'鑑定':'相場'}</div></div></header>`
+   const header=alertMode?alertHeader():sellMode?sellHead(page):shMode?shHead(page):msMode?msHead(page):compact?(page===3&&!archiveMode?demandRadarHeader(name,en):profitList?profitRadarHeader(name,en):profitView?profitDetailHeader(name,en):invList?invListHeader():invView?invDetailHeader():bulkMode?bkHeader():cdTop?cdHeader('top'):cdSet?cdHeader('set'):cdDetail?cdHeader('detail'):page===2||page===3?pageHeader(name,en):`<header class="light"><div class="flex"><button id="back">‹</button><div class="grow"><h1>${h(page===2&&title?TITLES[title]+' ｜ '+name:name)}</h1><strong>${en}</strong></div>${link(route(1),'⌂')}</div></header>`):`<header data-bg="${en}">${brand}<br><div class="flex"><div class="grow"><h1>${name}</h1><strong>${en}</strong><small>${h(query||TITLES[title]||'全タイトル')}　${h((get('region')||'全国')+' ／ '+({bring:'店頭',mail:'郵送',unknown:'方法未確認'}[get('method')]||'全方法'))}</small></div><div class="side"><small>GLOBAL</small>${page>=56?'検索':page>=51||page===7||page===8?'在庫':page===50||page>=15&&page<=28?'売却':page>=32&&page<=40?'抽選':page===46||page===47?'比較':page===44||page===45?'鑑定':'相場'}</div></div></header>`
    const detailView=!archiveMode&&!!product&&[2,4,43,45].includes(page)
-   const movedMeta=((page===2||page===3||page===5)&&!archiveMode)||profitView||detailView||alertMode||invList||invView||bulkMode||cdMode||sellMode||msMode
-   app.innerHTML=side+'<main class="'+(page===1?'home':compact?'compact':'')+(page===2||page===3?' spage':'')+(page===3&&!archiveMode?' drpage':'')+(profitList?' prpage':'')+(profitView?' pdpage':'')+(invList?' invpage':'')+(invView?' invdpage':'')+(bulkMode?' bkpage':'')+(cdMode?' cdpage':'')+(sellMode||msMode?' sdpage':'')+(msMode?' mspage':'')+(detailView?' dpage':'')+(alertMode?' alpage':'')+'">'+(page===1?'':header)+stepNav()+(movedMeta?'':'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div>'+historyEntrance())+body+'</main>'+bottom
+   const movedMeta=((page===2||page===3||page===5)&&!archiveMode)||profitView||detailView||alertMode||invList||invView||bulkMode||cdMode||sellMode||shMode||msMode
+   app.innerHTML=side+'<main class="'+(page===1?'home':compact?'compact':'')+(page===2||page===3?' spage':'')+(page===3&&!archiveMode?' drpage':'')+(profitList?' prpage':'')+(profitView?' pdpage':'')+(invList?' invpage':'')+(invView?' invdpage':'')+(bulkMode?' bkpage':'')+(cdMode?' cdpage':'')+(sellMode||shMode||msMode?' sdpage':'')+(msMode?' mspage':'')+(shMode?' shpage':'')+(detailView?' dpage':'')+(alertMode?' alpage':'')+'">'+(page===1?'':header)+stepNav()+(movedMeta?'':'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div>'+historyEntrance())+body+'</main>'+bottom
    updateHints()
  }
  function change(k,v){
@@ -1586,7 +1587,7 @@ function detail(){
    if(k==='t')Object.assign(changes,{set:'',cond:'',grade:''})
    location.href=route(page,changes,true)
  }
- app.onsubmit=e=>{e.preventDefault();if(e.target.id==='alertForm'){alertRegister(e.target);return}if(e.target.id==='alertSearch'){const aq=(e.target.querySelector('input')?.value||'').trim();location.href=route(49,{tab:'registered',alertq:aq||null,product:null},true);return}if(e.target.id==='archiveSearch'){location.href=route(page,Object.fromEntries(new FormData(e.target)),true);return}if(e.target.classList.contains("flow")){submitFlow(e.target);return}run(e.target.querySelector('input').value.trim())}
+ app.onsubmit=e=>{e.preventDefault();if(e.target.id==='shSearchForm'){const v=e.target.querySelector('input')?.value.trim()||'';location.href=route(page,{q:v||null},true);return}if(e.target.id==='shEditForm'){shSubmitEdit(e.target);return}if(e.target.id==='alertForm'){alertRegister(e.target);return}if(e.target.id==='alertSearch'){const aq=(e.target.querySelector('input')?.value||'').trim();location.href=route(49,{tab:'registered',alertq:aq||null,product:null},true);return}if(e.target.id==='archiveSearch'){location.href=route(page,Object.fromEntries(new FormData(e.target)),true);return}if(e.target.classList.contains("flow")){submitFlow(e.target);return}run(e.target.querySelector('input').value.trim())}
  app.onchange=e=>{if(e.target.dataset.key)change(e.target.dataset.key,e.target.value)}
  app.onclick=e=>{
    const ak=e.target.closest('[data-akey]')
@@ -1603,16 +1604,21 @@ function detail(){
    const b=e.target.closest('button')
    if(!b)return
    const d=b.dataset
+   if(d.shdel){shDeleteSale();return}
+   if(d.shscroll){const el=app.querySelector('#'+d.shscroll);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
    if(d.proof){showProof(d.proof).catch(e=>alert(e.message));return}
    if('paid'in d){
      const base=pick&&invPeek(pick)?.sales.find(s=>String(s.id)===get('sale'))
      if(!base||!confirm(d.paid+' の入金を記録しますか？'))return
+     const stay=d.keep==='27'
      save(db=>{
+       let n=0
        for(const [id,inv] of Object.entries(db.inv))for(const s of inv.sales){
          const same=base.transaction?s.transaction===base.transaction:id===product&&s.id===base.id
-         if(same&&s.dest===d.paid&&s.payment==='未入金'){s.payment='入金済み';s.paidAt=todayISO()}
+         if(same&&s.dest===d.paid&&s.payment==='未入金'){s.payment='入金済み';s.paidAt=todayISO();n++}
        }
-     },26).catch(e=>alert(e.message))
+       check(n>0,'未入金の対象がありません（すでに入金済みです）')
+     },stay?27:26,stay?{params:{id:product,sale:String(base.id),flow:started()}}:{}).catch(e=>alert(e.message))
      return
    }
    if(b.id==='addShop'){
@@ -1838,10 +1844,10 @@ function detail(){
      localStorage.setItem(preview,out)
      if(opts.real)localStorage.setItem('cm-inv-v1',out)
      sessionStorage.removeItem(draftKey)
-     location.replace(route(next))
+     location.replace(route(next,opts.params||{}))
    })
  }
- Object.assign(pages,{8:['在庫詳細','INVENTORY DETAIL'],9:['収録弾一括登録','BULK ENTRY'],10:['収録弾一括登録','BULK ENTRY'],11:['登録内容確認','BULK ENTRY'],15:['すぐ売却','SELL NOW'],16:['すぐ売却','SELL NOW'],17:['すぐ売却','SELL NOW'],18:['売却先比較','SELL COMPARISON'],19:['比較結果','SELL COMPARISON'],26:['売却履歴','SELL HISTORY'],27:['売却詳細','SELL DETAIL'],28:['売却集計','SELL SUMMARY'],48:['PRICE RADAR','PRICE RADAR TOP'],49:['価格変動詳細','PRICE RADAR DETAIL'],50:['売却管理','SELL MANAGEMENT'],51:['在庫個別登録','STOCK ENTRY'],52:['在庫個別登録','STOCK ENTRY'],53:['在庫個別登録','STOCK ENTRY']})
+ Object.assign(pages,{8:['在庫詳細','INVENTORY DETAIL'],9:['収録弾一括登録','BULK ENTRY'],10:['収録弾一括登録','BULK ENTRY'],11:['登録内容確認','BULK ENTRY'],15:['すぐ売却','SELL NOW'],16:['すぐ売却','SELL NOW'],17:['すぐ売却','SELL NOW'],18:['売却先比較','SELL COMPARISON'],19:['比較結果','SELL COMPARISON'],26:['売却履歴','SELL HISTORY'],27:['売却履歴 詳細','SELL HISTORY DETAIL'],28:['売却履歴 集計','SELL HISTORY SUMMARY'],48:['PRICE RADAR','PRICE RADAR TOP'],49:['価格変動詳細','PRICE RADAR DETAIL'],50:['売却管理','SELL MANAGEMENT'],51:['在庫個別登録','STOCK ENTRY'],52:['在庫個別登録','STOCK ENTRY'],53:['在庫個別登録','STOCK ENTRY']})
  ;['複数店舗売却','店舗振り分け','売却ルート確認','経費設定','利益確認','プラン比較'].forEach((name,i)=>pages[20+i]=[name,'MULTI STORE SELL'])
  ;['抽選・予約','抽選・予約詳細','自分の抽選・予約','手動登録','予約詳細','支払予定','カレンダー','購入・受取','抽選・予約設定'].forEach((name,i)=>pages[32+i]=[name,'LOTTERY & RESERVATION'])
 // ===== BULK REGISTER (cm=9/10/11) : ideal design =====
@@ -4108,6 +4114,592 @@ app.addEventListener('change',e=>{
  }
 
 
+// ===== SELL MANAGEMENT (cm=50) / SELL HISTORY (cm=26/27/28) : ideal design =====
+const SH_MONTHS=['JANUARY','FEBRUARY','MARCH','APRIL','MAY','JUNE','JULY','AUGUST','SEPTEMBER','OCTOBER','NOVEMBER','DECEMBER']
+const shToday=()=>todayISO()
+const shPad=n=>String(n).padStart(2,'0')
+const shPayState=s=>s.payment==='入金済み'?'paid':s.payment==='未入金'?'unpaid':s.payment==='査定待ち'?'assess':'unknown'
+const shTxKeyOf=(p,s)=>s.transaction||[p.id,s.id].join('/')
+const shDateISO=items=>String(items[0]?.s.date||items[0]?.s.when||'').slice(0,10)
+const shDateSlash=d=>{const m=String(d||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return m?m[1]+'/'+m[2]+'/'+m[3]:'日付未確認'}
+const shUnitFor=items=>items.length&&items.every(x=>x.p&&sdUnitWord(x.p)==='枚')?'枚':'点'
+const shCatOf=p=>{const k=kind(p);return (k==='box'||k==='carton')?'box':k==='pack'?'pack':k==='single'?'single':(k==='psa'||k==='ars')?'graded':k}
+function shTxItemsOf(p,s){
+  if(s&&s.transaction){const all=sales.filter(x=>x.s.transaction===s.transaction);if(all.length)return all}
+  return [{p,s}]
+}
+function shTxCalc(items){
+  const qty=sum(items,x=>Number(x.s.qty)||0)
+  const amounts=items.map(x=>x.s.amount==null?null:Number(x.s.amount))
+  const exps=items.map(x=>x.s.expense==null?0:Number(x.s.expense))
+  const costs=items.map(x=>x.s.cost==null?null:Number(x.s.cost))
+  const amountKnown=amounts.every(v=>v!=null&&Number.isFinite(v))
+  const amount=amountKnown?sum(amounts,v=>v):null
+  const expense=sum(exps,v=>Number.isFinite(v)?v:0)
+  const costKnown=costs.every(v=>v!=null&&Number.isFinite(v))
+  const cost=costKnown?sum(costs,v=>v):null
+  const net=amount!=null?amount-expense:null
+  const realized=net!=null&&costKnown?net-cost:null
+  return {qty,amount,amountKnown,expense,cost,costKnown,net,realized,known:costKnown&&net!=null}
+}
+function shTxState(items){
+  const st=items.map(x=>shPayState(x.s))
+  if(st.every(v=>v==='paid'))return {key:'paid',label:'入金完了',short:'入金済み',cls:'paid'}
+  if(st.every(v=>v==='assess'))return {key:'assess',label:'査定待ち',short:'査定待ち',cls:'assess'}
+  if(st.some(v=>v==='unpaid')&&st.some(v=>v==='paid'))return {key:'partial',label:'一部入金待ち',short:'一部入金待ち',cls:'partial'}
+  if(st.some(v=>v==='unpaid'))return {key:'unpaid',label:'入金待ち',short:'入金待ち',cls:'unpaid'}
+  if(st.some(v=>v==='paid'))return {key:'partial',label:'一部入金待ち',short:'一部入金待ち',cls:'partial'}
+  if(st.some(v=>v==='assess'))return {key:'assess',label:'査定待ち',short:'査定待ち',cls:'assess'}
+  return {key:'unknown',label:'入金状況未確認',short:'未確認',cls:'unknown'}
+}
+const shTopLabel=st=>st.key==='paid'?'入金完了':st.key==='unpaid'?'売却成立・入金待ち':st.key==='partial'?'一部入金待ち':st.key==='assess'?'査定待ち':'入金状況未確認'
+function shShopState(its){
+  const st=its.map(x=>shPayState(x.s))
+  if(st.every(v=>v==='paid'))return {key:'paid',label:'入金済み',cls:'paid'}
+  if(st.every(v=>v==='assess'))return {key:'assess',label:'査定待ち',cls:'assess'}
+  if(st.some(v=>v==='unpaid')&&st.some(v=>v==='paid'))return {key:'partial',label:'一部入金待ち',cls:'partial'}
+  if(st.some(v=>v==='unpaid'))return {key:'unpaid',label:'入金待ち',cls:'unpaid'}
+  if(st.some(v=>v==='assess'))return {key:'assess',label:'査定待ち',cls:'assess'}
+  return {key:'unknown',label:'入金状況未確認',cls:'unknown'}
+}
+const shProductDistinct=items=>{const seen=new Set(),out=[];for(const x of items){if(!x.p||seen.has(x.p.id))continue;seen.add(x.p.id);out.push(x.p)}return out}
+const shMixSummary=items=>{
+  const ps=shProductDistinct(items)
+  if(!ps.length)return ''
+  const first=ps[0],rar=first.r?' '+first.r:''
+  return ps.length>1?first.n+rar+' ほか全'+ps.length+'種類':first.n+rar
+}
+const shPayBadge=st=>'<span class="shPayBadge '+st.cls+'">'+h(st.label)+'</span>'
+function shSavedPlanInfo(a){
+  const arr=Array.isArray(a)?a:[]
+  let amount=0,expense=0,cost=0,costKnown=true
+  const byProd=new Map(),dests=[],units=[]
+  for(const l of arr){
+    const q=Number(l.qty)||0
+    const p=l.manual?null:byId.get(l.id)
+    const name=p?p.n:(l.name||'手動商品')
+    const unit=p?sdUnitWord(p):'点'
+    amount+=(Number(l.price)||0)*q
+    expense+=Number(l.expense)||0
+    if(l.cost==null||!Number.isFinite(Number(l.cost)))costKnown=false;else cost+=Number(l.cost)
+    const key=p?p.id:'m:'+name
+    if(!byProd.has(key))byProd.set(key,{p,name,unit,qty:0})
+    byProd.get(key).qty+=q
+    if(l.dest&&!dests.includes(l.dest))dests.push(l.dest)
+    units.push(unit)
+  }
+  const prods=[...byProd.values()]
+  const unit=units.length&&units.every(u=>u==='枚')?'枚':'点'
+  const qty=sum(arr,l=>Number(l.qty)||0)
+  const firstName=prods[0]?.name||'保存済みプラン'
+  const title=prods.length>1?firstName+' ほか全'+prods.length+'種類':firstName
+  const comp=prods.map(x=>x.name+x.qty+x.unit).join('＋')
+  return {arr,amount,expense,cost:costKnown?cost:null,costKnown,qty,unit,prods,title,comp,dests,thumb:prods[0]?.p||null}
+}
+function shPlanPrice(p,pl){
+  if(pl.price!=null&&Number.isFinite(Number(pl.price)))return Number(pl.price)
+  const dest=String(pl.dest||'').trim()
+  if(!dest)return null
+  const mth=(pl.method==='mail'||pl.method==='郵送')?'mail':'bring'
+  const ids=new Set();SHOPS.forEach((s,i)=>{if(s[0]===dest)ids.add(i)})
+  if(!ids.size)return null
+  try{const x=R3Prices.offers(p,{method:mth});const v=(x.valid||[]).filter(o=>ids.has(o[0])).sort((a,b)=>b[2]-a[2])[0];return v?v[2]:null}catch{return null}
+}
+function shActivePlans(){
+  const out=[]
+  for(const [pid,inv] of Object.entries(ledger.inv||{})){
+    const p=byId.get(pid);if(!p||!Array.isArray(inv.plans))continue
+    for(const pl of inv.plans.filter(x=>x.status==='active')){
+      const rem=Math.max(0,(Number(pl.qty)||0)-(Number(pl.soldQty)||0));if(!rem)continue
+      const price=shPlanPrice(p,pl)
+      out.push({p,pl,rem,price,amount:price!=null?price*rem:null})
+    }
+  }
+  return out
+}
+function shManageModel(){
+  const plans=shActivePlans()
+  const saved=ledger.savedPlans||[]
+  const txs=transactions(sales).map(items=>{
+    const first=items[0],shops=new Map()
+    for(const it of items){const k=it.s.dest||'店舗未記入';if(!shops.has(k))shops.set(k,[]);shops.get(k).push(it)}
+    return {items,first,shops,info:shTxCalc(items),state:shTxState(items),date:shDateISO(items)}
+  })
+  const inProgress=txs.filter(t=>t.state.key!=='paid')
+  const assess=inProgress.filter(t=>t.state.key==='assess')
+  const unpaid=inProgress.filter(t=>['unpaid','partial','unknown'].includes(t.state.key))
+  const paid=txs.filter(t=>t.state.key==='paid')
+  const planUnknownQty=sum(plans.filter(p=>p.amount==null),p=>p.rem)
+  const planAmount=sum(plans.filter(p=>p.amount!=null),p=>p.amount)
+  const assessAmount=sum(assess,t=>t.info.amount!=null?t.info.amount:0)
+  const provisional=planAmount+assessAmount
+  const unpaidLines=unpaid.flatMap(t=>t.items.filter(x=>shPayState(x.s)!=='paid'&&shPayState(x.s)!=='assess'))
+  const unpaidNet=sum(unpaidLines,x=>{const n=totalNet(x.s);return n!=null&&Number.isFinite(n)?n:0})
+  const unpaidHasMissing=unpaidLines.some(x=>totalNet(x.s)==null)
+  const destSet=new Map()
+  for(const x of unpaidLines){const k=(x.s.dest||'店舗未記入')+'|'+(x.s.method||'');if(!destSet.has(k))destSet.set(k,{dest:x.s.dest||'店舗未記入',method:x.s.method||''})}
+  const uD=[...destSet.values()]
+  const unpaidSub=uD.length?uD.slice(0,2).map(d=>d.dest+' '+(d.method==='郵送'?'振込予定':'入金待ち')).join('・')+(uD.length>2?' 他'+(uD.length-2):''):'入金待ちなし'
+  const ym=todayISO().slice(0,7)
+  const monthTx=txs.filter(t=>t.date.startsWith(ym)&&t.state.key!=='assess')
+  const monthKnown=monthTx.filter(t=>t.info.realized!=null)
+  const monthProfit=sum(monthKnown,t=>t.info.realized)
+  const monthUnknown=monthTx.length-monthKnown.length
+  return {plans,saved,txs,inProgress,assess,unpaid,paid,planUnknownQty,provisional,unpaidNet,unpaidHasMissing,unpaidSub,monthProfit,monthUnknown,count:plans.length+inProgress.length}
+}
+function shHead(kind){
+  const m=shManageModel()
+  const span=['day','month','year'].includes(get('span'))?get('span'):'month'
+  const map={
+    50:{h1:'売却管理',en:'SELL MANAGEMENT',sub:'売却の予定・進行・実績を管理する',top:'SELL',side:'管理',mid:'予定'+m.count+'件',bottom:'MANAGE',ghost:'SELL'},
+    26:{h1:'売却履歴',en:'SELL HISTORY',sub:'実際に売却した取引の履歴を確認できます',top:'SELL',side:'履歴',mid:'実売却のみ',bottom:'ARCHIVE',ghost:'HISTORY'},
+    27:{h1:'売却履歴 詳細',en:'SELL HISTORY DETAIL',sub:'選択した実売却取引の詳細情報です',top:'SELL',side:'履歴',mid:'確定利益',bottom:'ARCHIVE',ghost:'DETAIL'},
+    28:{h1:'売却履歴 集計',en:'SELL HISTORY SUMMARY',enHtml:'SELL HISTORY<br>SUMMARY',sub:'売却実績を日別・月別・年間で集計できます',top:'SELL',side:'履歴',mid:span==='day'?'日別集計':span==='year'?'年間集計':'月別集計',bottom:'ARCHIVE',ghost:'SUMMARY'}
+  }
+  const c=map[kind]||map[50]
+  return '<header class="sdHead shHead" data-ghost="'+h(c.ghost)+'">'+
+    '<div class="sdBrandRow"><a class="sdBrand" href="'+h(route(1))+'"><i class="sdSq" aria-hidden="true"></i><span><b>CARD MARKET</b><small>TRADING CARD PRICE &amp; INVENTORY</small></span></a>'+
+    '<span class="sdTools"><a href="'+h(route(56))+'" aria-label="検索">'+sdIco.search+'</a><a href="market-alert.html" aria-label="通知">'+sdIco.bell+'</a></span></div>'+
+    '<div class="sdHeadMain"><div class="sdHeadLeft"><h1>'+h(c.h1)+'</h1><b class="sdHeadEn">'+(c.enHtml||h(c.en))+'</b><p class="sdHeadSub">'+h(c.sub)+'</p></div>'+
+    '<div class="shSide"><small>'+h(c.top)+'</small><strong>'+h(c.side)+'</strong><em>'+h(c.mid)+'</em><span>'+h(c.bottom)+'</span></div></div>'+
+    '</header>'
+}
+const shSecHead=(no,title,en,right)=>'<div class="shSecHead"><span class="shSecNo">'+sdPad2(no)+'</span><div class="shSecMid"><b>'+h(title)+'</b><small>'+h(en)+'</small></div>'+(right?'<span class="shSecRight">'+h(right)+'</span>':'')+'</div>'
+const shTabs=active=>'<div class="shTabs" role="tablist"><a class="'+(active===26?'on':'')+'" role="tab" aria-selected="'+(active===26)+'" href="'+h(route(26))+'">一覧</a><a class="'+(active===28?'on':'')+'" role="tab" aria-selected="'+(active===28)+'" href="'+h(route(28))+'">集計</a></div>'
+
+/* ---------- cm=50 : SELL MANAGEMENT TOP ---------- */
+function sellManagePage(){
+  const m=shManageModel()
+  const sum='<div class="shSumGrid">'+
+    '<div class="shSumCard"><small>売却予定・進行中取引</small><b>'+m.count+'件</b><em>保存済みプラン'+m.saved.length+'件は別集計</em></div>'+
+    '<div class="shSumCard"><small>売却予定金額（暫定）</small><b>'+money(m.provisional)+'</b><em>集計対象：売却予定＋査定待ちのみ'+(m.planUnknownQty?'／確定価格未取得 '+m.planUnknownQty+'点を除く':'')+'</em></div>'+
+    '<div class="shSumCard"><small>売却成立・入金待ち</small><b>'+money(m.unpaidNet)+(m.unpaidHasMissing?'<i class="shPlus">+未確認</i>':'')+'</b><em>'+h(m.unpaidSub)+'</em></div>'+
+    '<div class="shSumCard"><small>今月の実現利益</small><b class="'+(m.monthProfit>0?'gain':m.monthProfit<0?'loss':'')+'">'+sdSigned(m.monthProfit)+'</b><em>実績のみ・確定利益'+(m.monthUnknown?'（原価未確定'+m.monthUnknown+'件を除く）':'')+'</em></div>'+
+  '</div>'
+  const menus=[['15','すぐ売却','商品を選択して売却を進める'],['18','売却先比較','店舗・郵送等の売却条件を比較する'],['20','複数店舗売却','複数商品を店舗ごとに振り分け、経費・利益・プランを比較する'],['26','売却履歴','実際の売却実績・利益・入金状況を確認する']]
+  const menuHtml='<div class="shMenuList">'+menus.map(([n,t,d],i)=>'<a class="shMenu" href="'+h(n==='26'?route(26):go(Number(n)))+'"><span class="shMenuNo">'+sdPad2(i+1)+'</span><span class="shMenuMain"><b>'+h(t)+'</b><small>'+h(d)+'</small></span><span class="shMenuArrow" aria-hidden="true">›</span></a>').join('')+'</div>'
+  const rows=[]
+  m.saved.forEach((a,i)=>{
+    const info=shSavedPlanInfo(a)
+    const thumb=info.thumb?sdThumb(info.thumb,'shrow'):'<span class="sdThumb shrow"><span class="art">画像なし</span></span>'
+    rows.push('<a class="shProgRow" href="'+h(route(25,{plan:i,flow:started()}))+'">'+thumb+'<span class="shProgMain"><b class="shProgName">'+h(info.title)+'</b><small class="shProgSub">合計'+info.qty+info.unit+'（'+h(info.comp)+'）・'+h(info.dests.join('／')||'店舗未定')+'</small><span class="shmTag">保存済み売却プラン（実取引ではありません）</span></span><b class="shProgAmt">'+money(info.amount)+'</b></a>')
+  })
+  m.plans.forEach(pl=>{
+    const p=pl.p,method=pl.pl.method==='mail'?'郵送':pl.pl.method==='bring'?'店頭':''
+    rows.push('<a class="shProgRow" href="'+h(route(8,{id:p.id}))+'">'+sdThumb(p,'shrow')+'<span class="shProgMain"><b class="shProgName">'+sdNameHtml(p)+sdRarHtml(p.r)+'</b><small class="shProgSub">'+pl.rem+sdUnitWord(p)+'・'+h(pl.pl.dest||'店舗未定')+(method==='郵送'?'（郵送）':method?'（'+method+'）':'')+'</small><span class="shmTag">売却予定</span></span><b class="shProgAmt'+(pl.amount==null?' off':'')+'">'+(pl.amount!=null?money(pl.amount):'未確定')+'</b></a>')
+  })
+  const txRow=(t,topLabel,amtCls)=>'<a class="shProgRow" href="'+h(route(27,{id:t.first.p.id,sale:t.first.s.id,flow:started()}))+'">'+sdThumb(t.first.p,'shrow')+'<span class="shProgMain"><b class="shProgName">'+(t.shops.size>1?'複数店舗売却':sdNameHtml(t.first.p)+sdRarHtml(t.first.p.r))+'</b><small class="shProgSub">'+t.info.qty+shUnitFor(t.items)+'・'+h(shopsPhrase(t))+'</small><span class="shmTag">'+h(topLabel)+'</span></span><b class="shProgAmt '+amtCls+'">'+(t.info.net!=null?money(t.info.net):'未確定')+'</b></a>'
+  const shopsPhrase=t=>{
+    if(t.shops.size>1)return [...t.shops.keys()].join('／')
+    const s=t.first.s,method=s.method||''
+    return (s.dest||'店舗未記入')+(method==='郵送'?'（郵送）':method?'（'+method+'）':'')
+  }
+  m.assess.forEach(t=>rows.push(txRow(t,'査定待ち','')))
+  m.unpaid.forEach(t=>rows.push(txRow(t,shTopLabel(t.state),'')))
+  m.paid.slice(0,3).forEach(t=>rows.push(txRow(t,'入金完了','gain')))
+  const paidMore=m.paid.length>3?'<a class="shMoreLink" href="'+h(route(26))+'">入金完了の取引をすべて見る（全'+m.paid.length+'件） ›</a>':''
+  const note='<div class="shNote">ⓘ 保存済みプランと実際の売却取引は区別し、同一取引を二重集計しません。売却予定額・売却成立額・入金予定額・入金済み額・実現利益は混同せず、売却成立時と入金完了時の処理を分離します。各行から該当するプラン・取引詳細へ遷移します。売却予定の登録だけでは在庫・会計を変更せず、実際の売却成立時のみ在庫へ反映します。売却成立と入金完了は区別します。</div>'
+  const links='<div class="shLinksGrid"><a class="shLinkBtn" href="'+h(route(7))+'">在庫管理</a><a class="shLinkBtn" href="'+h(route(46))+'">店舗比較</a><a class="shLinkBtn" href="'+h(route(5))+'">差益レーダー</a><a class="shLinkBtn primary" href="market-alert.html">MARKET ALERT</a></div>'
+  return shSecHead(1,'売却管理サマリー','SUMMARY','予定と実績を分離')+sum+
+    '<p class="shSmallNote">売却成立と入金完了は別状態です。保存済みプランは在庫・会計・実績に含めません。</p>'+
+    shSecHead(2,'売却機能','SELL MENU','既存承認済み画面へ')+menuHtml+
+    shSecHead(3,'売却予定・進行状況','IN PROGRESS','プランと実取引を区分')+
+    '<div class="shProgCard">'+(rows.length?rows.join(''):'<p class="shEmptyIn">売却予定・進行中の取引はありません。</p>')+'</div>'+paidMore+
+    (m.txs.length?'<p class="shMoreLine"><a class="shMoreLink" href="'+h(route(26))+'">実売却の履歴・集計を見る ›</a></p>':'')+
+    note+links+
+    '<div class="shDock"><a class="sdCta shCta" href="'+h(go(15))+'">すぐ売却へ ›</a></div>'
+}
+
+/* ---------- cm=26 : SELL HISTORY LIST ---------- */
+function shPeriodRange(period){
+  const now=new Date(),y=now.getFullYear(),m=now.getMonth()
+  const fmt=d=>d.getFullYear()+'-'+shPad(d.getMonth()+1)+'-'+shPad(d.getDate())
+  if(period==='month'){const ym=fmt(now).slice(0,7);return {test:d=>d.startsWith(ym)}}
+  if(period==='last'){const d=new Date(y,m-1,1),ym=d.getFullYear()+'-'+shPad(d.getMonth()+1);return {test:d=>d.startsWith(ym)}}
+  if(period==='3m'){const from=new Date(y,m-2,1),f=fmt(from),t=fmt(now);return {test:d=>d>=f&&d<=t}}
+  if(period==='year'){const yr=String(y);return {test:d=>d.startsWith(yr)}}
+  return {test:d=>true}
+}
+function shPeriodHeading(period){
+  const now=new Date(),y=now.getFullYear(),m=now.getMonth()
+  if(period==='month')return {title:y+'年'+(m+1)+'月（今月）',en:SH_MONTHS[m]+' '+y}
+  if(period==='last'){const d=new Date(y,m-1,1);return {title:d.getFullYear()+'年'+(d.getMonth()+1)+'月（先月）',en:SH_MONTHS[d.getMonth()]+' '+d.getFullYear()}}
+  if(period==='3m')return {title:'過去3ヶ月',en:'LAST 3 MONTHS'}
+  if(period==='year')return {title:y+'年（今年）',en:'YEAR '+y}
+  return {title:'全期間',en:'ALL PERIOD'}
+}
+function shFilterSales(){
+  const period=['month','last','3m','year','all'].includes(get('period'))?get('period'):'month'
+  const range=shPeriodRange(period)
+  const cat=['box','pack','single','graded'].includes(get('cat'))?get('cat'):''
+  const dest=get('dest')||''
+  const q=String(get('q')||'').normalize('NFKC').toLowerCase().trim()
+  const words=q.split(/\s+/).filter(Boolean)
+  const rows=sales.filter(({p,s})=>{
+    if(shPayState(s)==='assess')return false
+    const d=String(s.date||s.when||'').slice(0,10)
+    if(!range.test(d))return false
+    if(title&&p.t!==title)return false
+    if(dest&&String(s.dest||'')!==dest)return false
+    if(cat&&shCatOf(p)!==cat)return false
+    if(words.length){
+      const hay=[p.n,p.c,p.r,p.s,TITLES[p.t],p.cond,s.dest,s.memo].filter(Boolean).join(' ').normalize('NFKC').toLowerCase()
+      if(!words.every(w=>hay.includes(w)))return false
+    }
+    return true
+  })
+  rows.sort((a,b)=>String(b.s.date||'').localeCompare(String(a.s.date||''))||b.s.id-a.s.id)
+  return {rows,period,cat,dest,q}
+}
+function shListSummary(txs){
+  let qty=0,net=0,netMissing=false,realized=0,unknown=0
+  for(const items of txs){
+    const info=shTxCalc(items);qty+=info.qty
+    if(info.net!=null)net+=info.net;else netMissing=true
+    const fullInfo=shTxCalc(shTxItemsOf(items[0].p,items[0].s))
+    if(fullInfo.costKnown){
+      for(const x of items){const n=totalNet(x.s),c=x.s.cost;if(n!=null&&c!=null&&Number.isFinite(Number(c)))realized+=n-Number(c)}
+    }else unknown++
+  }
+  return {count:txs.length,qty,net,netMissing,realized,unknown}
+}
+function shListRow(items){
+  const first=items[0],shops=new Set(items.map(x=>x.s.dest||'店舗未記入'))
+  const info=shTxCalc(items),st=shTxState(items)
+  const multiShop=shops.size>1
+  const qty=info.qty,unit=shUnitFor(items)
+  const title=multiShop?'複数店舗売却':sdNameHtml(first.p)+(first.p&&shProductDistinct(items).length>1?' ほか全'+shProductDistinct(items).length+'種類':'')
+  const sub=multiShop?shMixSummary(items):(h(sdCodeOf(first.p))+(first.p&&first.p.s?'／'+h(first.p.s):''))
+  const shopsTxt=multiShop?[...shops].filter(Boolean).join('・'):((first.s.dest||'店舗未記入')+'・'+(first.s.method||''))
+  const partial=first.s.transaction&&sales.filter(x=>x.s.transaction===first.s.transaction).length>items.length
+  const profitTxt=info.realized!=null?sdSigned(info.realized):'未確定'
+  const profitCls=info.realized!=null?(info.realized>0?'gain':info.realized<0?'loss':''):'off'
+  const listPay=st.key==='paid'?{...st,label:'入金済み'}:st
+  return '<a class="shListRow" href="'+h(route(27,{id:first.p.id,sale:first.s.id,flow:started()}))+'">'+
+    sdThumb(first.p,'shrow')+
+    '<span class="shListMain"><span class="shListTop"><small class="shDate">'+h(shDateSlash(shDateISO(items)))+'</small><span class="shKindBadge">'+(multiShop?'複数店舗':'単独売却')+'</span></span>'+
+    '<span class="shListTitle"><b>'+title+'</b>'+(multiShop?'':sdRarHtml(first.p.r))+'</span>'+
+    '<small class="shListSub">'+sub+(partial?'　絞り込み分のみ':'')+'</small>'+
+    '<span class="shListFoot"><span class="shShopTag">'+h(shopsTxt)+'</span><span class="shQtyTxt">'+qty+unit+'</span></span></span>'+
+    '<span class="shListRight"><b class="shProfit '+profitCls+'">'+profitTxt+'</b><small class="shProfitLbl">'+(info.realized!=null?'確定利益':'利益未確定')+' ›</small>'+shPayBadge(listPay)+'</span></a>'
+}
+function sellHistoryPage(){
+  const {rows,period,cat,dest,q}=shFilterSales()
+  const txs=transactions(rows)
+  const sm=shListSummary(txs)
+  const head=shPeriodHeading(period)
+  const periods=[['month','今月'],['last','先月'],['3m','過去3ヶ月'],['year','今年'],['all','すべて']]
+  const dests=[...new Set(sales.map(x=>x.s.dest).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ja'))
+  const cats=[['','すべて'],['box','BOX'],['pack','バラパック'],['single','シングル'],['graded','鑑定品']]
+  const filters='<form class="shSearch" id="shSearchForm" role="search"><span class="shSearchIco" aria-hidden="true">'+sdIco.search+'</span><input type="search" name="q" placeholder="商品名・店舗名で検索" aria-label="商品名・店舗名で検索" value="'+h(get('q')||'')+'"><button type="submit" class="shSearchBtn">検索</button></form>'+
+    '<div class="shFilters">'+
+      '<label class="shSel"><span>期間：</span><select data-key="period" aria-label="期間">'+periods.map(([v,l])=>'<option value="'+v+'" '+(period===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
+      '<label class="shSel"><span>タイトル：</span><select data-key="t" aria-label="タイトル"><option value="">全タイトル</option>'+Object.entries(TITLES).map(([k,l])=>'<option value="'+h(k)+'" '+(title===k?'selected':'')+'>'+h(l)+'</option>').join('')+'</select></label>'+
+      '<label class="shSel shSelFull"><span>店舗：</span><select data-key="dest" aria-label="店舗"><option value="">全店舗</option>'+dests.map(d=>'<option value="'+h(d)+'" '+(dest===d?'selected':'')+'>'+h(d)+'</option>').join('')+'</select></label>'+
+    '</div>'+
+    '<div class="shChips" role="group" aria-label="商品種別">'+cats.map(([v,l])=>'<button type="button" class="shChip'+(cat===v?' on':'')+'" data-key="cat" data-value="'+v+'">'+l+'</button>').join('')+'</div>'
+  const periodHead='<div class="shPeriodHead"><span class="shPeriodNo">01</span><div class="shPeriodTtl"><b>'+h(head.title)+'</b><small>'+h(head.en)+'</small></div><span class="shPeriodCount">計 '+txs.length+'件</span></div>'
+  const profitCls=sm.realized>0?'gain':sm.realized<0?'loss':''
+  const totalBar='<div class="shTotalBar" data-bg="ARCHIVE"><div class="shTotalCell"><small>売却件数／数量</small><b>'+txs.length+'件・'+sm.qty+'点</b></div><div class="shTotalCell"><small>最終手取り</small><b>'+money(sm.net)+'</b></div><div class="shTotalCell"><small>確定利益</small><b class="'+profitCls+'">'+sdSigned(sm.realized)+'</b></div></div>'
+  const list=txs.length?'<div class="shListCard">'+txs.map(shListRow).join('')+'</div>':'<div class="shEmpty">'+(sales.length?'この条件に該当する実売却の履歴がありません。<br>期間やフィルターを変えて確認してください。':'実売却の履歴がありません。<br>売却を登録するとここに表示されます。')+'</div>'
+  const unknownNote=sm.unknown?'<p class="shSmallNote">原価未確定の取引 '+sm.unknown+'件は確定利益に含めていません。</p>':''
+  const note='<div class="shNote">ⓘ <b>実売却履歴のみ</b>　売却予定・保存プラン・試算履歴は含みません。売却登録と入金完了は別状態で表示します。行をタップすると詳細へ進みます。</div>'
+  return shTabs(26)+filters+periodHead+totalBar+list+unknownNote+note+'<div class="shDock"><a class="sdCta shCta" href="'+h(route(28))+'">集計を見る ›</a></div>'
+}
+
+/* ---------- cm=28 : SELL HISTORY SUMMARY ---------- */
+function shRangeInfo(){
+  const span=['day','month','year'].includes(get('span'))?get('span'):'month'
+  const today=todayISO(),curMonth=today.slice(0,7),curYear=today.slice(0,4)
+  let anchor
+  if(span==='day'){const v=get('day');anchor=/^\d{4}-\d{2}-\d{2}$/.test(v)?v:today}
+  else if(span==='month'){const v=get('ym');anchor=/^\d{4}-\d{2}$/.test(v)?v:curMonth}
+  else {const v=get('yr');anchor=/^\d{4}$/.test(v)?v:curYear}
+  return {span,anchor,curMonth,curYear,today}
+}
+function shShiftAnchor(span,anchor,dir){
+  if(span==='month'){const [y,m]=anchor.split('-').map(Number),d=new Date(y,m-1+dir,1);return d.getFullYear()+'-'+shPad(d.getMonth()+1)}
+  if(span==='year')return String(Number(anchor)+dir)
+  const [y,m,d]=anchor.split('-').map(Number),dt=new Date(y,m-1,d+dir);return dt.getFullYear()+'-'+shPad(dt.getMonth()+1)+'-'+shPad(dt.getDate())
+}
+function shPeriodTest(span,anchor){
+  if(span==='day')return d=>d===anchor
+  if(span==='month')return d=>d.startsWith(anchor)
+  return d=>d.startsWith(anchor)
+}
+function shAggRange(test){
+  const txs=transactions(sales.filter(x=>shPayState(x.s)!=='assess')).filter(items=>test(shDateISO(items)))
+  const r={txs,txCount:txs.length,qty:0,amount:0,expense:0,net:0,realized:0,unknown:0,unknownList:[]}
+  for(const items of txs){
+    const info=shTxCalc(items)
+    r.qty+=info.qty
+    if(info.amount!=null)r.amount+=info.amount
+    r.expense+=info.expense
+    if(info.net!=null)r.net+=info.net
+    if(info.costKnown&&info.realized!=null)r.realized+=info.realized
+    else {r.unknown++;r.unknownList.push(items)}
+  }
+  return r
+}
+function sellSummaryPage(){
+  const {span,anchor,curMonth,curYear,today}=shRangeInfo()
+  const test=shPeriodTest(span,anchor)
+  const agg=shAggRange(test)
+  const now=new Date()
+  let periodLabel
+  if(span==='month'){const [y,m]=anchor.split('-');periodLabel=y+'年'+Number(m)+'月'}
+  else if(span==='year')periodLabel=anchor+'年'
+  else {const [y,m,d]=anchor.split('-');periodLabel=y+'年'+Number(m)+'月'+Number(d)+'日'}
+  let secTitle
+  if(span==='month')secTitle=anchor===curMonth?'今月の集計':periodLabel+'の集計'
+  else if(span==='year')secTitle=anchor===curYear?'今年の集計':periodLabel+'の集計'
+  else secTitle=anchor===today?'本日の集計':periodLabel+'の集計'
+  const enSub=span==='day'?'DAILY SUMMARY':span==='year'?'YEARLY SUMMARY':'MONTHLY SUMMARY'
+  const mkLink=(s,a)=>{const p={span:s,day:null,ym:null,yr:null};if(s==='day')p.day=a;else if(s==='month')p.ym=a;else p.yr=a;return route(28,p)}
+  const seg='<div class="shSpanSeg" role="tablist">'+[['day','日別'],['month','月別'],['year','年間']].map(([v,l])=>'<a role="tab" aria-selected="'+(span===v)+'" class="'+(span===v?'on':'')+'" href="'+h(mkLink(v,v==='day'?today:v==='month'?curMonth:curYear))+'">'+l+'</a>').join('')+'</div>'
+  const prev=shShiftAnchor(span,anchor,-1),nextA=shShiftAnchor(span,anchor,1)
+  const nav='<div class="shPeriodNav"><a href="'+h(mkLink(span,prev))+'" aria-label="前の期間">‹</a><div class="shPeriodMid"><b>'+h(periodLabel)+'</b><span aria-hidden="true">'+sdIco.cal+'</span></div><a href="'+h(mkLink(span,nextA))+'" aria-label="次の期間">›</a></div>'
+  const ico=v=>v?'<span class="shIco" aria-hidden="true">'+v+'</span>':''
+  const stat='<div class="shStatGrid">'+
+    '<div class="shStat"><small>'+ico(sdIco.layers)+' 売却件数</small><b>'+agg.txCount+'件</b></div>'+
+    '<div class="shStat"><small>'+ico(sdIco.layers)+' 売却数量</small><b>'+agg.qty+'点</b></div>'+
+    '<div class="shStat"><small>'+ico(sdIco.coin)+' 売却金額</small><b>'+money(agg.amount)+'</b></div>'+
+    '<div class="shStat"><small>'+ico(sdIco.receipt)+' 経費合計</small><b>'+money(agg.expense)+'</b></div>'+
+    '<div class="shStat"><small>'+ico(sdIco.coin)+' 最終手取り</small><b class="shPurple">'+money(agg.net)+'</b></div>'+
+    '<div class="shStat"><small>'+ico(sdIco.save)+' 確定利益</small><b class="'+(agg.realized>0?'gain':agg.realized<0?'loss':'')+'">'+sdSigned(agg.realized)+'</b>'+(agg.unknown?'<em>原価未確定'+agg.unknown+'件を除く</em>':'')+'</div>'+
+  '</div>'
+  // profit trend buckets
+  const buckets=[]
+  if(span==='month'){
+    const [y,m]=anchor.split('-').map(Number)
+    for(let i=4;i>=0;i--){const d=new Date(y,m-1-i,1),k=d.getFullYear()+'-'+shPad(d.getMonth()+1);buckets.push({key:k,label:(d.getMonth()+1)+'月',link:mkLink('month',k),test:dd=>dd.startsWith(k)})}
+  }else if(span==='year'){
+    for(let i=4;i>=0;i--){const y=Number(anchor)-i,k=String(y);buckets.push({key:k,label:y+'年',link:mkLink('year',k),test:dd=>dd.startsWith(k)})}
+  }else{
+    const [y,m,d0]=anchor.split('-').map(Number)
+    for(let i=6;i>=0;i--){const d=new Date(y,m-1,d0-i),k=d.getFullYear()+'-'+shPad(d.getMonth()+1)+'-'+shPad(d.getDate());buckets.push({key:k,label:(d.getMonth()+1)+'/'+d.getDate(),link:mkLink('day',k),test:dd=>dd===k})}
+  }
+  const bvals=buckets.map(b=>shAggRange(b.test).realized)
+  const maxAbs=Math.max(1,...bvals.map(v=>Math.abs(v)))
+  const bars=buckets.map((b,i)=>{
+    const v=bvals[i],hgt=Math.max(7,Math.round(118*Math.abs(v)/maxAbs))
+    const cls=v>0?'gain':v<0?'loss':''
+    return '<a class="shBarCol'+(b.key===anchor?' on':'')+'" href="'+h(b.link)+'" title="'+h(b.label)+' 確定利益 '+sdSigned(v)+'"><span class="shBarVal '+cls+'">'+sdSigned(v)+'</span><span class="shBar'+(v<0?' loss':'')+'" style="height:'+hgt+'px"></span><small class="shBarLbl">'+h(b.label)+'</small></a>'
+  }).join('')
+  const chart='<div class="shChartCard"><div class="shChart">'+bars+'</div></div><p class="shSmallNote">確定利益の推移（原価未確定の取引は含めません）。バーをタップするとその期間へ移動します。</p>'
+  // title breakdown
+  const titleRows=Object.keys(TITLES).map((k,i)=>{
+    const lines=agg.txs.flatMap(items=>{const info=shTxCalc(items);return items.filter(x=>x.p.t===k).map(x=>({x,info}))})
+    const cnt=new Set(lines.map(l=>shTxKeyOf(l.x.p,l.x.s))).size
+    const prof=sum(lines.filter(l=>l.info.costKnown),l=>{const n=totalNet(l.x.s);return n!=null&&l.x.s.cost!=null?n-Number(l.x.s.cost):0})
+    const unk=new Set(lines.filter(l=>!l.info.costKnown).map(l=>shTxKeyOf(l.x.p,l.x.s))).size
+    const cls=prof>0?'gain':prof<0?'loss':''
+    return '<div class="shTitleRow"><span class="shTNo">'+sdPad2(i+1)+'</span><b class="shTName">'+h(TITLES[k])+(unk?'<small>原価未確定'+unk+'件除く</small>':'')+'</b><span class="shTCount">'+cnt+'件</span><b class="shTProfit '+cls+'">'+(lines.length?sdSigned(prof):'¥0')+'</b></div>'
+  }).join('')
+  const totalRow='<div class="shTitleRow total"><span class="shTNo"></span><b class="shTName">合計</b><span class="shTCount">'+agg.txCount+'件</span><b class="shTProfit">'+sdSigned(agg.realized)+'</b></div>'
+  const titleNote=agg.unknown?'<p class="shSmallNote">原価未確定の取引 '+agg.unknown+'件は確定利益に含めていません。</p>':''
+  const periodShort=span==='month'?Number(anchor.split('-')[0])+'年'+Number(anchor.split('-')[1])+'月':span==='year'?anchor+'年':Number(anchor.split('-')[1])+'月'+Number(anchor.split('-')[2])+'日'
+  return shTabs(28)+seg+nav+
+    shSecHead(1,secTitle,enSub,'実売却のみ')+stat+
+    shSecHead(2,'利益推移','PROFIT TREND',span==='day'?'日別確定利益':span==='year'?'年間確定利益':'月別確定利益')+chart+
+    shSecHead(3,'タイトル別集計','BY TITLE',periodShort)+
+    '<div class="shTitleTable">'+titleRows+totalRow+'</div>'+titleNote+
+    '<p class="shSmallNote">複数タイトルを含む取引は、タイトル別に按分して集計しています。数量は点で統一しています。</p>'+
+    '<div class="shDock"><a class="sdGhostBtn shBackBtn" href="'+h(route(26))+'">‹ 一覧に戻る</a></div>'
+}
+
+/* ---------- cm=27 : SELL HISTORY DETAIL ---------- */
+function shFindSale(){
+  const sid=String(get('sale')||'')
+  if(!sid)return null
+  if(pick){const s=(invPeek(pick)?.sales||[]).find(x=>String(x.id)===sid);if(s)return {p:pick,s}}
+  for(const p of P){const s=(invPeek(p)?.sales||[]).find(x=>String(x.id)===sid);if(s)return {p,s}}
+  return null
+}
+function shShopPayout(its){
+  let explicit=null
+  for(const x of its){const v=x.s.payout??x.s.transferAmount;if(v!=null&&Number.isFinite(Number(v))){explicit=(explicit||0)+Number(v)}}
+  const sub=its.map(x=>x.s)
+  const amountKnown=sub.every(r=>r.amount!=null&&Number.isFinite(Number(r.amount)))
+  const exp=sum(sub,r=>r.expense==null?0:Number(r.expense))
+  const net=amountKnown?sum(sub,r=>Number(r.amount))-exp:null
+  return {explicit,amount:amountKnown?sum(sub,r=>Number(r.amount)):null,expense:exp,net,payout:explicit!=null?explicit:net,usesExplicit:explicit!=null}
+}
+function shShopCard(name,its,letterOf){
+  const st=shShopState(its)
+  const methods=[...new Set(its.map(x=>x.s.method).filter(Boolean))]
+  const mail=methods.length===1&&methods[0]==='郵送'
+  const calc=shTxCalc(its)
+  const lotIds=[...new Set(its.flatMap(x=>(x.s.breakdown||[]).map(b=>b.lotId)).filter(v=>v!=null))]
+  const lotTxt=lotIds.length?lotIds.map(letterOf).join('・'):''
+  const itemRows=its.map(x=>{
+    const s=x.s,p=x.p,q=Number(s.qty)||0
+    const unitPrice=s.amount!=null&&q>0?Math.round(Number(s.amount)/q):null
+    return '<div class="shShopItem">'+sdThumb(p,'shitem')+'<div class="shShopItemMain"><b>'+sdNameHtml(p)+' <em class="shRarTxt">'+h(p.r||'')+'</em></b><small>'+h(sdCodeOf(p))+(p.s?'／'+h(p.s):'')+'</small></div><div class="shShopItemCalc"><b>'+q+' × '+(unitPrice!=null?money(unitPrice):'—')+'</b><small>'+(s.amount!=null?money(Number(s.amount)):'—')+'</small></div></div>'
+  }).join('')
+  const profitLabel=calc.realized!=null?(calc.realized>=0?'確定利益':'確定損失'):'確定利益'
+  const profitHtml=calc.realized!=null?'<b class="'+(calc.realized>0?'gain':calc.realized<0?'loss':'')+'">'+sdSigned(calc.realized)+'</b>':'<b class="off">未確定</b>'
+  return '<div class="shShopCard'+(mail?' mail':'')+'">'+
+    '<div class="shShopHead"><span class="shShopIco" aria-hidden="true">'+(mail?'✉':'▦')+'</span><b>'+h(name)+(methods.length?'・'+h(methods.join('・')):'')+'</b>'+shPayBadge(st)+'</div>'+
+    itemRows+
+    '<div class="shCalcRow"><span>売却金額</span><b>'+(calc.amount!=null?money(calc.amount):'未確認')+'</b></div>'+
+    '<div class="shCalcRow"><span>原価'+(lotTxt?'（ロット'+h(lotTxt)+'）':'')+'</span><b>'+(calc.costKnown?money(calc.cost):'未確認')+'</b></div>'+
+    '<div class="shCalcRow"><span>経費</span><b>'+money(calc.expense)+'</b></div>'+
+    '<div class="shCalcRow"><span>手取り</span><b>'+(calc.net!=null?money(calc.net):'未確認')+'</b></div>'+
+    '<div class="shCalcRow profit"><span>'+profitLabel+'</span>'+profitHtml+'</div>'+
+  '</div>'
+}
+function shTxView(items,found){
+  const first=items[0],s=found.s
+  const shops=new Map()
+  for(const it of items){const k=it.s.dest||'店舗未記入';if(!shops.has(k))shops.set(k,[]);shops.get(k).push(it)}
+  const multi=shops.size>1
+  const info=shTxCalc(items)
+  const st=shTxState(items)
+  const qty=info.qty,unit=shUnitFor(items)
+  const lotIds=[...new Set(items.flatMap(x=>(x.s.breakdown||[]).map(b=>b.lotId)).filter(v=>v!=null))].sort((a,b)=>Number(a)-Number(b))
+  const letterOf=id=>{const i=lotIds.findIndex(x=>String(x)===String(id));return i<0?'—':String.fromCharCode(65+i)}
+  const mix=(()=>{const ps=shProductDistinct(items);const f=ps[0];const rar=f&&f.r?' '+f.r:'';return (ps.length>1?f.n+rar+' ほか全'+ps.length+'種類':(f?f.n+rar:''))+' ・ 合計'+qty+unit})()
+  const shopLines=[...shops].map(([name,its])=>{const sst=shShopState(its);return '<small>'+h(name)+' '+h(sst.label)+'</small>'}).join('')
+  const txCard='<div class="shTxCard">'+sdThumb(first.p,'shtx')+
+    '<div class="shTxMain"><div class="shTxTitle"><b>'+(multi?'複数店舗売却':sdNameHtml(first.p))+'</b>'+(multi?'<span class="shTxCount">'+shops.size+'店舗</span>':sdRarHtml(first.p.r))+'</div>'+
+    '<div class="shTxMeta">'+h(shDateSlash(shDateISO(items)))+' 売却登録</div>'+
+    '<div class="shTxMeta">'+h(mix)+'</div>'+
+    '<div class="shTxTags"><span class="shTag">在庫減算済み</span><span class="shTag">会計連携済み</span></div></div>'+
+    '<div class="shTxSide">'+shPayBadge(st)+shopLines+'</div></div>'
+  const shopCards=[...shops].map(([name,its])=>shShopCard(name,its,letterOf)).join('')
+  const lotRows=items.flatMap(x=>{
+    const s=x.s,p=x.p,q=Number(s.qty)||0
+    const bd=Array.isArray(s.breakdown)&&s.breakdown.length?s.breakdown:null
+    if(!bd)return ['<div class="shLotLine"><span>'+sdNameHtml(p)+' '+q+sdUnitWord(p)+' → '+h(s.dest||'')+'</span><b>'+(s.cost!=null?money(Number(s.cost)):'未確定')+'</b></div>']
+    return bd.map(b=>{
+      const qq=Number(b.qty)||0,c=Number(b.cost)
+      const unitCost=qq>0&&Number.isFinite(c)?Math.round(c/qq):null
+      const lotLabel=b.lotId!=null?'ロット'+letterOf(b.lotId):'手動原価'
+      return '<div class="shLotLine"><span>'+sdNameHtml(p)+' '+lotLabel+' '+qq+sdUnitWord(p)+' × '+(unitCost!=null?money(unitCost):'—')+' → '+h(s.dest||'')+'</span><b>'+(Number.isFinite(c)?money(c):'未確定')+'</b></div>'
+    })
+  }).join('')
+  const rate=info.realized!=null&&info.cost>0?((info.realized*100/info.cost).toFixed(1)):null
+  const dark='<div class="shDark" data-bg="PROFIT">'+
+    '<div class="shDarkRow"><span>実際の売却金額合計</span><b>'+(info.amount!=null?money(info.amount):'未確認')+'</b></div>'+
+    '<div class="shDarkRow"><span>売却経費合計（共通経費¥0・二重計上なし）</span><b>'+money(info.expense)+'</b></div>'+
+    '<div class="shDarkRow net"><span>最終手取り</span><b>'+(info.net!=null?money(info.net):'未確認')+'</b></div>'+
+    '<div class="shDarkProfit"><div><b>確定利益</b>'+(rate!=null?'<small>利益率 '+rate+'%（原価基準）</small>':'<small>原価未確定のため確定利益に含めません</small>')+'</div><strong class="'+(info.realized!=null?(info.realized>0?'gain':info.realized<0?'loss':''):'')+'">'+(info.realized!=null?sdSigned(info.realized):'未確定')+'</strong></div>'+
+  '</div>'
+  // payment section
+  const payLines=[...shops].map(([name,its])=>{
+    const sst=shShopState(its),calc=shShopPayout(its)
+    const method=[...new Set(its.map(x=>x.s.method).filter(Boolean))][0]||''
+    if(sst.key==='paid'){
+      const paidAt=its.map(x=>x.s.paidAt).filter(Boolean)[0]
+      return '<div class="shPayLine"><div><b>入金済み金額（'+h(name)+'・'+(method==='郵送'?'振込':'店頭受取')+'）</b>'+(paidAt?'<small>入金日 '+h(paidAt)+'</small>':'')+'</div><b class="gain">'+(calc.net!=null?money(calc.net):money(calc.payout??0))+'</b></div>'
+    }
+    if(sst.key==='assess'){
+      return '<div class="shPayLine"><div><b>査定待ち（'+h(name)+'）</b><small>売却額の確定後に更新してください</small></div><b>'+(calc.payout!=null?money(calc.payout):'—')+'</b></div>'
+    }
+    const lbl=calc.usesExplicit?'未入金・振込予定額':'未入金・入金予定額'
+    return '<div class="shPayLine"><div><b>'+lbl+'（'+h(name)+'）</b><small>売却'+(calc.amount!=null?money(calc.amount):'—')+' − 経費'+money(calc.expense)+'</small></div><b>'+(calc.payout!=null?money(calc.payout):'—')+'</b></div>'
+  }).join('')
+  const unpaidBtns=[...shops].filter(([name,its])=>its.some(x=>x.s.payment==='未入金')).map(([name])=>'<button type="button" class="shPayBtn" data-paid="'+h(name)+'" data-keep="27">'+h(name)+' を入金済みにする</button>').join('')
+  const payCard='<div class="shPayCard" id="shPay"><div class="shPayHead"><b>◉ 入金状況</b>'+shPayBadge(st)+'</div>'+payLines+unpaidBtns+
+    '<p class="shSmallNote">送料・梱包費などの経費は最終手取りに反映済みです。振込予定額が個別に記録されていない取引では、経費控除後の入金予定額（最終手取り）を表示しています。入金済みへの更新は1回のみ反映され、二重入金・二重計上は行いません。</p></div>'
+  const memo=items.map(x=>x.s.memo).find(v=>v&&String(v).trim())||''
+  const memoCard='<div class="shMemoCard"><b>メモ</b><p>'+(memo?h(memo):'メモはありません')+'</p></div>'
+  const proof=first.s.proof?proofView(first.s.proof):''
+  const editActions='<div class="shEditActions"><a class="shEditBtn" href="'+h(route(27,{id:found.p.id,sale:found.s.id,edit:1,flow:started()}))+'">✎ 編集</a><button type="button" class="shDelBtn" data-shdel="1">🗑 削除</button></div>'+
+    '<p class="shSmallNote">編集・削除・訂正時は在庫数量と会計（資金）との整合を保って反映します。原価不明の取引は利益未確定として表示します。</p>'
+  return shSecHead(1,'売却取引','TRANSACTION',multi?'複数店舗売却':'単独売却')+txCard+
+    shSecHead(2,'店舗別内訳','STORE BREAKDOWN','')+shopCards+
+    shSecHead(3,'原価・利益','COST / PROFIT','ロット別')+
+    '<div class="shLotCard">'+lotRows+'<div class="shLotLine total"><span>原価合計（平均単価には置き換えません）</span><b>'+(info.costKnown?money(info.cost):'未確定')+'</b></div></div>'+
+    dark+payCard+memoCard+(proof?'<div class="shProof">'+proof+'</div>':'')+editActions+
+    '<div class="shDock"><a class="sdGhostBtn" href="'+h(route(26))+'">‹ 一覧に戻る</a><button type="button" class="sdCta shCta" data-shscroll="shPay">入金状況を更新 ›</button></div>'
+}
+function shEditView(items,found){
+  const first=items[0],date=first.s.date||first.s.when||todayISO(),memo=items.map(x=>x.s.memo).find(v=>v&&String(v).trim())||''
+  const payOpts=cur=>{const base=['未入金','入金済み','査定待ち'];if(cur&&!base.includes(cur))base.push(cur);return base.map(v=>'<option value="'+h(v)+'" '+(cur===v||(!cur&&v==='未入金')?'selected':'')+'>'+h(v)+'</option>').join('')}
+  const blocks=items.map((it,i)=>{
+    const s=it.s
+    return '<div class="shEditBlock"><div class="shEditItem"><b>'+sdNameHtml(it.p)+sdRarHtml(it.p.r)+'</b><small>'+h(sdCodeOf(it.p))+' ／ 数量 '+s.qty+sdUnitWord(it.p)+'（数量は変更できません）</small></div>'+
+      '<div class="shEditFields">'+
+      '<label class="shEFull"><span>売却先</span><input name="dest'+i+'" type="text" required value="'+h(s.dest||'')+'"></label>'+
+      '<label><span>売却方法</span><select name="method'+i+'">'+['店頭','郵送','フリマ'].map(m=>'<option '+(s.method===m?'selected':'')+'>'+m+'</option>').join('')+'</select></label>'+
+      '<label><span>入金状況</span><select name="payment'+i+'">'+payOpts(s.payment)+'</select></label>'+
+      '<label><span>売却金額（円）</span><input name="amount'+i+'" type="number" min="0" step="1" inputmode="numeric" required value="'+h(s.amount??'')+'"></label>'+
+      '<label><span>経費（円）</span><input name="expense'+i+'" type="number" min="0" step="1" inputmode="numeric" required value="'+h(s.expense??0)+'"></label>'+
+      '</div></div>'
+  }).join('')
+  return '<form id="shEditForm" class="shEditForm">'+shSecHead(1,'売却内容の編集','EDIT SALE','在庫整合性を維持')+
+    '<div class="shEditCard"><label class="shEFull"><span>売却日</span><input name="date" type="date" required value="'+h(date)+'"></label>'+blocks+
+    '<label class="shEFull"><span>メモ</span><input name="memo" type="text" value="'+h(memo)+'" placeholder="例）状態：美品／店舗A店頭で売却"></label>'+
+    '<p class="shSmallNote">数量の変更はロット別原価と在庫の整合を保つため、この画面では行えません。数量を変える場合は売却を削除してから再登録してください。保存すると在庫・会計は二重計上せず、この取引だけを更新します。</p></div>'+
+    '<div class="shEditActions"><a class="shEditBtn" href="'+h(route(27,{id:found.p.id,sale:found.s.id,flow:started()}))+'">‹ 詳細に戻る</a><button type="submit" class="sdCta shCta">変更を保存 ›</button></div></form>'
+}
+function saleDetailPage(){
+  const found=shFindSale()
+  if(!found)return '<div class="shEmpty">取引が見つかりません。<br><a href="'+h(route(26))+'">売却履歴へ戻る ›</a></div>'
+  const items=shTxItemsOf(found.p,found.s)
+  if(get('edit')==='1')return shEditView(items,found)
+  return shTxView(items,found)
+}
+async function shSubmitEdit(form){
+  try{
+    const fd=Object.fromEntries(new FormData(form))
+    const found=shFindSale();check(found,'取引が見つかりません')
+    const items=shTxItemsOf(found.p,found.s)
+    check(/^\d{4}-\d{2}-\d{2}$/.test(String(fd.date||'')),'売却日を確認してください')
+    const updates=items.map((x,i)=>{
+      const amount=Number(fd['amount'+i]);check(String(fd['amount'+i]??'').trim()!==''&&Number.isSafeInteger(amount)&&amount>=0,'売却金額を確認してください')
+      const expense=Number(fd['expense'+i]);check(String(fd['expense'+i]??'').trim()!==''&&Number.isSafeInteger(expense)&&expense>=0,'経費を確認してください')
+      const dest=String(fd['dest'+i]||'').trim();check(dest,'売却先を入力してください')
+      const method=String(fd['method'+i]||'').trim();check(['店頭','郵送','フリマ'].includes(method),'売却方法を確認してください')
+      const payment=String(fd['payment'+i]||'').trim();check(payment,'入金状況を確認してください')
+      return {id:x.s.id,pid:x.p.id,amount,expense,dest,method,payment,date:fd.date,memo:String(fd.memo||'')}
+    })
+    const pid=found.p.id,sid=found.s.id
+    await save(db=>{
+      let n=0
+      for(const u of updates){
+        const inv=db.inv[u.pid];if(!inv||!Array.isArray(inv.sales))continue
+        const s=inv.sales.find(x=>x.id===u.id);if(!s)continue
+        const prior=JSON.parse(JSON.stringify(s))
+        Object.assign(s,{date:u.date,when:u.date,amount:u.amount,expense:u.expense,dest:u.dest,method:u.method,payment:u.payment,memo:u.memo})
+        if(u.payment!=='入金済み')delete s.paidAt
+        inv.history=inv.history||[];inv.history.unshift({t:todayISO(),text:'売却 #'+s.id+' 訂正',prior})
+        n++
+      }
+      check(n>0,'対象の売却が見つかりません')
+    },27,{params:{id:pid,sale:sid,flow:started()}})
+  }catch(err){alert(err.message)}
+}
+async function shDeleteSale(){
+  const found=shFindSale()
+  if(!found)return
+  if(!confirm('この売却を取り消しますか？\n在庫数量とロット別原価を元に戻し、売却履歴から削除します。'))return
+  try{
+    const items=shTxItemsOf(found.p,found.s)
+    const ids=new Set(items.map(x=>x.p.id+'|'+x.s.id))
+    await save(db=>{
+      let n=0
+      for(const [id,inv] of Object.entries(db.inv)){
+        if(!inv||!Array.isArray(inv.sales))continue
+        const keep=[]
+        for(const s of inv.sales){
+          if(!ids.has(id+'|'+s.id)){keep.push(s);continue}
+          for(const b of (s.breakdown||[])){
+            const lot=(inv.lots||[]).find(l=>l.id===b.lotId)
+            if(lot){lot.sold=Math.max(0,(Number(lot.sold)||0)-(Number(b.qty)||0));lot.soldCost=Math.max(0,(Number(lot.soldCost)||0)-(Number(b.cost)||0))}
+          }
+          inv.history=inv.history||[];inv.history.unshift({t:todayISO(),text:'売却取消 #'+s.id+'（'+(s.dest||'')+' '+(s.qty||0)+'点）在庫へ戻し'})
+          n++
+        }
+        inv.sales=keep
+      }
+      check(n>0,'対象の売却が見つかりません')
+    },26)
+  }catch(err){alert(err.message)}
+}
+
  function allocation(db,line){
    const inv=db.inv[line.id],qty=num(line.qty,1)
    const parts=inv&&fifoAlloc(inv,qty)
@@ -4186,32 +4778,10 @@ app.addEventListener('change',e=>{
 
  function selling(n){
    const lines=n===21&&draft.original?draft.original:selected()
-   if(n===50){
-     const plans=owned.flatMap(p=>invPeek(p).plans.filter(pl=>pl.status==='active').map(pl=>menu(route(8,{id:p.id}),h(p.n)+'　'+h(pl.dest)+' '+(pl.qty-pl.soldQty)+'点')))
-     const results=sales.filter(x=>!title||x.p.t===title).map(x=>x.s)
-     const monthly=results.filter(s=>s.date?.startsWith(todayISO().slice(0,7))&&realized(s)!=null)
-     const expected=results.filter(s=>s.payment==='未入金'&&totalNet(s)!=null)
-     const paid=results.filter(s=>s.payment==='入金済み'&&totalNet(s)!=null)
-     const summary='<div class="summaryGrid">'+[
-       ['売却予定・進行中',plans.length+'件'],['未入金（手取り）',money(sum(expected,totalNet))],['入金済み（手取り）',money(sum(paid,totalNet))],['今月の実現利益',monthly.length?profit(sum(monthly,realized)):'—']
-     ].map(([name,value])=>'<div class="black"><small>'+name+'</small><b>'+value+'</b></div>').join('')+'</div>'
-     return bar(1,'売却管理サマリー')+summary+note('保存した見積は売却予定や実績に含めません。売却年月や入金状況が不明な既存取引は該当集計から除外します。')+bar(2,'売却機能')+['すぐ売却','売却先比較','複数店舗売却','売却履歴'].map((label,i)=>card(menu(go([15,18,20,26][i]),'0'+(i+1)+'　'+label+' ›'))).join('')+bar(3,'売却予定・進行状況')+card(plans.join('')+ledger.savedPlans.map((a,i)=>menu(route(25,{plan:i,flow:started()}),'保存済みプラン '+(i+1)+'　'+a.length+'明細')).join(''))+menu(7,'在庫管理')+menu(46,'店舗比較')+menu(5,'差益レーダー')+menu('market-alert.html','MARKET ALERT')
-   }
-   if(n===26||n===28){
-     const rows=sales.filter(({p,s})=>(!get('month')||s.date?.startsWith(get('month')))&&(!get('dest')||s.dest===get('dest'))&&(!title||p.t===title)&&(!query||searchHit(p,query)||s.dest?.includes(query))&&(!get('type')||kind(p)===get('type'))).reverse()
-     const groups=new Map()
-     for(const {p,s} of rows){
-       const k=get('group')==='title'?TITLES[p.t]:s.date?s.date.slice(0,({month:7,year:4})[get('group')]||10):'年月未確認'
-       if(!groups.has(k))groups.set(k,[])
-       groups.get(k).push(s)
-     }
-     return menu(route(n===26?28:26,{},true),n===26?'集計を見る ›':'一覧へ戻る')+fields()+'<div class="chips">'+select('month','売却月',sales.map(x=>x.s.date?.slice(0,7)))+select('dest','売却先',sales.map(x=>x.s.dest))+'</div>'+totals(rows.map(x=>x.s))+(n===28?chips('group',{'':'日別',month:'月別',year:'年間',title:'タイトル別'})+[...groups].map(([k,a])=>bar(1,k)+totals(a)).join(''):historyList(rows))
-   }
-   if(n===27){
-     const s=pick&&invPeek(pick)?.sales.find(s=>String(s.id)===get('sale'))
-     if(!s)return note('取引未照合')
-     return saleDetail(pick,s)
-   }
+   if(n===50)return sellManagePage()
+   if(n===26)return sellHistoryPage()
+   if(n===28)return sellSummaryPage()
+   if(n===27)return saleDetailPage()
    if([15,18,20].includes(n)){
      const list=owned.filter(p=>!product||p.id===product)
      if(!list.length)return note('売却できる在庫がありません')+menu(51,'在庫個別登録')
