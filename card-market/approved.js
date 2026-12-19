@@ -52,7 +52,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  const select=(k,label,items)=>`<select aria-label="${label}" data-key="${k}"><option value="">${label}：すべて</option>${[...new Set(items.filter(Boolean))].sort().map(x=>`<option ${get(k)===x?'selected':''}>${h(x)}</option>`).join('')}</select>`
  const nav=[[1,'⌂','HOME'],[56,'⌕','検索'],[46,'▦','店舗'],[5,'↗','差益'],[7,'▤','在庫']]
  const side='<aside><b></b>'+titles.map((t,i)=>link(route([1,2,3,5,7,8,9,10,11,12,13,14,42,44,46,48,56,57].includes(page)?page:1,{t:title===t?'':t,id:'',set:'',shop:''},true),`<i>0${i+1}</i><span>${['ポケカ','ワンピース','遊戯王','ユニアリ','ＤＢ'][i]}</span>`,title===t?'on':'')).join('')+'</aside>'
- const bottom='<nav>'+nav.map(([n,i,label])=>link(route(n),`<b>${i}</b>${label}`,page===n||(n===7&&[8,9,10,11].includes(page))||(page===57||page===12||page===13||page===14)&&n===56||page===47&&n===46?'on':'')).join('')+'</nav>'
+ const bottom='<nav>'+nav.map(([n,i,label])=>link(route(n),`<b>${i}</b>${label}`,page===n||(n===7&&([8,9,10,11].includes(page)||(page>=15&&page<=17)))||(page===57||page===12||page===13||page===14)&&n===56||page===47&&n===46||(page>=18&&page<=19)&&n===5?'on':'')).join('')+'</nav>'
  const brand=`<div class="flex"><a class="brand" href="${route(1)}">CARD MARKET<sub>TRADING CARD PRICE & INVENTORY</sub></a>${link(route(56),'⌕')}　${link('market-alert.html','♧')}</div>`
  const menu=(n,label)=>link(typeof n==='number'?route(n):n,label,'row')
  function homePrices(){
@@ -685,6 +685,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
    return chips('state',{'':'確定価格のみ',all:'未取得も含む',confirmed:'確定価格あり',reference:'参考価格あり',unknown:'未確認・受付終了',expired:'期限切れ',none:'価格未取得'})+chips('t',{'':'全タイトル',...TITLES})+chips('method',{'':'店頭＋郵送',bring:'店頭のみ',mail:'郵送のみ',unknown:'方法未確認'})+'<div class="chips">'+select('set','収録弾',master.map(setOf))+select('rare','レアリティ',master.map(p=>p.r))+select('cond','状態',master.map(p=>p.cond))+'</div>'
  }
  function stepNav(){
+   if(page>=15&&page<=19&&!archiveMode)return ''
    if(page>=9&&page<=11&&!archiveMode)return bulkSteps()
    const groups=[[9,11,['カード選択','購入情報','内容確認']],[15,17,['商品選択','売却情報','確認・登録']],[20,25,['商品選択','振り分け','ルート','経費','利益','比較']],[51,53,['商品選択','購入情報','登録確認']]]
    const flow=groups.find(([a,b])=>page>=a&&page<=b)
@@ -1560,14 +1561,15 @@ function detail(){
    const cdSet=page===13&&!archiveMode
    const cdDetail=page===14&&!archiveMode
    const cdMode=cdTop||cdSet||cdDetail
+   const sellMode=page>=15&&page<=19&&!archiveMode
    const [name,en]=alertMode?['アラート','MARKET ALERT']:(pages[page]||['抽選・予約管理','LOTTERY & RESERVATION'])
    document.title=(bulkMode?'在庫追加':name)+' | CARD MARKET'
    const compact=[2,3,4,5,6,7,8,9,10,11,12,13,14].includes(page)
    const body=page===46&&get('sources')?sourcePanel():archiveMode?archiveRows():workflow(page)??(cdTop?cdTopPage():cdSet?cdSetPage():cdDetail?cdDetailPage():page===1?home():page===56?searchTop():[43,45,4].includes(page)?detail():pages[page]?listings():note('情報未取得'))
-   const header=alertMode?alertHeader():compact?(page===3&&!archiveMode?demandRadarHeader(name,en):profitList?profitRadarHeader(name,en):profitView?profitDetailHeader(name,en):invList?invListHeader():invView?invDetailHeader():bulkMode?bkHeader():cdTop?cdHeader('top'):cdSet?cdHeader('set'):cdDetail?cdHeader('detail'):page===2||page===3?pageHeader(name,en):`<header class="light"><div class="flex"><button id="back">‹</button><div class="grow"><h1>${h(page===2&&title?TITLES[title]+' ｜ '+name:name)}</h1><strong>${en}</strong></div>${link(route(1),'⌂')}</div></header>`):`<header data-bg="${en}">${brand}<br><div class="flex"><div class="grow"><h1>${name}</h1><strong>${en}</strong><small>${h(query||TITLES[title]||'全タイトル')}　${h((get('region')||'全国')+' ／ '+({bring:'店頭',mail:'郵送',unknown:'方法未確認'}[get('method')]||'全方法'))}</small></div><div class="side"><small>GLOBAL</small>${page>=56?'検索':page>=51||page===7||page===8?'在庫':page===50||page>=15&&page<=28?'売却':page>=32&&page<=40?'抽選':page===46||page===47?'比較':page===44||page===45?'鑑定':'相場'}</div></div></header>`
+   const header=alertMode?alertHeader():sellMode?sellHead(page):compact?(page===3&&!archiveMode?demandRadarHeader(name,en):profitList?profitRadarHeader(name,en):profitView?profitDetailHeader(name,en):invList?invListHeader():invView?invDetailHeader():bulkMode?bkHeader():cdTop?cdHeader('top'):cdSet?cdHeader('set'):cdDetail?cdHeader('detail'):page===2||page===3?pageHeader(name,en):`<header class="light"><div class="flex"><button id="back">‹</button><div class="grow"><h1>${h(page===2&&title?TITLES[title]+' ｜ '+name:name)}</h1><strong>${en}</strong></div>${link(route(1),'⌂')}</div></header>`):`<header data-bg="${en}">${brand}<br><div class="flex"><div class="grow"><h1>${name}</h1><strong>${en}</strong><small>${h(query||TITLES[title]||'全タイトル')}　${h((get('region')||'全国')+' ／ '+({bring:'店頭',mail:'郵送',unknown:'方法未確認'}[get('method')]||'全方法'))}</small></div><div class="side"><small>GLOBAL</small>${page>=56?'検索':page>=51||page===7||page===8?'在庫':page===50||page>=15&&page<=28?'売却':page>=32&&page<=40?'抽選':page===46||page===47?'比較':page===44||page===45?'鑑定':'相場'}</div></div></header>`
    const detailView=!archiveMode&&!!product&&[2,4,43,45].includes(page)
-   const movedMeta=((page===2||page===3||page===5)&&!archiveMode)||profitView||detailView||alertMode||invList||invView||bulkMode||cdMode
-   app.innerHTML=side+'<main class="'+(page===1?'home':compact?'compact':'')+(page===2||page===3?' spage':'')+(page===3&&!archiveMode?' drpage':'')+(profitList?' prpage':'')+(profitView?' pdpage':'')+(invList?' invpage':'')+(invView?' invdpage':'')+(bulkMode?' bkpage':'')+(cdMode?' cdpage':'')+(detailView?' dpage':'')+(alertMode?' alpage':'')+'">'+(page===1?'':header)+stepNav()+(movedMeta?'':'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div>'+historyEntrance())+body+'</main>'+bottom
+   const movedMeta=((page===2||page===3||page===5)&&!archiveMode)||profitView||detailView||alertMode||invList||invView||bulkMode||cdMode||sellMode
+   app.innerHTML=side+'<main class="'+(page===1?'home':compact?'compact':'')+(page===2||page===3?' spage':'')+(page===3&&!archiveMode?' drpage':'')+(profitList?' prpage':'')+(profitView?' pdpage':'')+(invList?' invpage':'')+(invView?' invdpage':'')+(bulkMode?' bkpage':'')+(cdMode?' cdpage':'')+(sellMode?' sdpage':'')+(detailView?' dpage':'')+(alertMode?' alpage':'')+'">'+(page===1?'':header)+stepNav()+(movedMeta?'':'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div>'+historyEntrance())+body+'</main>'+bottom
    updateHints()
  }
  function change(k,v){
@@ -2503,6 +2505,673 @@ function bulkStep3(){
    try{localStorage.setItem(key,out);if(key!==LIVE)localStorage.setItem(LIVE,out)}catch{}
    location.replace(route(14,{id:p.id,same:null}))
  }
+// ===== SELL NOW / SELL COMPARE (cm=15/16/17/18/19) : ideal design =====
+const SD_SAVE_KEY='cm44-compare-saved-v1'
+let sdUi={addOpen:false}
+const sdIco={
+  search:'<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  bell:'<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2h-15zM10 19.5a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>',
+  layers:'<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 4l8.5 4.5L12 13 3.5 8.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M3.5 12.5 12 17l8.5-4.5M3.5 16.5 12 21l8.5-4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+  sliders:'<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 8h10M18 8h2M4 16h2M10 16h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="16" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="8" cy="16" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
+  check:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  shop:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9.5 12 4l8 5.5V20H4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8 20v-5h4v5M4 9.5h16" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
+  tag:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 4h7l9 9-7 7-9-9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor"/></svg>',
+  cal:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="4" y="5.5" width="16" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  card:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 10h18M7 14.5h4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  receipt:'<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 3.5h12V21l-2.2-1.6L13.6 21 12 19.4 10.4 21 8.2 19.4 6 21z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M9 8h6M9 11.5h6M9 15h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  memo:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="4.5" y="3.5" width="15" height="17" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 8h8M8 12h8M8 16h5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  coin:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8.8 8.2 12 12l3.2-3.8M12 12v5M9 12.8h6M9 15.2h6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  pin:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 21s6.5-6 6.5-11a6.5 6.5 0 1 0-13 0C5.5 15 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
+  cart:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5h2l2.2 10h9.3L20 8H7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="10" cy="19" r="1.4" fill="currentColor"/><circle cx="17" cy="19" r="1.4" fill="currentColor"/></svg>',
+  scale:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v16M7 20h10M5 8h14M5 8l-2.5 5h5zM19 8l-2.5 5h5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  history:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5M4 4v4.5h4.5M12 8v4.5l3 2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  trash:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 7h14M9 7V4.5h6V7M7 7l1 13h8l1-13M10 10.5v6M14 10.5v6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  plus:'<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  down:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v12m0 0-4.5-4.5M12 16l4.5-4.5M5 20h14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  back:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 5h5a4 4 0 0 1 0 8H8m0 0 3-3m-3 3 3 3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  info:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 11v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="7.7" r="1" fill="currentColor"/></svg>',
+  save:'<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="15" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 12.2l2.7 2.7L16 9.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+}
+const sdUnitWord=p=>['single','psa','ars'].includes(p&&p.y)?'枚':'点'
+const sdImgOf=p=>{const i=positions.get(p);return box36(p)?.image||p.priorityImage||(IMG[i]&&'assets/img/'+IMG[i])||''}
+const sdThumb=(p,cls='')=>{const img=sdImgOf(p);return `<span class="sdThumb ${cls}">${img?`<img loading="lazy" src="${h(img)}" alt="">`:'<span class="art">画像なし</span>'}</span>`}
+const sdRarCls=r=>{const v=String(r||'').toUpperCase();if(/^(SAR|MUR|MA|CSR|SSR|HR|UR|ACE)$/.test(v))return 'hi';if(v==='SR')return 'sr';if(v==='AR')return 'ar';if(/^(RR|RRR)$/.test(v))return 'rr';return ''}
+const sdRarHtml=r=>r?`<em class="sdRar ${sdRarCls(r)}">${h(r)}</em>`:''
+const sdCodeOf=p=>{try{return cdCodeOf(p)}catch{return String(p.c||'')}}
+const sdNameHtml=p=>{const n=String(p.n||'');const m=n.match(/^(.*?)(ex)$/i);return m?h(m[1])+'<em class="sdEx">'+h(m[2])+'</em>':h(n)}
+const sdTitleJa=t=>TITLES[t]||t
+const sdOwnInfo=p=>{const iv=invPeek(p);const t=iv?invTotals(iv):{remain:0,unalloc:0};return {remain:Math.max(0,t.remain||0),unalloc:Math.max(0,t.unalloc||0)}}
+const sdIsOwned=p=>{const iv=invPeek(p);return !!(iv&&iv.lots.length&&invTotals(iv).remain>0)}
+const sdOwned=()=>P.filter(sdIsOwned)
+const sdPad2=n=>String(n).padStart(2,'0')
+const sdFmtDay=t=>{if(!Number.isFinite(t))return '日時未確認';const d=new Date(t);return d.toLocaleString('ja-JP',{timeZone:'Asia/Tokyo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})}
+const sdSigned=x=>x==null?'—':(x>0?'+':x<0?'−':'')+'¥'+Math.abs(x).toLocaleString('ja-JP')
+function sdPersist(){try{sessionStorage.setItem(draftKey,JSON.stringify(draft))}catch{}}
+function sdCapture(){const f=app.querySelector('form.flow');if(!f)return;try{Object.assign(draft,Object.fromEntries(new FormData(f)));sdPersist()}catch{}}
+function sdRegions(){
+  if(draft.regions!==undefined&&draft.regions!==null){
+    const a=String(draft.regions).split(',').map(s=>s.trim()).filter(Boolean)
+    if(a.length)return a
+    return []
+  }
+  return draft.area&&['愛知','大阪','東京','その他'].includes(draft.area)?[draft.area]:['愛知']
+}
+const sdRegionMatch=(o,regions)=>{
+  if(!regions||!regions.length)return true
+  let r='未確認';try{r=R3Prices.region(o)||'未確認'}catch{}
+  return regions.includes(r)||(regions.includes('その他')&&!['愛知','大阪','東京'].includes(r))
+}
+function sdOffersFor(p,method,regions,shopName){
+  if(method==='flea'||!p)return {valid:[],refs:[]}
+  let x={valid:[],refs:[]}
+  try{x=R3Prices.offers(p,{method:method==='mail'?'mail':'bring'})}catch{return {valid:[],refs:[]}}
+  const reg=method==='mail'?[]:regions
+  const shop=String(shopName||'').trim()
+  const ok=o=>(!shop||String(SHOPS[o[0]]?.[0]||'')===shop)&&sdRegionMatch(o,reg)
+  return {valid:(x.valid||[]).filter(ok),refs:(x.refs||[]).filter(ok)}
+}
+const sdExpDefs={bring:[['travel','交通費'],['parking','駐車場代'],['other','その他経費（袋代など）']],mail:[['postage','送料'],['packing','梱包費'],['feeM','振込手数料'],['otherM','その他']]}
+const sdNumOf=v=>{const s=String(v??'').trim();if(s==='')return null;const n=Number(s);return Number.isFinite(n)&&n>=0?Math.round(n):null}
+function sdExpense(method){
+  const defs=sdExpDefs[method==='mail'?'mail':'bring'];let total=0
+  const items=defs.map(([k,label])=>{const raw=draft[k]??'';const n=sdNumOf(raw);if(n!=null)total+=n;return {k,label,raw,n}})
+  return {total,items}
+}
+function sdDefaultDest(lines,method){
+  if(method==='flea'||!lines||!lines.length)return ''
+  const region=method==='mail'?[]:['愛知']
+  const score=new Map()
+  for(const l of lines){
+    const p=byId.get(l.id);if(!p)continue
+    const x=sdOffersFor(p,method,region,'')
+    for(const o of x.valid){const n=SHOPS[o[0]]?.[0]||'';if(n)score.set(n,(score.get(n)||0)+1)}
+  }
+  return [...score].sort((a,b)=>b[1]-a[1])[0]?.[0]||''
+}
+function sdSuggestPrice(p,dest,method){
+  const region=method==='mail'?[]:['愛知']
+  const x=sdOffersFor(p,method,region,'')
+  const rows=x.valid.filter(o=>!dest||(SHOPS[o[0]]?.[0]===dest))
+  if(rows.length)return rows.slice().sort((a,b)=>b[2]-a[2])[0][2]
+  return null
+}
+function sdHead(kind){
+  const isCmp=kind>=18
+  const n=isCmp?(kind===18?2:3):(kind-14)
+  const stepLabel=kind===15?['商品選択','SELECT']:kind===16?['売却情報入力','SALE INFORMATION']:kind===17?['確認・登録','CONFIRM']:kind===18?['比較条件の設定','CONDITION SETTING']:['比較結果','RESULT']
+  const h1=isCmp?'売却先比較':'すぐ売却',en=isCmp?'COMPARE':'SELL NOW'
+  const sub=isCmp?'選んだカードの買取価格を店舗ごとに比較し、<br>一番得な売却先を確認できます':'実際に売却した内容をかんたんに登録できます'
+  return `<header class="sdHead" data-ghost="${isCmp?'COMPARE':'SELL'}">`+
+    `<div class="sdBrandRow"><a class="sdBrand" href="${h(route(1))}"><i class="sdSq" aria-hidden="true"></i><span><b>CARD MARKET</b><small>TRADING CARD PRICE &amp; INVENTORY</small></span></a>`+
+    `<span class="sdTools"><a href="${h(route(56))}" aria-label="検索">${sdIco.search}</a><a href="market-alert.html" aria-label="通知">${sdIco.bell}</a></span></div>`+
+    `<div class="sdHeadMain"><div class="sdHeadLeft"><h1>${h1}</h1><b class="sdHeadEn">${en}</b><p class="sdHeadSub">${sub}</p></div>`+
+    `<div class="sdStepBox"><small>STEP</small><div class="sdStepNum"><b>${n}</b><span>/3</span></div><strong>${h(stepLabel[0])}</strong><em>${h(stepLabel[1])}</em></div></div>`+
+    `<button type="button" class="sdHelp" data-sdhelp aria-label="ヘルプ">?</button></header>`
+}
+function sdSteps(cur,isCmp){
+  const defs=isCmp?[['商品を選ぶ','SELECT'],['比較条件','CONDITION'],['比較結果','RESULT']]:[['商品選択','SELECT'],['売却情報入力','INPUT'],['確認・登録','CONFIRM']]
+  return `<ol class="sdSteps">`+defs.map(([label,en],i)=>{
+    const n=i+1,state=n<cur?'done':n===cur?'cur':'todo'
+    return `<li class="sdStep ${state}"><i class="sdStepNo">${state==='done'?sdIco.check:n}</i><span class="sdStepT"><b>${h(label)}</b><small>${h(en)}</small></span></li>`+(i<defs.length-1?'<li class="sdStepArrow" aria-hidden="true">›</li>':'')
+  }).join('')+`</ol>`
+}
+function sdCrown(i){return i===0?'<span class="sdCrown gold" aria-hidden="true">♛</span>':i===1?'<span class="sdCrown silver" aria-hidden="true">♛</span>':i===2?'<span class="sdCrown bronze" aria-hidden="true">♛</span>':''}
+
+/* ---------- cm=15 : SELL NOW STEP 1 ---------- */
+function sellS1(){
+  const owned=sdOwned()
+  const head=sdSteps(1,false)
+  if(!owned.length)return head+`<div class="sdEmpty"><b>売却できる在庫がありません</b><p>先に在庫を登録すると、ここから売却する商品を選べます。</p><a class="sdPurpleBtn" href="${h(route(51))}">在庫を登録する</a><a class="sdLinkBtn" href="${h(route(7))}">在庫管理へ</a></div>`
+  const sel=new Set()
+  for(const p of owned){const v=draft['q'+p.id];if(v!==undefined&&v!==''&&+v>0)sel.add(p.id)}
+  if(!sel.size&&Array.isArray(draft.lines))for(const l of draft.lines)if(owned.some(p=>p.id===l.id))sel.add(l.id)
+  if(!sel.size&&product&&owned.some(p=>p.id===product)&&draft['q'+product]===undefined&&!draft.lines)sel.add(product)
+  const grp=p=>p.t==='pokemon'?'pokemon':p.t==='one_piece'?'one_piece':p.t==='yu_gi_oh'?'yu_gi_oh':'other'
+  const rowsHtml=owned.map((p,i)=>{
+    const o=sdOwnInfo(p),on=sel.has(p.id)
+    const search=[p.n,p.c,p.r,p.s,TITLES[p.t],p.cond].filter(Boolean).join(' ')
+    return `<label class="sdRow${on?' on':''}" data-id="${h(p.id)}" data-grp="${h(grp(p))}" data-search="${h(search.normalize('NFKC').toLowerCase())}">`+
+      `<span class="sdRank"><b>${sdPad2(i+1)}</b><i></i></span>`+
+      sdThumb(p,'row')+
+      `<span class="sdChkBox"><input type="checkbox" class="sdChk" ${on?'checked':''} aria-label="${h(p.n)} を選択"></span>`+
+      `<span class="sdRowMain"><b class="sdRowName">${sdNameHtml(p)}</b><small class="sdRowSub"><span>${h(sdCodeOf(p))}</span>${sdRarHtml(p.r)}</small></span>`+
+      `<span class="sdStock">在庫 <b>${o.remain}</b> ${sdUnitWord(p)}</span>`+
+      `<input type="hidden" id="sdQ_${h(p.id)}" name="q${h(p.id)}" value="${on?'1':'0'}">`+
+    `</label>`
+  }).join('')
+  const selectedCount=[...owned].filter(p=>sel.has(p.id)).length
+  const form=`<form class="flow sdForm" id="sdForm15">`+
+    `<div class="sdBanner" data-bg="SELECT"><div class="sdBannerTop"><span class="sdBannerIco">${sdIco.layers}</span><b>在庫から選択</b><span class="sdBannerStep">STEP 01 / SELECT<small>${sdPad2(owned.length)} ITEMS</small></span></div><p>在庫中のカードから、売却した商品を選んでください。</p></div>`+
+    `<div class="sdSearch"><span class="sdSIco">${sdIco.search}</span><input type="search" id="sdSearch15" placeholder="カード名・番号で検索" aria-label="カード名・番号で検索"><span class="sdSIco sdScan">${sdIco.sliders}</span></div>`+
+    `<div class="sdChips" role="group" aria-label="タイトル絞り込み">`+
+      [['','すべて'],['pokemon','ポケモン'],['one_piece','ワンピース'],['yu_gi_oh','遊戯王'],['other','他']].map(([k,l])=>`<button type="button" class="sdChip${k===''?' active':''}" data-sdtitle="${k}">${l}</button>`).join('')+
+    `</div>`+
+    `<div class="sdList" id="sdList15">${rowsHtml}</div>`+
+    `<div class="sdListEmpty" id="sdListEmpty" hidden>該当する在庫がありません</div>`+
+    `<div class="sdDock sdDock15">`+
+      `<div class="sdSelBar"><span class="sdSelCnt">${sdIco.check.replace('width="16" height="16"','width="14" height="14"')} 選択中：<b id="sdSelCount">${selectedCount}</b> 件</span><span class="sdSelDiv" aria-hidden="true"></span><a href="${h(route(7))}" class="sdSelLink">在庫一覧へ <span aria-hidden="true">↗</span></a><span class="sdSelChev" aria-hidden="true">›</span></div>`+
+      `<button type="submit" class="sdCta"><span class="sdCtaMain">次へ</span><small>売却情報入力</small><span class="sdCtaChev" aria-hidden="true">›</span></button>`+
+    `</div></form>`
+  return head+form
+}
+
+/* ---------- cm=16 : SELL NOW STEP 2 ---------- */
+function sellS2(){
+  const lines=selected()
+  if(!lines.length)return sdSteps(2,false)+`<div class="sdEmpty"><b>売却する商品が選択されていません</b><p>STEP1に戻って在庫から商品を選んでください。</p><a class="sdPurpleBtn" href="${h(route(15,{flow:get('flow')||started()},true))}">商品選択へ戻る</a></div>`
+  const method=['bring','mail','flea'].includes(draft.method)?draft.method:'bring'
+  const date=draft.date||todayISO()
+  const payment=draft.payment||'未入金'
+  const dest=(draft.dest!==undefined&&draft.dest!=='')?draft.dest:sdDefaultDest(lines,method)
+  const exp=sdExpense('bring');const expShip=sdNumOf(draft.shipping),expFee=sdNumOf(draft.fee),expOther=sdNumOf(draft.extra)
+  const expTotal=(expShip||0)+(expFee||0)+(expOther||0)+(sdNumOf(draft.travel)||0)
+  const shopNames=[...new Set(SHOPS.map(s=>s[0]))].sort((a,b)=>{const ai=/愛知/.test((SHOPS.find(s=>s[0]===a)||[])[2]||'')?0:1;return ai-(/愛知/.test((SHOPS.find(s=>s[0]===b)||[])[2]||'')?0:1)||a.localeCompare(b,'ja')})
+  const datalist=`<datalist id="sdShopList">${shopNames.map(n=>`<option value="${h(n)}"></option>`).join('')}</datalist>`
+  let buyTotal=0
+  const lineHtml=lines.map((l,i)=>{
+    const p=byId.get(l.id);if(!p)return ''
+    const priceRaw=draft['price'+i]!==undefined?draft['price'+i]:(l.price!==undefined?l.price:'')
+    let priceStr=priceRaw===''||priceRaw==null?'':String(priceRaw)
+    let auto=false
+    const sg=sdSuggestPrice(p,dest,method==='flea'?'bring':method)
+    if(priceStr===''&&draft['price'+i]===undefined&&sg!=null){priceStr=String(sg);auto=true}
+    const price=Number(priceStr)||0;const lt=price*l.qty;buyTotal+=lt
+    return `<div class="sdItem" data-line="${i}">`+
+      sdThumb(p,'item')+
+      `<div class="sdItemMain"><b class="sdItemName">${sdNameHtml(p)}</b><small class="sdItemSub"><span>${h(sdCodeOf(p))}</span>${sdRarHtml(p.r)}</small>`+
+        `<div class="sdItemQty"><button type="button" class="sdQtyBtn" data-sdqty="${i}" data-d="-1" aria-label="数量を減らす">−</button><b class="sdQtyVal">${l.qty}</b><button type="button" class="sdQtyBtn" data-sdqty="${i}" data-d="1" aria-label="数量を増やす">＋</button></div>`+
+      `</div>`+
+      `<div class="sdItemPrice"><label class="sdPriceLbl">買取単価</label><div class="sdPriceBox"><span>¥</span><input type="number" name="price${i}" min="0" step="1" inputmode="numeric" required value="${h(priceStr)}" ${auto?'data-sdauto="1"':''} aria-label="${h(p.n)} 買取単価"></div><small class="sdPriceNote">${(sg!=null&&String(priceStr)===String(sg))?'確定価格を反映・変更可':'単価を入力'}</small></div>`+
+      `<div class="sdItemSum"><span class="sdLineTotal" data-sdlinetotal="${i}">${money(lt)}</span></div>`+
+      `<div class="sdOffer" data-offer="" data-line="${i}"></div>`+
+    `</div>`
+  }).join('')
+  const seg=(name,cur,opts)=>opts.map(([v,label,dis])=>`<button type="button" class="sdSegBtn${cur===v?' on':''}" data-${name}="${h(v)}"${dis?' disabled aria-disabled="true"':''}>${h(label)}</button>`).join('')
+  const form=`<form class="flow sdForm" id="sdForm16">`+
+    `<section class="sdSec"><div class="sdSecHead"><span class="sdSecNo">01</span><div class="sdSecTtl"><small>DESTINATION / METHOD</small><b>売却先・方法</b></div><span class="sdSecEn">SALE INFORMATION</span></div>`+
+    `<div class="sdPanel">`+
+      `<div class="sdFieldRow"><span class="sdFieldIco">${sdIco.shop}</span><label class="sdFieldLbl" for="sdDest">売却先</label><div class="sdSelectWrap"><input id="sdDest" name="dest" list="sdShopList" value="${h(dest)}" placeholder="店舗を選択" autocomplete="off"><span class="sdChevIco" aria-hidden="true">⌄</span></div></div>`+
+      `<div class="sdFieldRow"><span class="sdFieldIco">${sdIco.tag}</span><span class="sdFieldLbl">売却方法</span><div class="sdSeg" role="group" aria-label="売却方法">${seg('sdmethod',method,[['bring','店頭'],['mail','郵送'],['flea','フリマ']])}</div><input type="hidden" name="method" value="${h(method)}"></div>`+
+      `<div class="sdTwoCol"><label class="sdFieldCard"><small>${sdIco.cal} 売却日</small><input type="date" name="date" required value="${h(date)}"></label>`+
+      `<label class="sdFieldCard"><small>${sdIco.card} 支払方法</small><select name="paymethod"><option value="現金" ${(draft.paymethod||'現金')==='現金'?'selected':''}>現金</option><option value="振込" ${draft.paymethod==='振込'?'selected':''}>振込</option><option value="その他" ${draft.paymethod==='その他'?'selected':''}>その他</option></select></label></div>`+
+      `<div class="sdFieldRow sdPayRow"><span class="sdFieldIco">${sdIco.check}</span><span class="sdFieldLbl">入金状況</span><div class="sdSeg sdSegPay" role="group" aria-label="入金状況">${['入金済み','未入金'].map(v=>`<button type="button" class="sdSegBtn${payment===v?' on':''}" data-sdpay="${v}">${v}${v==='入金済み'&&payment===v?' ✓':''}</button>`).join('')}</div><input type="hidden" name="payment" value="${h(payment)}"></div>`+
+    `</div></section>`+
+    `<section class="sdSec"><div class="sdSecHead"><span class="sdSecNo">02</span><div class="sdSecTtl"><small>QUANTITY / PRICE</small><b>商品・金額</b></div><span class="sdSecEn">商品合計（${sum(lines,l=>l.qty)}点）</span></div>`+
+    `<div class="sdPanel sdItems">${lineHtml}</div>`+
+    `<div class="sdBlack"><span>商品合計（${sum(lines,l=>l.qty)}点）</span><b id="sdBuySum16">${money(buyTotal)}</b></div></section>`+
+    `<section class="sdSec"><div class="sdSecHead"><span class="sdSecNo">03</span><div class="sdSecTtl"><small>EXPENSES</small><b>経費</b></div><span class="sdSecEn">（必要なものだけ入力）</span></div>`+
+    `<p class="sdNoteLine">ⓘ 未入力の項目は 0 として計算されます <button type="button" class="sdInlineLink" data-sdhelp>未入力と ¥0 を区別</button></p>`+
+    `<div class="sdPanel"><div class="sdExpGrid">`+
+      [['travel','交通費'],['shipping','送料'],['fee','手数料'],['extra','その他']].map(([k,l])=>`<label class="sdExpField"><small>${l}</small><input type="number" name="${k}" min="0" step="1" inputmode="numeric" placeholder="未入力" value="${h(draft[k]??'')}"></label>`).join('')+
+    `</div><p class="sdExpSum">経費合計 <b id="sdExpSum16">${money(expTotal)}</b> <small>（未入力の項目は¥0として計算）</small></p></div><input type="hidden" name="expense" id="sdExpense" value="${expTotal}"></section>`+
+    `<section class="sdSec"><div class="sdSecHead"><span class="sdSecNo">04</span><div class="sdSecTtl"><small>RECEIPT</small><b>領収書・査定票 <em>（任意）</em></b></div><span class="sdSecEn">RECEIPT</span></div>`+
+    `<label class="sdReceipt" for="proofFile"><span class="sdReceiptIco">${sdIco.receipt}</span><span class="sdReceiptTxt"><b>追加する</b><small>${draft.proof?('添付済み：'+h(draft.proof.name)):'写真を添付できます'}</small></span><span class="sdChev" aria-hidden="true">›</span><input id="proofFile" type="file" accept="image/jpeg,image/png,image/heic,image/heif,image/webp" hidden></label>`+
+    (draft.proof?`<div class="sdProofView">${proofView(draft.proof)}</div>`:'')+
+    `<div class="sdMemoWrap"><div class="sdMemoLbl">${sdIco.memo} <span>メモ・タグ</span><small>MEMO</small></div>`+
+    `<input type="text" name="memo" value="${h(draft.memo||'')}" placeholder="例）傷なし・美品で買取" aria-label="メモ">`+
+    `<div class="sdTags"><span class="sdTagLbl">${sdIco.tag} タグ</span>${sdTagChips(method,lines)}</div></div></section>`+
+    `<footer class="sdDock sdFoot"><button type="button" class="sdGhostBtn" data-sdback>‹ 戻る</button><button type="button" class="sdGhostBtn" data-sdclear>${sdIco.trash} 入力をクリア</button><button type="submit" class="sdCta sdCtaNext">次へ：確認・登録 <span aria-hidden="true">›</span></button></footer>`+
+    datalist+
+  `</form>`
+  return sdSteps(2,false)+form
+}
+function sdTagChips(method,lines){
+  const tags=[]
+  tags.push(methods[method]||'店頭')
+  const ts=[...new Set(lines.map(l=>byId.get(l.id)?.t).filter(Boolean))]
+  for(const t of ts)tags.push(sdTitleJa(t))
+  const rs=[...new Set(lines.map(l=>byId.get(l.id)?.r).filter(Boolean))]
+  for(const r of rs)tags.push(r)
+  return `<span class="sdTagList">${tags.map(t=>`<span class="sdTag">${h(t)}</span>`).join('')}<span class="sdTagAdd" aria-hidden="true">＋</span></span>`
+}
+
+/* ---------- cm=17 : SELL NOW STEP 3 ---------- */
+function sellS3(){
+  const lines=selected()
+  if(!lines.length)return sdSteps(3,false)+`<div class="sdEmpty"><b>確認する明細がありません</b><p>STEP1からやり直してください。</p><a class="sdPurpleBtn" href="${h(route(15,{flow:started()},true))}">すぐ売却TOPへ</a></div>`
+  const method=['bring','mail','flea'].includes(draft.method)?draft.method:'bring'
+  const date=draft.date||todayISO()
+  const payment=draft.payment||'未入金'
+  const dest=draft.dest||sdDefaultDest(lines,method)||'売却先未入力'
+  let total=0,expSum=0,costSum=0
+  const rows=lines.map((l,i)=>{
+    const p=byId.get(l.id);if(!p)return ''
+    const priceRaw=draft['price'+i]!==undefined?draft['price'+i]:(l.price!==undefined?l.price:'')
+    const price=priceRaw===''||priceRaw==null?null:Number(priceRaw)
+    const lt=(price||0)*l.qty;total+=lt;expSum+=(l.expense||0);costSum+=(l.cost||0)
+    return `<div class="sdCfmRow" data-line="${i}">`+
+      sdThumb(p,'cfm')+
+      `<div class="sdCfmName"><b>${sdNameHtml(p)}</b><small><span>${h(sdCodeOf(p))}</span>${sdRarHtml(p.r)}</small></div>`+
+      `<div class="sdCfmQty"><button type="button" class="sdQtyBtn" data-sdqty="${i}" data-d="-1" aria-label="数量を減らす">−</button><b class="sdQtyVal">${l.qty}</b><button type="button" class="sdQtyBtn" data-sdqty="${i}" data-d="1" aria-label="数量を増やす">＋</button></div>`+
+      `<div class="sdCfmPrice"><input type="number" name="price${i}" min="0" step="1" inputmode="numeric" required value="${price==null?'':price}" aria-label="${h(p.n)} 買取単価"></div>`+
+      `<div class="sdCfmSum" data-sdlinetotal17="${i}">${money(lt)}</div>`+
+    `</div>`
+  }).join('')
+  const profit=total-expSum-costSum
+  const count=sum(lines,l=>l.qty)
+  const confirmPanel=`<section class="sdConfirm" data-bg="CONFIRM">`+
+    `<div class="sdConfSide" aria-hidden="true"><span>QUICK SELL</span><span>STEP 03</span><span>FINAL REVIEW</span></div>`+
+    `<small class="sdConfKicker">CONFIRMATION <i></i></small>`+
+    `<div class="sdConfBig">CONFIRM<i class="sdDot"></i></div>`+
+    `<div class="sdConfBox">`+
+      `<div class="sdConfRow"><span class="sdConfIco">${sdIco.shop}</span><small>売却先</small><b>${h(dest)}</b><em class="sdConfBadge">${h(methods[method]||'店頭')}</em></div>`+
+      `<div class="sdConfRow"><span class="sdConfIco">${sdIco.tag}</span><small>売却方法</small><span class="sdConfSeg">${['bring','mail','flea'].map((m,i)=>`<i class="${m===method?'on':''}">${methods[m]}</i>`).join('')}</span></div>`+
+      `<div class="sdConfRow"><span class="sdConfIco">${sdIco.cal}</span><small>売却日</small><b class="sdConfDate"><input type="date" name="date" required value="${h(date)}" aria-label="売却日"></b></div>`+
+      `<div class="sdConfRow"><span class="sdConfIco">${sdIco.card}</span><small>支払い</small><b>${h(draft.paymethod||'現金')}</b><em class="sdConfBadge ${payment==='入金済み'?'paid':''}">${h(payment)}${payment==='入金済み'?' ✓':''}</em><input type="hidden" name="payment" value="${h(payment)}"></div>`+
+    `</div>`+
+    `<div class="sdConfTotal"><small>BUYBACK TOTAL</small><b id="sdT17Head">${money(total)}</b><span>買取合計（${count}件）</span></div>`+
+  `</section>`
+  const sumPanel=`<div class="sdS3Sum">`+
+    `<div class="sdS3Buy"><span>買取合計（${count}件）</span><b id="sdT17Buy">${money(total)}</b></div>`+
+    `<div class="sdS3Line"><span>経費合計</span><b id="sdT17Exp">${money(expSum)}</b></div>`+
+    `<div class="sdS3Line"><span>原価合計（ロット自動） <i class="sdInfoDot" title="購入ロットから自動で算出">ⓘ</i></span><b id="sdT17Cost">${money(costSum)}</b></div>`+
+    `<div class="sdProfitBox"><span>利益<small>PROFIT</small></span><b id="sdT17Profit" class="${profit>0?'gain':profit<0?'loss':''}">${sdSigned(profit)}</b></div>`+
+  `</div>`
+  const notes=`<section class="sdNotes"><h3>確認事項 <small>NOTES <i></i></small></h3><div class="sdNoteGrid">`+
+    [['完了で在庫減少','登録完了後、在庫数が自動で減少します。'],['入金は別管理','入金状況は別画面で管理できます。'],['返品時は在庫へ戻す','返品・キャンセルの場合は在庫に戻ります。'],['原価不明は利益未確定','原価が不明な商品は利益が未確定となります。']].map(([t,d],i)=>`<div class="sdNoteItem"><span class="sdNoteIco">${[sdIco.down,sdIco.coin,sdIco.back,sdIco.info][i]}</span><div><b>${t}</b><small>${d}</small></div></div>`).join('')+
+  `</div></section>`
+  const memo=`<section class="sdMemoBlock"><div class="sdMemoLbl">${sdIco.memo} <span>メモ・タグ</span><small>MEMO / TAG <i></i></small></div>`+
+    `<div class="sdMemoRow"><label>メモ（任意）</label><input type="text" name="memo" value="${h(draft.memo||'')}" placeholder="例）傷なし・美品で買取" aria-label="メモ"></div>`+
+    `<div class="sdTags"><span class="sdTagLbl">${sdIco.tag} タグ</span>${sdTagChips(method,lines)}</div></section>`
+  const form=`<form class="flow sdForm" id="sdForm17">`+
+    confirmPanel+
+    `<section class="sdCfmList"><div class="sdCfmHead"><span>${sdIco.layers} 売却商品</span><small>SELL ITEMS <i></i></small><b>${count}件</b></div>`+
+    `<div class="sdCfmCols"><span>商品</span><span>数量</span><span>買取単価</span><span>買取金額</span></div>${rows}</section>`+
+    sumPanel+notes+memo+
+    `<footer class="sdDock sdFoot"><button type="button" class="sdGhostBtn" data-sdback>‹ 戻る</button><button type="button" class="sdGhostBtn" data-sdclear>${sdIco.trash} 入力をクリア</button><button type="submit" class="sdCta sdCtaNext"><span class="sdCtaCheck">${sdIco.check}</span>売却を登録（完了）</button></footer>`+
+  `</form>`
+  return sdSteps(3,false)+form
+}
+
+/* ---------- cm=18 : SELL COMPARE CONDITION ---------- */
+function sellC1(){
+  const owned=sdOwned()
+  const qtyMap=new Map()
+  for(const p of owned){const v=draft['q'+p.id];if(v!==undefined&&v!==''&&+v>0)qtyMap.set(p.id,+v)}
+  if(!qtyMap.size){
+    if(Array.isArray(draft.lines)&&draft.lines.length)for(const l of draft.lines)if(owned.some(p=>p.id===l.id))qtyMap.set(l.id,Math.max(1,+l.qty||1))
+    else if(product&&owned.some(p=>p.id===product))qtyMap.set(product,1)
+  }
+  const method=draft.method==='mail'?'mail':'bring'
+  const regions=sdRegions()
+  const shopFilter=String(draft.shopName||'').trim()
+  const selectedLines=[...qtyMap].map(([id,qty])=>({id,p:byId.get(id),qty}))
+  const histMode=get('hist')==='1'
+  const modes=`<div class="sdModes"><a href="${h(route(15,{flow:started()},true))}">${sdIco.cart}<span>すぐ売却</span></a><a href="${h(route(20,{flow:started()},true))}">${sdIco.scale}<span>複数店舗売却<small>STEP1〜6</small></span></a><a class="${histMode?'on':''}" href="${h(route(18,{flow:get('flow')||started(),hist:histMode?null:'1'},true))}">${sdIco.history}<span>比較履歴</span></a></div>`
+  if(histMode){
+    const saved=sdSavedLoad()
+    return sdSteps(2,true)+modes+`<div class="sdHistHead"><h2>比較履歴 <small>SAVED COMPARISONS</small></h2><a class="sdInlineLink" href="${h(route(18,{flow:get('flow')||started(),hist:null},true))}">条件設定に戻る ›</a></div>`+
+      (saved.length?`<div class="sdHistList">`+saved.map((s,i)=>`<div class="sdHistItem"><div class="sdHistMain"><b>${h(s.topShop||'—')} <span>${s.topNet!=null?money(s.topNet):'—'}</span></b><small>${h((s.method==='mail'?'郵送':'店頭')+'買取 ／ '+(s.regionLabel||''))}　${h(sdFmtDay(Date.parse(s.at)))}</small><small>${h((s.items||[]).map(x=>x.n+'×'+x.qty).join(' / '))}</small></div><button type="button" class="sdHistDel" data-cmpdel="${i}" aria-label="削除">${sdIco.trash}</button></div>`).join('')+`</div>`:`<div class="sdEmpty"><b>保存した比較はまだありません</b><p>比較結果の「この結果を保存」から保存できます。</p></div>`)
+  }
+  const ownedOptions=owned.filter(p=>!qtyMap.has(p.id))
+  const addPanel=`<div class="sdAddPanel${sdUi.addOpen||!selectedLines.length?' open':''}" id="sdAddPanel">`+
+    `<div class="sdAddHead"><b>在庫から商品を追加</b><span class="sdSearch sm"><span class="sdSIco">${sdIco.search}</span><input type="search" id="sdAddSearch" placeholder="カード名・番号で検索" aria-label="追加する商品を検索"></span></div>`+
+    (ownedOptions.length?ownedOptions.map(p=>{const o=sdOwnInfo(p);return `<div class="sdAddRow" data-sdsearch="${h([p.n,p.c,p.r,p.s].filter(Boolean).join(' ').normalize('NFKC').toLowerCase())}">${sdThumb(p,'add')}<div class="sdAddMain"><b>${sdNameHtml(p)}</b><small>${h(sdCodeOf(p))}${p.r?' ／ '+h(p.r):''}　在庫 ${o.unalloc}${sdUnitWord(p)}</small></div><button type="button" class="sdAddBtn" data-sdadd="${h(p.id)}">＋ 追加</button></div>`}).join(''):`<p class="sdNoteLine">追加できる在庫がありません</p>`)+
+  `</div>`
+  const selRows=selectedLines.length?selectedLines.map(({p,qty},i)=>{
+    const o=sdOwnInfo(p)
+    return `<div class="sdCmpRow" data-cmprow="${h(p.id)}">`+
+      `<span class="sdCmpChk on" aria-hidden="true">${sdIco.check}</span>`+
+      sdThumb(p,'cmp')+
+      `<div class="sdCmpName"><b>${sdNameHtml(p)}</b><small><span>${h(sdCodeOf(p))}</span>${sdRarHtml(p.r)}</small></div>`+
+      `<div class="sdCmpQty"><button type="button" class="sdQtyBtn" data-sdcmqq="${h(p.id)}" data-d="-1" aria-label="数量を減らす">−</button><b>${qty}</b><button type="button" class="sdQtyBtn" data-sdcmqq="${h(p.id)}" data-d="1" aria-label="数量を増やす">＋</button></div>`+
+      `<button type="button" class="sdCmpRm" data-sdrm="${h(p.id)}" aria-label="${h(p.n)} を削除">×</button>`+
+    `</div>`
+  }).join(''):`<p class="sdNoteLine sdCmpEmpty">比較する商品がまだありません。下の「＋ 商品を追加」から在庫を選んでください。</p>`
+  const totalUnits=selectedLines.reduce((s,x)=>s+x.qty,0)
+  const unitLabel=selectedLines.length&&selectedLines.every(x=>sdUnitWord(x.p)==='枚')?'枚':'点'
+  // shop options for selected lines
+  let shopSet=new Set()
+  if(shopFilter)shopSet.add(shopFilter)
+  for(const {p} of selectedLines){const x=sdOffersFor(p,method,regions,'');for(const o of [...x.valid,...x.refs]){const n=SHOPS[o[0]]?.[0];if(n)shopSet.add(n)}}
+  const shopOpts=['対象地域の全店舗',...[...shopSet].sort((a,b)=>a.localeCompare(b,'ja'))]
+  const exp=sdExpense(method)
+  const fieldsDef=sdExpDefs[method==='mail'?'mail':'bring']
+  const regionDefs=[['愛知','愛知'],['大阪','大阪'],['東京','東京'],['その他','その他']]
+  const hiddenQs=owned.map(p=>`<input type="hidden" id="sdQ_${h(p.id)}" name="q${h(p.id)}" value="${qtyMap.get(p.id)||0}">`).join('')
+  const body=`<form class="flow sdForm" id="sdForm18">`+
+    hiddenQs+
+    `<input type="hidden" name="regions" id="sdRegionsInput" value="${h(regions.join(','))}">`+
+    `<input type="hidden" name="method" value="${h(method)}">`+
+    `<section class="sdSec"><div class="sdSecHead"><span class="sdSecNo">01</span><div class="sdSecTtl"><small>TARGET CARDS</small><b>比較する商品</b></div><span class="sdSecEn">COMPARE LIST</span></div>`+
+    `<div class="sdPanel sdCmpPanel"><button type="button" class="sdAddToggle" data-sdtoggleadd>＋ 商品を追加</button>${addPanel}`+
+    `<div class="sdCmpList">${selRows}</div>`+
+    `<div class="sdCmpFoot"><span class="sdCmpTotal">${sdIco.layers}<span>合計<small><b>${selectedLines.length}</b>件 / <b>${totalUnits}</b>${unitLabel}</small></span></span><button type="button" class="sdClearAll" data-sdclearall>${sdIco.trash} すべて削除</button></div>`+
+    `</div></section>`+
+    `<section class="sdSec"><div class="sdSecHead"><span class="sdSecNo">02</span><div class="sdSecTtl"><small>TARGET / METHOD</small><b>比較対象</b></div><span class="sdSecEn">CONDITION</span></div>`+
+    `<div class="sdPanel">`+
+      `<div class="sdFieldRow"><span class="sdFieldIco">${sdIco.tag}</span><span class="sdFieldLbl">売却方法</span><div class="sdSeg" role="group" aria-label="売却方法">${['bring','mail','flea'].map(m=>`<button type="button" class="sdSegBtn${method===m?' on':''}" data-sdmethod="${m}"${m==='flea'?' disabled aria-disabled="true" title="フリマは価格データ未取得のため比較対象外"':''}>${m==='bring'?sdIco.cart+' ':'mail'?sdIco.receipt+' ':''}${methods[m]}</button>`).join('')}</div></div>`+
+      `<div class="sdFieldRow"><span class="sdFieldIco">${sdIco.pin}</span><span class="sdFieldLbl">対象地域</span><div class="sdRegionChecks" role="group" aria-label="対象地域">${regionDefs.map(([v,l])=>`<button type="button" class="sdRegionBtn${regions.includes(v)?' on':''}" data-sdregion="${v}" aria-pressed="${regions.includes(v)}"><i>${regions.includes(v)?sdIco.check.replace('width="16" height="16"','width="11" height="11"'):''}</i>${l}</button>`).join('')}</div></div>`+
+      `<div class="sdFieldRow"><span class="sdFieldIco">${sdIco.shop}</span><span class="sdFieldLbl">対象店舗</span><div class="sdSelectWrap"><select name="shopName" aria-label="対象店舗">${shopOpts.map(o=>`<option value="${o==='対象地域の全店舗'?'':h(o)}" ${(shopFilter||'')===(o==='対象地域の全店舗'?'':o)?'selected':''}>${h(o)}</option>`).join('')}</select><span class="sdChevIco" aria-hidden="true">⌄</span></div></div>`+
+    `</div></section>`+
+    `<section class="sdSec"><div class="sdSecHead"><span class="sdSecNo">03</span><div class="sdSecTtl"><small>EXPENSES</small><b>経費設定</b></div><span class="sdSecEn">（任意）</span></div>`+
+    `<div class="sdPanel"><div class="sdSeg sdSegWide" role="group" aria-label="経費の売却方法">${['bring','mail','flea'].map(m=>`<button type="button" class="sdSegBtn${method===m?' on':''}" data-sdmethod="${m}"${m==='flea'?' disabled aria-disabled="true"':''}>${m==='bring'?sdIco.cart+' ':m==='mail'?sdIco.receipt+' ':''}${methods[m]}</button>`).join('')}</div>`+
+    `<div class="sdExpList">`+fieldsDef.map(([k,label])=>`<label class="sdExpRow"><span class="sdExpLbl">${sdExpIco(k)} ${label}</span><span class="sdExpInput"><input type="number" name="${k}" min="0" step="1" inputmode="numeric" placeholder="未入力" value="${h(draft[k]??'')}"><em>円</em></span></label>`).join('')+`</div>`+
+    `<p class="sdNoteLine">ⓘ 未入力の項目は 0 として計算されます（未入力と ¥0 を区別）</p>`+
+    `<div class="sdBlack sdExpBlack"><span>経費合計（${method==='mail'?'郵送':'店頭'}）</span><b id="sdExpTotal">${money(exp.total)}</b></div>`+
+    `</div>`+
+    `<details class="sdDetailOpt"><summary>${sdIco.sliders} 詳細条件（価格条件・表示・並び替えなど）</summary><div class="sdDetailBody">`+
+      `<label class="sdOptRow"><span>並び替え</span><select name="sortby" aria-label="並び替え"><option value="net" ${(draft.sortby||'net')==='net'?'selected':''}>最終手取りが高い順</option><option value="gross" ${draft.sortby==='gross'?'selected':''}>買取合計が高い順</option></select></label>`+
+      `<p class="sdNoteLine">価格条件：72時間以内に取得した価格のみ対象。確定価格（受付・条件確認済み）と参考価格（未確認・対象外／減額可能性）を区別して表示します。5倍超の価格差は集計から除外します。</p>`+
+    `</div></details></section>`+
+    `<div class="sdDock sdDock18"><button type="submit" class="sdCta sdCompareCta">${sdIco.search} この条件で比較する <span aria-hidden="true">›</span></button></div>`+
+  `</form>`
+  return sdSteps(2,true)+modes+body
+}
+function sdExpIco(k){return k==='travel'?sdIco.cart:k==='parking'?sdIco.pin:k==='postage'?sdIco.receipt:k==='feeM'?sdIco.coin:sdIco.tag}
+
+/* ---------- cm=19 : SELL COMPARE RESULT ---------- */
+function sdCompareModel(){
+  const lines=selected().filter(l=>byId.get(l.id))
+  const method=draft.method==='mail'?'mail':'bring'
+  const regions=sdRegions()
+  const shopFilter=String(draft.shopName||'').trim()
+  const sortby=draft.sortby==='gross'?'gross':'net'
+  const exp=sdExpense(method)
+  const shopMap=new Map()
+  const add=(o,kind,i)=>{
+    const name=SHOPS[o[0]]?.[0]||'店舗不明'
+    let s=shopMap.get(name);if(!s){s={name,items:{}};shopMap.set(name,s)}
+    const cur=s.items[i]
+    if(!cur||(kind==='valid'&&cur.kind!=='valid')||(cur.kind===kind&&o[2]>cur.o[2]))s.items[i]={o,kind,price:o[2]}
+  }
+  lines.forEach((l,i)=>{
+    const p=byId.get(l.id);if(!p)return
+    const x=sdOffersFor(p,method,regions,shopFilter)
+    x.valid.forEach(o=>add(o,'valid',i))
+    x.refs.forEach(o=>add(o,'ref',i))
+  })
+  const rows=[...shopMap.values()].map(s=>{
+    const items=s.items,keys=Object.keys(items)
+    const covered=keys.length
+    let total=0,refCount=0,validCount=0,cost=0,costKnown=true,limitIssue=false
+    const detail=lines.map((l,i)=>{
+      const it=items[i],p=byId.get(l.id)
+      if(!it)return {l,p,covered:false}
+      total+=it.price*l.qty
+      if(it.kind==='valid')validCount++;else refCount++
+      if(l.cost==null)costKnown=false;else cost+=l.cost
+      const meta=meta36(it.o)||{}
+      const lim=Number(meta.limit)
+      if(Number.isFinite(lim)&&lim>0&&l.qty>lim)limitIssue=true
+      return {l,p,covered:true,o:it.o,kind:it.kind,price:it.price,meta}
+    })
+    const allCovered=covered===lines.length
+    const net=total-exp.total
+    const profit=costKnown&&covered>0?net-cost:null
+    const rate=costKnown&&cost>0&&profit!=null?profit*100/cost:null
+    const warn=allCovered?(limitIssue?'一部減額あり':'全品買取可'):'一部対象外あり'
+    const priceState=refCount>0?'参考価格':'確定価格'
+    return {name:s.name,total,net,cost:costKnown?cost:null,profit,rate,covered,allCovered,validCount,refCount,limitIssue,warn,priceState,detail}
+  })
+  rows.sort((a,b)=>sortby==='gross'?(b.total-a.total||b.net-a.net||Number(b.allCovered)-Number(a.allCovered)):(b.net-a.net||b.total-a.total||Number(b.allCovered)-Number(a.allCovered)))
+  return {lines,method,regions,shopFilter,sortby,exp,rows}
+}
+function sdMethodShopCount(method,lines,shopFilter){
+  const set=new Set()
+  for(const l of lines){const p=byId.get(l.id);if(!p)continue;const x=sdOffersFor(p,method,[],shopFilter);for(const o of [...x.valid,...x.refs]){const n=SHOPS[o[0]]?.[0];if(n)set.add(n)}}
+  return set.size
+}
+function sellC2(){
+  const lines=selected().filter(l=>byId.get(l.id))
+  if(!lines.length)return sdSteps(3,true)+`<div class="sdEmpty"><b>比較する商品が選択されていません</b><p>条件設定から商品を追加してください。</p><a class="sdPurpleBtn" href="${h(route(18,{flow:get('flow')||started()},true))}">条件設定へ</a></div>`
+  const model=sdCompareModel()
+  const rows=model.rows
+  const selName=(draft.selShop&&rows.some(r=>r.name===draft.selShop))?draft.selShop:(rows[0]?.name||'')
+  const sel=rows.find(r=>r.name===selName)||null
+  const method=model.method
+  const count=sum(lines,l=>l.qty)
+  const unitLabel=lines.every(l=>sdUnitWord(byId.get(l.id))==='枚')?'枚':'点'
+  const justSaved=sessionStorage.getItem('cm44-cmp-saved-just')==='1'
+  if(justSaved)sessionStorage.removeItem('cm44-cmp-saved-just')
+  const latestOfferStamp=()=>{
+    let t=0
+    for(const r of rows)for(const d of r.detail){if(d.covered){const ts=Math.max(R3Prices.stamp(d.o)||0,Date.parse(d.meta?.checkedAt||d.meta?.checked||0)||0);if(ts>t)t=ts}}
+    return t||Date.now()
+  }
+  const summary=sel?`<div class="sdResult" data-bg="RESULT">`+
+    `<div class="sdResGrid">`+
+      `<div class="sdResCell"><small>${sdIco.coin} 買取合計</small><b>${money(sel.total)}</b></div>`+
+      `<div class="sdResCell"><small>⊖ 経費合計</small><b>${money(model.exp.total)}</b></div>`+
+      `<div class="sdResCell sdResNet"><small>☺ 最終手取り（試算）</small><b>${money(sel.net)}</b></div>`+
+      `<div class="sdResCell sdResProfit"><small>↗ 利益（試算）</small><b class="${(sel.profit||0)>0?'gain':(sel.profit||0)<0?'loss':''}">${sel.profit==null?'未算出':sdSigned(sel.profit)}</b><em>${sel.rate!=null?'（利益率 '+(sel.rate>0?'+':'')+sel.rate.toFixed(1)+'%）':'（原価未確定）'}</em></div>`+
+    `</div></div>`:`<div class="sdResult sdResultEmpty" data-bg="RESULT"><p class="sdNoteLine">選択条件に合う確定・参考価格がありません。条件を変更してください。</p></div>`
+  const mBring=sdMethodShopCount('bring',lines,model.shopFilter),mMail=sdMethodShopCount('mail',lines,model.shopFilter)
+  const tabs=`<div class="sdMTabs" role="group" aria-label="売却方法別">`+
+    `<button type="button" class="sdMTab${method==='bring'?' on':''}" data-cmpmethod="bring">${sdIco.shop} 店頭買取（${mBring}店）</button>`+
+    `<button type="button" class="sdMTab${method==='mail'?' on':''}" data-cmpmethod="mail">${sdIco.receipt} 郵送買取（${mMail}店）</button>`+
+    `<button type="button" class="sdMTab" disabled aria-disabled="true" title="フリマは公開買取価格データがないため比較対象外">${sdIco.cart} フリマ販売（対象外）</button>`+
+  `</div>`
+  const sortLabel=model.sortby==='gross'?'買取合計が高い順':'最終手取りが高い順'
+  const rankRows=rows.length?rows.map((r,i)=>{
+    const isSel=r.name===selName
+    return `<button type="button" class="sdRankRow${isSel?' sel':''}${r.allCovered?'':' partial'}${r.priceState==='確定価格'?'':' ref'}" data-sdshop="${h(r.name)}" aria-pressed="${isSel}">`+
+      `<span class="sdRankNo"><b>${i+1}</b>${sdCrown(i)}<i></i></span>`+
+      `<span class="sdRankTop"><b class="sdRankName">${h(r.name)}</b><span class="sdRankBadges"><i class="sdBadgeWarn ${r.allCovered?'ok':'off'}">${h(r.warn)}</i><i class="sdBadgePrice ${r.priceState==='確定価格'?'ok':'ref'}">${r.priceState==='確定価格'?'✓ ':''}${h(r.priceState)}</i></span></span>`+
+      `<span class="sdRankMetrics">`+
+        `<span class="sdRankCell"><small>買取合計</small><b>${money(r.total)}</b></span>`+
+        `<span class="sdRankCell"><small>経費</small><b>${money(model.exp.total)}</b></span>`+
+        `<span class="sdRankCell sdRankNet"><small>最終手取り</small><b>${money(r.net)}</b></span>`+
+        `<span class="sdRankCell sdRankProfit"><small>利益率</small><b class="${(r.profit||0)>0?'gain':(r.profit||0)<0?'loss':''}">${r.profit==null?'未算出':sdSigned(r.profit)}</b><em>${r.rate!=null?(r.rate>0?'+':'')+r.rate.toFixed(1)+'%':'—'}</em></span>`+
+      `</span>`+
+      `<span class="sdRankChev" aria-hidden="true">›</span>`+
+    `</button>`
+  }).join(''):`<p class="sdNoteLine">該当する店舗がありません。条件を変更してください。</p>`
+  const detailRows=sel?sel.detail.map(d=>{
+    if(!d.covered)return `<div class="sdDetailRow off"><span class="sdDetailName">${sdThumb(d.p,'detail')}<span><b>${sdNameHtml(d.p)}</b><small>${h(sdCodeOf(d.p))}${d.p.r?' ／ '+h(d.p.r):''}</small></span></span><span>${d.l.qty}</span><span>対象外</span><span>—</span></div>`
+    return `<div class="sdDetailRow"><span class="sdDetailName">${sdThumb(d.p,'detail')}<span><b>${sdNameHtml(d.p)}</b><small>${h(sdCodeOf(d.p))}${d.p.r?' ／ '+h(d.p.r):''}</small></span></span><span>${d.l.qty}</span><span class="sdDetailPrice">${money(d.price)}<em class="sdPKind ${d.kind==='valid'?'ok':'ref'}">${d.kind==='valid'?'確定':'参考'}</em></span><span><b>${money(d.price*d.l.qty)}</b></span></div>`
+  }).join(''):''
+  const condBox=`<section class="sdCondBox"><h3>選択した条件</h3>`+
+    `<div class="sdCondRow"><span>${sdIco.cart}</span><small>売却方法</small><b>${method==='mail'?'郵送買取':'店頭買取'}</b></div>`+
+    `<div class="sdCondRow"><span>${sdIco.pin}</span><small>地域</small><b>${model.regions.length?model.regions.map(h).join('・'):'全国'}${method==='mail'?'（郵送は全国対象）':''}</b></div>`+
+    `<div class="sdCondRow"><span>${sdIco.shop}</span><small>対象店舗</small><b>${rows.length?rows.map(r=>h(r.name)).join(' / '):'該当なし'}</b></div>`+
+    `<div class="sdCondRow"><span>${sdIco.coin}</span><small>経費（${method==='mail'?'郵送':'店頭'}）</small><b>${model.exp.items.map(x=>`${h(x.label)}：${x.raw===''?'未入力':money(x.n)}`).join(' / ')}</b></div>`+
+  `</section>`
+  const disclaimer=`<div class="sdDisc"><p>※本結果は各店舗の公開情報をもとにした参考比較・試算です。<br>実際の買取価格・受付条件は店舗により変動し、買取受付の終了・価格変更・数量制限・状態による減額が発生する場合があります。<br>売却前に必ず各店舗で最新情報をご確認ください。</p><span class="sdStamp">${sdIco.cal}<span><small>価格取得日時</small><b>${sdFmtDay(latestOfferStamp())}</b></span></span></div>`
+  const actions=`<div class="sdResActions"><button type="button" class="sdGhostBtn sdBackBtn" data-sdback>‹ 前の画面に戻る</button><button type="button" class="sdDarkBtn${justSaved?' saved':''}" data-cmpsave>${sdIco.save} ${justSaved?'保存しました ✓':'この結果を保存'}</button></div>`
+  const topLinks=`<div class="sdTopLinks"><a href="${h(route(18,{flow:get('flow')||started(),hist:null},true))}">${sdIco.sliders} 条件を変更</a><a href="${h(route(18,{flow:get('flow')||started(),hist:'1'},true))}">${sdIco.history} 比較履歴</a></div>`
+  return sdSteps(3,true)+topLinks+summary+tabs+
+    `<div class="sdRankHead"><h2>売却先ランキング <small>（${sortLabel}）</small></h2><select class="sdRankSort" data-sdact="sort" aria-label="並び替え"><option value="net" ${model.sortby==='net'?'selected':''}>並び替え：最終手取りが高い順</option><option value="gross" ${model.sortby==='gross'?'selected':''}>並び替え：買取合計が高い順</option></select></div>`+
+    `<div class="sdRankList">${rankRows}</div>`+
+    `<div class="sdLegend"><span class="ok">✓ 確定価格</span> ＝ 受付・条件確認済み <i>|</i> <span class="ref">参考価格</span> ＝ 未確認・対象外／減額可能性</div>`+
+    (sel?`<section class="sdDetailBox"><h3>商品の内訳 <small>（${count}${unitLabel}）</small></h3><div class="sdDetailCols"><span>商品名</span><span>数量</span><span>単価</span><span>小計</span></div>${detailRows}<div class="sdDetailTotal"><span>合計（${sel.covered===lines.length?count:sum(sel.detail.filter(d=>d.covered),d=>d.l.qty)}${unitLabel}）</span><b>${money(sel.total)}</b></div></section>`:'')+
+    condBox+actions+disclaimer
+}
+
+function sellHead(kind){return sdHead(kind)}
+function sellPage(n){
+  if(n===15)return sellS1()
+  if(n===16)return sellS2()
+  if(n===17)return sellS3()
+  if(n===18)return sellC1()
+  return sellC2()
+}
+
+/* ---------- interactions ---------- */
+function sdCount15(){
+  const el=app.querySelector('#sdSelCount')
+  if(el)el.textContent=String(app.querySelectorAll('.sdRow .sdChk:checked').length)
+}
+function sdFilter15(){
+  const q=(app.querySelector('#sdSearch15')?.value||'').normalize('NFKC').toLowerCase().trim()
+  const active=app.querySelector('.sdChip.active')?.dataset.sdtitle||''
+  let shown=0
+  app.querySelectorAll('#sdList15 .sdRow').forEach(row=>{
+    const okQ=!q||(row.dataset.search||'').includes(q)||row.dataset.search.split(/\s+/).some(w=>w.includes(q))
+    const okT=!active||row.dataset.grp===active
+    row.hidden=!(okQ&&okT)
+    if(!row.hidden)shown++
+  })
+  const empty=app.querySelector('#sdListEmpty');if(empty)empty.hidden=shown>0
+}
+function sdSync16(){
+  const lines=selected();let total=0
+  lines.forEach((l,i)=>{
+    const inp=app.querySelector(`[name="price${i}"]`)
+    const p=inp?Math.max(0,Number(inp.value)||0):0
+    l.price=p;const lt=p*l.qty;total+=lt
+    const el=app.querySelector(`[data-sdlinetotal="${i}"]`);if(el)el.textContent=money(lt)
+  })
+  const t=app.querySelector('#sdBuySum16');if(t)t.textContent=money(total)
+  const sum=['travel','shipping','fee','extra'].reduce((s,k)=>s+(sdNumOf(app.querySelector(`[name="${k}"]`)?.value)||0),0)
+  const hid=app.querySelector('#sdExpense');if(hid)hid.value=String(sum)
+  const es=app.querySelector('#sdExpSum16');if(es)es.textContent=money(sum)
+  draft.expense=String(sum)
+}
+function sdSync17(){
+  const lines=selected();let total=0,exp=0,cost=0
+  lines.forEach((l,i)=>{
+    const inp=app.querySelector(`[name="price${i}"]`)
+    const p=inp?Math.max(0,Number(inp.value)||0):(l.price||0)
+    l.price=p;const lt=p*l.qty;total+=lt;exp+=(l.expense||0);cost+=(l.cost||0)
+    const el=app.querySelector(`[data-sdlinetotal17="${i}"]`);if(el)el.textContent=money(lt)
+  })
+  const pr=total-exp-cost
+  const set=(id,v)=>{const e=app.querySelector(id);if(e)e.textContent=v}
+  set('#sdT17Buy',money(total));set('#sdT17Exp',money(exp));set('#sdT17Cost',money(cost));set('#sdT17Head',money(total))
+  const pe=app.querySelector('#sdT17Profit');if(pe){pe.textContent=sdSigned(pr);pe.className=pr>0?'gain':pr<0?'loss':''}
+}
+function sdSyncC1(){
+  let sum=0
+  const method=app.querySelector('#sdForm18 [name="method"]')?.value==='mail'?'mail':'bring'
+  sdExpDefs[method].forEach(([k])=>{const inp=app.querySelector(`#sdForm18 [name="${k}"]`);const n=sdNumOf(inp?.value);if(n!=null)sum+=n})
+  const el=app.querySelector('#sdExpTotal');if(el)el.textContent=money(sum)
+}
+function sdSetQty(i,delta){
+  const lines=selected(),l=lines[i];if(!l)return
+  const p=byId.get(l.id);const inv=p&&invPeek(p);if(!inv)return
+  const max=Math.max(1,invTotals(inv).unalloc)
+  const next=Math.max(1,Math.min(max,l.qty+delta))
+  if(next===l.qty)return
+  const tmp=structuredClone(ledger)
+  let alloc;try{alloc=allocation(tmp,{id:l.id,qty:next})}catch(err){alert(err.message);return}
+  l.qty=next;l.cost=alloc.cost;l.breakdown=alloc.breakdown
+  sdCapture();sdPersist()
+  const y=scrollY;render();scrollTo(0,y)
+}
+function sdCmpSetQty(id,delta){
+  sdCapture()
+  const p=byId.get(id),inv=p&&invPeek(p);if(!p||!inv)return
+  const max=Math.max(1,invTotals(inv).unalloc)
+  const cur=Math.max(0,Math.floor(+draft['q'+id]||0))
+  const next=Math.max(1,Math.min(max,cur+delta))
+  draft['q'+id]=String(next)
+  draft.lines=sdOwned().filter(x=>+draft['q'+x.id]>0).map(x=>({id:x.id,qty:Math.max(1,+draft['q'+x.id])}))
+  sdPersist();const y=scrollY;render();scrollTo(0,y)
+}
+function sdCmpAdd(id){
+  sdCapture()
+  const p=byId.get(id),inv=p&&invPeek(p);if(!p||!inv)return
+  const max=Math.max(1,invTotals(inv).unalloc)
+  draft['q'+id]=String(Math.min(max,1))
+  draft.lines=sdOwned().filter(x=>+draft['q'+x.id]>0).map(x=>({id:x.id,qty:Math.max(1,+draft['q'+x.id])}))
+  sdUi.addOpen=true;sdPersist();const y=scrollY;render();scrollTo(0,y)
+}
+function sdCmpRemove(id){
+  sdCapture();draft['q'+id]='0'
+  draft.lines=sdOwned().filter(x=>+draft['q'+x.id]>0).map(x=>({id:x.id,qty:Math.max(1,+draft['q'+x.id])}))
+  sdPersist();const y=scrollY;render();scrollTo(0,y)
+}
+function sdSavedLoad(){try{const a=JSON.parse(localStorage.getItem(SD_SAVE_KEY)||'[]');return Array.isArray(a)?a:[]}catch{return []}}
+function sdSaveCurrent(){
+  const model=sdCompareModel(),rows=model.rows
+  if(!rows.length)return false
+  const selName=(draft.selShop&&rows.some(r=>r.name===draft.selShop))?draft.selShop:rows[0].name
+  const top=rows.find(r=>r.name===selName)||rows[0]
+  const snap={
+    at:new Date().toISOString(),
+    method:model.method,
+    regionLabel:model.regions.length?model.regions.join('・'):'全国',
+    topShop:top.name,topNet:top.net,topTotal:top.total,
+    expense:model.exp.total,
+    items:model.lines.map(l=>({id:l.id,n:byId.get(l.id)?.n||'',qty:l.qty})),
+    shops:rows.map(r=>({name:r.name,total:r.total,net:r.net,profit:r.profit,warn:r.warn,priceState:r.priceState}))
+  }
+  const a=sdSavedLoad();a.unshift(snap)
+  try{localStorage.setItem(SD_SAVE_KEY,JSON.stringify(a.slice(0,30)));return true}catch{return false}
+}
+const sdHelpText=()=>page===15?'在庫から売却する商品を選んで「次へ」を押してください。数量は次の画面で変更できます。':page===16?'売却先・方法・単価・経費を入力してください。未入力の経費は0として計算されますが、入力済みの¥0とは区別されます。':page===17?'内容を確認して「売却を登録（完了）」を押すと、在庫が減算され売却履歴に登録されます。':page===18?'比較する商品・売却方法・地域・経費を設定して「この条件で比較する」を押してください。': '店舗をタップすると、その店舗の商品内訳と手取りに切り替わります。確定価格と参考価格を確認してください。'
+app.addEventListener('click',e=>{
+  if(page<15||page>19)return
+  const t=e.target
+  if(t.closest('[data-sdhelp]')){alert(sdHelpText());return}
+  const qb=t.closest('[data-sdqty]')
+  if(qb){e.preventDefault();sdSetQty(Number(qb.dataset.sdqty),Number(qb.dataset.d));return}
+  const cq=t.closest('[data-sdcmqq]')
+  if(cq){e.preventDefault();sdCmpSetQty(cq.dataset.sdcmqq,Number(cq.dataset.d));return}
+  const add=t.closest('[data-sdadd]')
+  if(add){e.preventDefault();sdCmpAdd(add.dataset.sdadd);return}
+  const rm=t.closest('[data-sdrm]')
+  if(rm){e.preventDefault();sdCmpRemove(rm.dataset.sdrm);return}
+  const tgl=t.closest('[data-sdtoggleadd]')
+  if(tgl){e.preventDefault();const el=app.querySelector('#sdAddPanel');if(el){const open=el.classList.toggle('open');sdUi.addOpen=open}return}
+  const clr=t.closest('[data-sdclearall]')
+  if(clr){e.preventDefault();sdCapture();sdOwned().forEach(p=>draft['q'+p.id]='0');draft.lines=[];sdPersist();const y=scrollY;render();scrollTo(0,y);return}
+  const chip=t.closest('.sdChip')
+  if(chip&&page===15){e.preventDefault();app.querySelectorAll('.sdChip').forEach(c=>c.classList.toggle('active',c===chip));sdFilter15();return}
+  const mb=t.closest('[data-sdmethod]')
+  if(mb&&!mb.disabled){
+    e.preventDefault()
+    const v=mb.dataset.sdmethod
+    if(page===18){sdCapture();draft.method=v;sdPersist();const y=scrollY;render();scrollTo(0,y);return}
+    if(page===16){sdCapture();draft.method=v;sdPersist();const hid=app.querySelector('.sdForm [name="method"]');if(hid)hid.value=v;app.querySelectorAll('.sdSegBtn[data-sdmethod]').forEach(b=>b.classList.toggle('on',b.dataset.sdmethod===v));hid&&hid.dispatchEvent(new Event('change',{bubbles:true}));return}
+  }
+  const pb=t.closest('[data-sdpay]')
+  if(pb&&page===16){
+    e.preventDefault();const v=pb.dataset.sdpay;sdCapture();draft.payment=v;sdPersist()
+    const hid=app.querySelector('.sdForm [name="payment"]');if(hid)hid.value=v
+    app.querySelectorAll('[data-sdpay]').forEach(b=>{b.classList.toggle('on',b.dataset.sdpay===v);b.textContent=b.dataset.sdpay+(b.dataset.sdpay==='入金済み'&&v==='入金済み'?' ✓':'')})
+    return
+  }
+  const rb=t.closest('[data-sdregion]')
+  if(rb&&page===18){
+    e.preventDefault();sdCapture()
+    const v=rb.dataset.sdregion,hid=app.querySelector('#sdRegionsInput')
+    const cur=(hid?.value||'').split(',').filter(Boolean)
+    const i=cur.indexOf(v);if(i>=0)cur.splice(i,1);else cur.push(v)
+    if(hid)hid.value=cur.join(',');draft.regions=cur.join(',');sdPersist()
+    const on=cur.includes(v);rb.classList.toggle('on',on);rb.setAttribute('aria-pressed',String(on))
+    rb.querySelector('i').innerHTML=on?sdIco.check.replace('width="16" height="16"','width="11" height="11"'):''
+    return
+  }
+  const cm=t.closest('[data-cmpmethod]')
+  if(cm&&!cm.disabled){e.preventDefault();draft.method=cm.dataset.cmpmethod;sdPersist();const y=scrollY;render();scrollTo(0,y);return}
+  const sh=t.closest('[data-sdshop]')
+  if(sh&&page===19){e.preventDefault();draft.selShop=sh.dataset.sdshop;sdPersist();const y=scrollY;render();scrollTo(0,y);return}
+  if(t.closest('[data-cmpsave]')){e.preventDefault();if(sdSaveCurrent()){sessionStorage.setItem('cm44-cmp-saved-just','1');const y=scrollY;render();scrollTo(0,y)}else alert('保存できる比較結果がありません');return}
+  const del=t.closest('[data-cmpdel]')
+  if(del){e.preventDefault();const a=sdSavedLoad();a.splice(Number(del.dataset.cmpdel),1);localStorage.setItem(SD_SAVE_KEY,JSON.stringify(a));render();return}
+  const bk=t.closest('[data-sdback]')
+  if(bk){e.preventDefault();if(page===16&&get('flow')){location.assign(route(15,{flow:get('flow')},true))}else if(page===17&&get('flow')){location.assign(route(16,{flow:get('flow')},true))}else if(history.length>1)history.back();else location.assign(route(page===16?15:page===17?16:18,{flow:get('flow')||started()},true));return}
+  if(t.closest('[data-sdclear]')){e.preventDefault();try{sessionStorage.removeItem(draftKey)}catch{};location.assign(route(15,{flow:started()},true));return}
+})
+app.addEventListener('input',e=>{
+  if(page<15||page>19)return
+  const tg=e.target
+  if(tg.id==='sdSearch15'){sdFilter15();return}
+  if(tg.id==='sdAddSearch'){const q=tg.value.normalize('NFKC').toLowerCase().trim();app.querySelectorAll('.sdAddRow').forEach(r=>{r.hidden=!!q&&!(r.dataset.sdsearch||'').includes(q)});return}
+  if(page===16){
+    if(/^price\d+$/.test(tg.name||'')){sdSync16();return}
+    if(['travel','shipping','fee','extra'].includes(tg.name)){sdSync16();return}
+  }
+  if(page===17&&/^price\d+$/.test(tg.name||'')){sdSync17();return}
+  if(page===18&&tg.name&&['travel','parking','other','postage','packing','feeM','otherM'].includes(tg.name)){sdSyncC1();return}
+})
+app.addEventListener('change',e=>{
+  if(page<15||page>19)return
+  const tg=e.target
+  if(page===15&&tg.classList&&tg.classList.contains('sdChk')){
+    const row=tg.closest('.sdRow');if(!row)return
+    const id=row.dataset.id,hid=app.querySelector('#sdQ_'+id),on=tg.checked
+    if(hid)hid.value=on?'1':'0'
+    row.classList.toggle('on',on);draft['q'+id]=on?'1':'0';sdPersist();sdCount15();return
+  }
+  if(page===16&&tg.name==='dest'){sdCapture();draft.dest=tg.value;sdPersist();return}
+  if(page===18&&tg.name==='shopName'){sdCapture();draft.shopName=tg.value;sdPersist();return}
+  if(page===18&&tg.name==='sortby'){sdCapture();draft.sortby=tg.value;sdPersist();return}
+  if(page===19&&tg.dataset&&tg.dataset.sdact==='sort'){draft.sortby=tg.value;sdPersist();const y=scrollY;render();scrollTo(0,y);return}
+  if(page===18&&tg.id==='proofFile')return
+})
  function workflow(n){
    if(n===2&&product)return detail()
    if(n===5||n===6)return margins(n)
@@ -2524,7 +3193,8 @@ function bulkStep3(){
      const total=+draft.qty*draft.unit+costs(),o=offers(pick).valid[0]
      return form(bar(1,'登録内容確認')+card(h(pick.n)+report(h(draft.date),h(draft.src))+report('数量 × 単価',draft.qty+' × '+money(+draft.unit))+report('取得経費合計',money(costs()))+report('原価合計',money(total))+report('1点あたり原価',money(total/draft.qty)))+bar(2,'現在相場・参考利益')+card(report('最高確定買取',money(o?.[2]))+report('参考利益（全数量）',o?profit(o[2]*draft.qty-total):'算出不可')+report('参考利益率（原価基準）',o&&total?((o[2]*draft.qty-total)*100/total).toFixed(1)+'%':'—'))+note('全数量の買取を保証するものではありません。')+confirmNote,'この内容で登録する')
    }
-   if([15,16,17,18,19,20,21,22,23,24,25,26,27,28,50].includes(n))return selling(n)
+   if([15,16,17,18,19].includes(n))return sellPage(n)
+   if([20,21,22,23,24,25,26,27,28,50].includes(n))return selling(n)
  }
 
 
@@ -3125,7 +3795,7 @@ function bulkStep3(){
      if(n===52){if(d.cert){const ids=d.cert.trim().split(/\s+/);check(ids.length===Number(d.qty)&&new Set(ids).size===ids.length,'鑑定番号の件数・重複を確認してください')}num(num(d.qty,1)*num(d.unit)+costs());step(53)}
      if(n===53&&!get('rid'))await save(db=>addLot(db,pick,{...d,extra:costs(),fees:Object.fromEntries(fees.map(k=>[k,+d[k]]))}),7)
      if([15,18,20].includes(n)){
-       delete d.original;d.lines=owned.filter(p=>+d['q'+p.id]>0&&(!product||p.id===product)).map(p=>{
+       delete d.original;d.lines=owned.filter(p=>+d['q'+p.id]>0&&(!product||p.id===product||n===15||n===18)).map(p=>{
          const line={id:p.id,qty:num(d['q'+p.id],1)}
          return {...line,...allocation(tmp,line)}
        })
@@ -3145,7 +3815,7 @@ function bulkStep3(){
          const actual=allocation(db,l)
          check(actual.cost===l.cost&&JSON.stringify(actual.breakdown)===JSON.stringify(l.breakdown),'原価変更のため再確認してください')
          const inv=db.inv[l.id]
-         inv.sales.push({id:++db.saleSeq,when:d.date,date:d.date,method:methods[l.method],dest:l.dest,qty:l.qty,amount:num(l.qty*l.price),expense:l.expense,payment:l.payment||d.payment,plan:get('plan')||null,transaction:get('flow'),proof:d.proof,...actual})
+         inv.sales.push({id:++db.saleSeq,when:d.date,date:d.date,method:methods[l.method],dest:l.dest,qty:l.qty,amount:num(l.qty*l.price),expense:l.expense,payment:l.payment||d.payment,plan:get('plan')||null,transaction:get('flow'),proof:d.proof,memo:d.memo||'',paymethod:d.paymethod||'',...actual})
          inv.history.unshift({t:todayISO(),text:'売却 '+l.qty+'点'})
        }),26)
      }
