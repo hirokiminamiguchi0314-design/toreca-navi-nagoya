@@ -614,7 +614,7 @@ function detailChart(p,anchor,title='価格履歴',en='PRICE HISTORY'){
 }
 function detailActions(p,kind){
   const act=(href,label,svg)=>`<a class="dact" href="${h(href)}"><span class="dactIco" aria-hidden="true">${svg}</span><b>${h(label)}</b><i class="dactGo" aria-hidden="true">›</i></a>`
-  const alertHref='market-alert.html?'+new URLSearchParams({product:p.id,region:get('region')})
+  const alertHref=route(49,{id:null,product:p.id,tab:'registered'},false)
   if(kind==='demand')return `<div class="dactions">`+
     act(route(46,{region:get('region'),method:get('method')}),'掲載店舗一覧',dico.store)+
     act(alertHref,'価格アラート登録',dico.bell)+
@@ -829,14 +829,15 @@ function detail(){
    return (scoped&&![1,16,18,19,21].includes(page)?(get('region')||'全国')+' ／ '+({bring:'店頭',mail:'郵送',unknown:'方法未確認'}[get('method')]||'全方法')+'　':'')+R3Prices.info()
  }
  function render(){
-   const [name,en]=pages[page]||['抽選・予約管理','LOTTERY & RESERVATION']
+   const alertMode=page===49&&!pick&&!archiveMode
+   const [name,en]=alertMode?['アラート','MARKET ALERT']:(pages[page]||['抽選・予約管理','LOTTERY & RESERVATION'])
    document.title=name+' | CARD MARKET'
    const compact=[2,3,4,5,6,7,8,9,10,11,12,13,14].includes(page)
    const body=page===46&&get('sources')?sourcePanel():archiveMode?archiveRows():workflow(page)??(page===1?home():page===56?searchTop():[43,45,14,4].includes(page)?detail():pages[page]?listings():note('情報未取得'))
-   const header=compact?(page===3&&!archiveMode?demandRadarHeader(name,en):page===2||page===3?pageHeader(name,en):`<header class="light"><div class="flex"><button id="back">‹</button><div class="grow"><h1>${h(page===2&&title?TITLES[title]+' ｜ '+name:name)}</h1><strong>${en}</strong></div>${link(route(1),'⌂')}</div></header>`):`<header data-bg="${en}">${brand}<br><div class="flex"><div class="grow"><h1>${name}</h1><strong>${en}</strong><small>${h(query||TITLES[title]||'全タイトル')}　${h((get('region')||'全国')+' ／ '+({bring:'店頭',mail:'郵送',unknown:'方法未確認'}[get('method')]||'全方法'))}</small></div><div class="side"><small>GLOBAL</small>${page>=56?'検索':page>=51||page===7||page===8?'在庫':page===50||page>=15&&page<=28?'売却':page>=32&&page<=40?'抽選':page===46||page===47?'比較':page===44||page===45?'鑑定':'相場'}</div></div></header>`
+   const header=alertMode?alertHeader():compact?(page===3&&!archiveMode?demandRadarHeader(name,en):page===2||page===3?pageHeader(name,en):`<header class="light"><div class="flex"><button id="back">‹</button><div class="grow"><h1>${h(page===2&&title?TITLES[title]+' ｜ '+name:name)}</h1><strong>${en}</strong></div>${link(route(1),'⌂')}</div></header>`):`<header data-bg="${en}">${brand}<br><div class="flex"><div class="grow"><h1>${name}</h1><strong>${en}</strong><small>${h(query||TITLES[title]||'全タイトル')}　${h((get('region')||'全国')+' ／ '+({bring:'店頭',mail:'郵送',unknown:'方法未確認'}[get('method')]||'全方法'))}</small></div><div class="side"><small>GLOBAL</small>${page>=56?'検索':page>=51||page===7||page===8?'在庫':page===50||page>=15&&page<=28?'売却':page>=32&&page<=40?'抽選':page===46||page===47?'比較':page===44||page===45?'鑑定':'相場'}</div></div></header>`
    const detailView=!archiveMode&&!!product&&[2,4,14,43,45].includes(page)
-   const movedMeta=(page===2||page===3)&&!archiveMode||detailView
-   app.innerHTML=side+'<main class="'+(page===1?'home':compact?'compact':'')+(page===2||page===3?' spage':'')+(page===3&&!archiveMode?' drpage':'')+(detailView?' dpage':'')+'">'+(page===1?'':header)+stepNav()+(movedMeta?'':'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div>'+historyEntrance())+body+'</main>'+bottom
+   const movedMeta=(page===2||page===3)&&!archiveMode||detailView||alertMode
+   app.innerHTML=side+'<main class="'+(page===1?'home':compact?'compact':'')+(page===2||page===3?' spage':'')+(page===3&&!archiveMode?' drpage':'')+(detailView?' dpage':'')+(alertMode?' alpage':'')+'">'+(page===1?'':header)+stepNav()+(movedMeta?'':'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div>'+historyEntrance())+body+'</main>'+bottom
    updateHints()
  }
  function change(k,v){
@@ -848,9 +849,20 @@ function detail(){
    if(k==='t')Object.assign(changes,{set:'',cond:'',grade:''})
    location.href=route(page,changes,true)
  }
- app.onsubmit=e=>{e.preventDefault();if(e.target.id==='archiveSearch'){location.href=route(page,Object.fromEntries(new FormData(e.target)),true);return}if(e.target.classList.contains("flow")){submitFlow(e.target);return}run(e.target.querySelector('input').value.trim())}
+ app.onsubmit=e=>{e.preventDefault();if(e.target.id==='alertForm'){alertRegister(e.target);return}if(e.target.id==='alertSearch'){const aq=(e.target.querySelector('input')?.value||'').trim();location.href=route(49,{tab:'registered',alertq:aq||null,product:null},true);return}if(e.target.id==='archiveSearch'){location.href=route(page,Object.fromEntries(new FormData(e.target)),true);return}if(e.target.classList.contains("flow")){submitFlow(e.target);return}run(e.target.querySelector('input').value.trim())}
  app.onchange=e=>{if(e.target.dataset.key)change(e.target.dataset.key,e.target.value)}
  app.onclick=e=>{
+   const ak=e.target.closest('[data-akey]')
+   if(ak){if(alertMarkRead([ak.dataset.akey]))alertCache=null;if(ak.tagName!=='A'){e.preventDefault();render()}return}
+   const ab=e.target.closest('button[data-alert-toggle],button[data-alert-delete],button[data-alert-readall],button[data-alert-focus]')
+   if(ab){
+     const a=ab.dataset
+     if('alertFocus'in a){e.preventDefault();const t=app.querySelector('#alertForm, #alertSearch');if(t)t.scrollIntoView({behavior:'smooth',block:'center'});return}
+     const s=alertLoad()
+     if('alertToggle'in a){const r=s.rules.find(x=>x.id===a.alertToggle);if(r){r.active=!r.active;alertSave(s);alertCache=null;render()}return}
+     if('alertDelete'in a){const i=s.rules.findIndex(x=>x.id===a.alertDelete);if(i>=0){s.rules.splice(i,1);alertSave(s);alertCache=null;render()}return}
+     if('alertReadall'in a){const d=alertData();const now=Date.now();for(const n of d.notifications)if(!n.read)s.read[n.key]=now;alertSave(s);alertCache=null;render();return}
+   }
    const b=e.target.closest('button')
    if(!b)return
    const d=b.dataset
@@ -1059,7 +1071,7 @@ function detail(){
    if(n===2&&product)return detail()
    if(n===5||n===6)return margins(n)
    if(n>=32&&n<=40)return reservation(n)
-   if(n===48||n===49)return radar(n)
+   if(n===48||n===49)return n===49&&!pick?alertPage():radar(n)
    if(n===9&&get('set')){
      const items=P.filter(p=>p.y==='single'&&setOf(p)===get('set')&&(!title||title===p.t))
      return form(bar(1,get('set'))+card(items.map(p=>'<label class="row"><input type="checkbox" name="chosen" value="'+h(p.id)+'" '+(draft.chosenIds?.includes(p.id)?'checked':'')+'> '+h(p.n+' '+p.c+' '+p.r)+'</label>').join('')),'購入情報へ')
@@ -1327,6 +1339,248 @@ function detail(){
    const high=Math.max(1,...rows.map(x=>x.o[2]))
    return chips('range',{'':'7日間',30:'30日間',90:'90日間',0:'全期間'})+(rows.length?card('<div class="bars">'+rows.map(({day,o})=>`<div><b>${money(o[2])}</b><i style="height:${Math.round(o[2]/high*90)}px"></i>${day.slice(5)}</div>`).join('')+'</div>')+note('同一状態・地域・方法の記録日だけを表示します。'):note('比較できる確定履歴がありません。'))
  }
+ // ===== MARKET ALERT (cm=49) : ideal design (IMG_9639) =====
+ const ALERT_KEY='cm49-market-alert-v1', ALERT_LEGACY_KEY='cm44-preview-gallery-alert-v1', ALERT_TTL=72*3600000
+ let alertMovesCache=null, alertCache=null
+ addEventListener('cm-shared-prices',()=>{alertMovesCache=null;alertCache=null})
+ function alertLoad(){
+   let s=null
+   try{s=JSON.parse(localStorage.getItem(ALERT_KEY)||'null')}catch{s=null}
+   if(!s||typeof s!=='object')s={v:1,rules:[],read:{}}
+   if(!Array.isArray(s.rules))s.rules=[]
+   if(!s.read||typeof s.read!=='object')s.read={}
+   if(!localStorage.getItem(ALERT_KEY)){
+     try{
+       const legacy=JSON.parse(localStorage.getItem(ALERT_LEGACY_KEY)||'null')
+       if(legacy&&Array.isArray(legacy.rules))s.rules=legacy.rules.filter(r=>r&&byId.has(r.product)&&['above','below','rise','fall'].includes(r.kind)&&Number.isFinite(+r.target)).map((r,i)=>({id:String(r.id||('legacy'+i)),product:r.product,kind:r.kind,target:+r.target,active:r.active!==false,createdAt:+r.createdAt||Date.now()}))
+     }catch{}
+   }
+   return s
+ }
+ function alertSave(s){
+   const now=Date.now()
+   for(const [k,t] of Object.entries(s.read||{}))if(!Number.isFinite(+t)||now-(+t)>14*86400000)delete s.read[k]
+   try{localStorage.setItem(ALERT_KEY,JSON.stringify(s));return true}catch{return false}
+ }
+ function alertMarkRead(keys){
+   const s=alertLoad(),now=Date.now();let ch=false
+   for(const k of keys)if(k&&!s.read[k]){s.read[k]=now;ch=true}
+   if(ch)alertSave(s)
+   return ch
+ }
+ const alertChecked=o=>{const c=Date.parse(meta36(o)?.checkedAt||'');return Number.isFinite(c)?c:time(o)}
+ const alertPrev=(p,o)=>historyFor(p,o,3,false)
+ function alertMoves(){
+   if(alertMovesCache)return alertMovesCache
+   const now=Date.now(),rows=[]
+   for(const p of P){
+     let x;try{x=R3Prices.offers(p)}catch{continue}
+     if(!x.valid.length)continue
+     for(const o of x.valid){
+       const t=time(o)
+       if(!Number.isFinite(t)||t>now||now-t>ALERT_TTL)continue
+       const prev=alertPrev(p,o)
+       if(!prev||time(prev)>=t)continue
+       const d=o[2]-prev[2]
+       if(!d)continue
+       if(prev[0]!==o[0]&&(o[2]>prev[2]*5||prev[2]>o[2]*5))continue
+       const day=jstDay(t)
+       rows.push({key:'m|'+p.id+'|'+o[0]+'|'+o[2]+'|'+day,dedupe:p.id+'|'+o[0]+'|'+o[2]+'|'+day,type:d>0?'up':'down',p,o,prev,delta:d,stamp:t,checked:alertChecked(o),isRule:false})
+     }
+   }
+   rows.sort((a,b)=>Number(R3Prices.local(b.o))-Number(R3Prices.local(a.o))||Math.abs(b.delta)-Math.abs(a.delta)||b.stamp-a.stamp)
+   alertMovesCache=rows
+   return rows
+ }
+ function alertRuleEval(r){
+   const p=byId.get(r.product)
+   if(!p||!r.active)return {p,hit:null,price:null}
+   let x;try{x=R3Prices.offers(p)}catch{return {p,hit:null,price:null}}
+   const now=Date.now(),v=x.valid.filter(o=>{const t=time(o);return Number.isFinite(t)&&t<=now&&now-t<=ALERT_TTL})
+   if(!v.length)return {p,hit:null,price:null}
+   const cur=v.slice().sort((a,b)=>b[2]-a[2]||time(b)-time(a))[0]
+   let hit=null,score=-Infinity
+   for(const o of v){
+     const prev=alertPrev(p,o),d=prev?o[2]-prev[2]:null
+     const ok=r.kind==='above'?o[2]>=r.target:r.kind==='below'?o[2]<=r.target:r.kind==='rise'?(d!=null&&d>=r.target):(d!=null&&-d>=r.target)
+     if(!ok)continue
+     const sc=r.kind==='above'?o[2]:r.kind==='below'?-o[2]:r.kind==='rise'?d:-d
+     if(sc>score){score=sc;hit={p,o,prev,delta:d}}
+   }
+   return {p,hit,price:cur}
+ }
+ function alertData(){
+   if(alertCache)return alertCache
+   const s=alertLoad(),moves=alertMoves(),seen=new Set(),notifications=[],ruleStates=new Map()
+   for(const r of s.rules){
+     const ev=alertRuleEval(r)
+     ruleStates.set(r.id,ev)
+     if(!ev.hit)continue
+     const {p,o,prev,delta}=ev.hit,day=jstDay(time(o))
+     const key='r|'+r.id+'|'+o[0]+'|'+o[2]+'|'+day,dedupe=p.id+'|'+o[0]+'|'+o[2]+'|'+day
+     if(seen.has(dedupe))continue
+     seen.add(dedupe)
+     notifications.push({key,dedupe,type:r.kind==='above'||r.kind==='below'?'hit':r.kind==='rise'?'up':'down',p,o,prev,delta,stamp:time(o),checked:alertChecked(o),isRule:true,rule:r})
+   }
+   for(const m of moves){
+     if(seen.has(m.dedupe))continue
+     seen.add(m.dedupe)
+     notifications.push(m)
+   }
+   notifications.sort((a,b)=>Number(b.isRule)-Number(a.isRule)||(a.isRule?Math.abs(b.delta||0)-Math.abs(a.delta||0):Number(R3Prices.local(b.o))-Number(R3Prices.local(a.o))||Math.abs(b.delta||0)-Math.abs(a.delta||0)||b.stamp-a.stamp))
+   for(const n of notifications)n.read=!!s.read[n.key]
+   const counts={unread:notifications.filter(n=>!n.read).length,hit:notifications.filter(n=>n.type==='hit').length,rules:s.rules.length,active:s.rules.filter(r=>r.active).length,total:notifications.length}
+   const latest=notifications.reduce((t,n)=>Math.max(t,n.stamp),0)
+   alertCache={state:s,moves,notifications,ruleStates,counts,latest}
+   return alertCache
+ }
+ const alertTypeLabel=t=>t==='hit'?'目標到達':t==='up'?'価格上昇':'価格下落'
+ const alertRuleText=r=>r.kind==='above'?'目標到達：'+money(r.target)+'以上':r.kind==='below'?'目標到達：'+money(r.target)+'以下':r.kind==='rise'?'価格上昇：前回比 +'+money(r.target)+'以上':'価格下落：前回比 -'+money(r.target)+'以上'
+ const alertImg=p=>{const i=positions.get(p);return box36(p)?.image||p.priorityImage||(IMG[i]&&'assets/img/'+IMG[i])||''}
+ const alertDest=p=>{const target=['psa','ars'].includes(p.y)?45:p.y==='single'?2:43;return route(target,{id:p.id},true)}
+ const alertImgHTML=p=>{const img=alertImg(p);return img?'<img loading="lazy" src="'+h(img)+'" alt="">':'<span class="art">'+h(types[kind(p)]||'カード')+'</span>'}
+ function alertHeader(){
+   const d=alertData()
+   const ico=path=>'<svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">'+path+'</svg>'
+   return `<header class="alHero" data-bg="ALERT">
+     <div class="alBrandRow"><a class="brand" href="${h(route(1))}">CARD MARKET<sub>TRADING CARD PRICE &amp; INVENTORY</sub></a><div class="alBrandIcons">${link(route(56),ico('<circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'))}${link(route(49),ico('<path d="M12 20s-7-4.4-7-9.4A4 4 0 0 1 12 7a4 4 0 0 1 7 3.6c0 5-7 9.4-7 9.4Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/>'))}</div></div>
+     <div class="alHeroGrid">
+       <div class="alHeroMain"><h1>アラート</h1><div class="alHeroEn">MARKET ALERT<i aria-hidden="true"></i></div><p class="alHeroSub">買取価格の変動と目標到達をお知らせします</p></div>
+       <div class="alHeroSide"><small>ALERT</small><b>通知</b><span>未読 ${d.counts.unread}件</span><small class="alRadar">RADAR</small></div>
+     </div>
+   </header>`
+ }
+ function alertSec(no,title,en,right){
+   return `<div class="alSecHead"><span class="alSecNo">${pad2(no)}</span><div class="alSecTitle"><b>${h(title)}</b><small>${h(en)}</small></div><i class="alSecLine" aria-hidden="true"></i><div class="alSecR">${right||''}</div></div>`
+ }
+ function alertRowHTML(n){
+   const p=n.p,o=n.o,rar=p.r&&p.r!=='未確認'?p.r:''
+   const cat=[p.c,setOf(p)].filter(Boolean).join(' ／ ')
+   const dt=n.delta
+   const deltaHtml=dt!=null&&dt!==0?`<span class="alDelta ${dt>0?'up':'down'}">${dt>0?'+':'-'}${money(Math.abs(dt))}</span>`:''
+   const prevHtml=n.prev?`<span class="alPrev" title="前回 ${h(alertPrevLabel(n.prev))}">前回 ${money(n.prev[2])} ›</span>`:`<span class="alPrev">前回 —</span>`
+   return `<a class="alRow${n.read?' is-read':''}" href="${h(alertDest(p))}" data-akey="${h(n.key)}">`+
+     `<span class="alImg">${alertImgHTML(p)}</span>`+
+     `<span class="alInfo">`+
+       `<span class="alPills">${n.read?'':'<i class="alDot" aria-label="未読"></i>'}<span class="alType ${n.type}">${alertTypeLabel(n.type)}</span><span class="alConf">確定価格</span></span>`+
+       `<span class="alNameLine"><b class="alName">${h(p.n)}</b>${rar?`<span class="alRar">${h(rar)}</span>`:''}</span>`+
+       (cat?`<small class="alCat">${h(cat)}</small>`:'')+
+       `<span class="alShop" title="${h((SHOPS[o[0]]?.[0]||'')+' '+area(o)+' '+(['店頭','郵送','店頭・郵送'][o[1]]||'方法未確認'))}">${shopLabel(o)}</span>`+
+       `<small class="alAt">取得 ${h(fmtMDHM(n.checked))}・72時間以内</small>`+
+     `</span>`+
+     `<span class="alRight"><b class="alPrice">${money(o[2])}</b>${prevHtml}${deltaHtml}</span>`+
+   `</a>`
+ }
+ const alertPrevLabel=prev=>{const d=meta36(prev)?.observed||meta36(prev)?.stamp||prev[5]||'';return d?String(d)+' 時点':''}
+ function alertChips(data){
+   const c=data.counts
+   return chips('afilter',{'':'すべて',unread:'未読 '+c.unread,up:'価格上昇',down:'価格下落',hit:'目標到達'})
+ }
+ function alertNoticeCard(){
+   return `<div class="alNote"><b><span aria-hidden="true">ⓘ</span> 誤通知防止</b>　通知は確定価格・72時間以内の価格のみ。参考価格・未確認・古い価格では通知しません。同一条件の重複通知も防止します。PRICE RADAR／差益レーダーと連携します。</div>`
+ }
+ function alertFormHTML(data){
+   const sel=get('product'),p=sel?byId.get(sel):null
+   const newHead=alertSec(2,'アラートを登録','NEW ALERT',`<span class="alDate">目標金額・変動条件</span>`)
+   if(p){
+     let top=null
+     try{const x=R3Prices.offers(p);const now=Date.now();const v=x.valid.filter(o=>{const t=time(o);return Number.isFinite(t)&&t<=now&&now-t<=ALERT_TTL});top=v.slice().sort((a,b)=>b[2]-a[2]||time(b)-time(a))[0]||null}catch{}
+     const rar=p.r&&p.r!=='未確認'?p.r:''
+     const cat=[p.c,setOf(p)].filter(Boolean).join(' ／ ')
+     const draftKind=get('kind')||'above',draftTarget=get('target')||''
+     const kinds=[['above','目標到達（この価格以上になったら）'],['below','目標到達（この価格以下になったら）'],['rise','価格上昇（前回より指定額以上アップ）'],['fall','価格下落（前回より指定額以上ダウン）']]
+     return newHead+
+       `<div class="alFormCard"><a class="alPick" href="${h(alertDest(p))}"><span class="alImg">${alertImgHTML(p)}</span><span class="alInfo"><span class="alNameLine"><b class="alName">${h(p.n)}</b>${rar?`<span class="alRar">${h(rar)}</span>`:''}</span>${cat?`<small class="alCat">${h(cat)}</small>`:''}<small class="alRuleNow">${top?'現在の最高確定価格 '+money(top[2])+' ／ '+h(SHOPS[top[0]]?.[0]||'店舗不明')+'・'+h(area(top)):'72時間以内の確定価格なし'}</small></span></a>`+
+       `<form id="alertForm" class="alForm">`+
+         `<input type="hidden" name="product" value="${h(p.id)}">`+
+         `<label>通知条件<select name="kind" required>${kinds.map(([v,l])=>`<option value="${v}" ${draftKind===v?'selected':''}>${h(l)}</option>`).join('')}</select></label>`+
+         `<label>目標金額／変動額（円）<input name="target" type="number" min="1" step="1" inputmode="numeric" required placeholder="例：10000" value="${h(draftTarget)}"></label>`+
+         `<small class="alHint">確定価格・72時間以内の価格だけを判定します。通知はこの画面を開いたときと価格更新時に判定します。</small>`+
+         `<button type="submit" class="alSubmit">この条件で登録</button>`+
+       `</form>`+
+       `<div class="alFormFoot">${link(route(49,{tab:'registered',product:null,alertq:null},true),'別の商品を選ぶ')}</div></div>`
+   }
+   const q=get('alertq')
+   const words=q.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean)
+   let cands
+   if(words.length)cands=P.filter(x=>words.every(w=>searchHit(x,w)||String(x.c||'').toLowerCase().includes(w)||String(x.n||'').toLowerCase().includes(w)||setOf(x).toLowerCase().includes(w)))
+   else{
+     const seen=new Set(),arr=[]
+     for(const n of data.notifications){if(seen.has(n.p.id))continue;seen.add(n.p.id);arr.push(n.p);if(arr.length>=12)break}
+     cands=arr
+   }
+   const rows=cands.slice(0,limit).map(x=>{
+     let top=null
+     try{const xo=R3Prices.offers(x);top=xo.valid.slice().sort((a,b)=>b[2]-a[2])[0]||null}catch{}
+     return `<a class="alCand" href="${h(route(49,{tab:'registered',product:x.id,alertq:null},true))}"><span class="alImg">${alertImgHTML(x)}</span><span class="alInfo"><b class="alName">${h(x.n)}</b><small class="alCat">${h([x.c,x.r&&x.r!=='未確認'?x.r:'',setOf(x)].filter(Boolean).join(' ／ '))}</small></span><span class="alCandP">${top?money(top[2]):'—'} ›</span></a>`
+   }).join('')
+   return newHead+
+     `<div class="alFormCard">`+
+       `<form id="alertSearch" class="alSearch"><input type="search" name="alertq" aria-label="商品検索" placeholder="商品名・カード番号・収録弾で検索" value="${h(q)}"><button type="submit">検索</button></form>`+
+       `<small class="alHint">${words.length?'検索結果から商品を選んでください。':'価格が動いた商品から選べます（検索で全商品から探せます）'}</small>`+
+       `<div class="alCandList">${rows||'<p class="alEmpty">該当する商品がありません</p>'}</div>`+
+       (cands.length>limit?more(cands.length):'')+
+     `</div>`
+ }
+ function alertRegistered(data){
+   const s=data.state
+   const ruleCards=s.rules.map(r=>{
+     const ev=data.ruleStates.get(r.id)||{},p=ev.p||byId.get(r.product)
+     if(!p)return ''
+     const rar=p.r&&p.r!=='未確認'?p.r:''
+     const cat=[p.c,setOf(p)].filter(Boolean).join(' ／ ')
+     const hit=ev.hit,cur=ev.price
+     let status
+     if(!r.active)status='<span class="alStat off">停止中</span>OFFのため通知しません'
+     else if(hit)status='<span class="alStat hit">到達</span>'+money(hit.o[2])+'<small> ／ '+h(SHOPS[hit.o[0]]?.[0]||'店舗不明')+'・'+h(area(hit.o))+'</small>'
+     else if(cur)status='<span class="alStat wait">待機中</span>現在 '+money(cur[2])+'<small> ／ '+h(SHOPS[cur[0]]?.[0]||'店舗不明')+'・'+h(area(cur))+'</small>'
+     else status='<span class="alStat wait">待機中</span>72時間以内の確定価格なし'
+     return `<div class="alRule${r.active?'':' is-off'}">`+
+       `<a class="alRuleMain" href="${h(alertDest(p))}">`+
+         `<span class="alImg">${alertImgHTML(p)}</span>`+
+         `<span class="alInfo"><span class="alRuleCond">${h(alertRuleText(r))}</span><span class="alNameLine"><b class="alName">${h(p.n)}</b>${rar?`<span class="alRar">${h(rar)}</span>`:''}</span>${cat?`<small class="alCat">${h(cat)}</small>`:''}<small class="alRuleNow">${status}</small></span>`+
+       `</a>`+
+       `<div class="alRuleOps"><button type="button" class="alToggle${r.active?' on':''}" aria-pressed="${r.active}" data-alert-toggle="${h(r.id)}">${r.active?'ON':'OFF'}</button><button type="button" class="alDel" data-alert-delete="${h(r.id)}">削除</button></div>`+
+     `</div>`
+   }).join('')
+   const listHead=alertSec(1,'登録済みアラート','REGISTERED ALERTS',`<span class="alDate">${s.rules.length}件</span>`)
+   const ruleList=s.rules.length?`<div class="alRuleList">${ruleCards}</div>`:`<div class="alList"><p class="alEmpty">登録されたアラートはありません</p></div>`
+   return listHead+ruleList+`<div id="alertNew" class="alNewAnchor"></div>`+alertFormHTML(data)+`<footer><button type="button" class="cta alCta" data-alert-focus="1">アラートを登録 ›</button></footer>`
+ }
+ function alertPage(){
+   const data=alertData(),c=data.counts
+   const tab=get('tab')==='registered'?'registered':'list',filter=get('afilter')||''
+   const today=jstDay(Date.now()),latestDay=data.latest?jstDay(data.latest):today,isToday=latestDay===today
+   const dateLabel=latestDay.replace(/-/g,'/')
+   const tabs=`<div class="alTabs" role="tablist" aria-label="MARKET ALERT の表示切替">`+
+     `<button type="button" role="tab" data-key="tab" data-value="list" aria-selected="${tab==='list'}" class="${tab==='list'?'active':''}">通知一覧</button>`+
+     `<button type="button" role="tab" data-key="tab" data-value="registered" aria-selected="${tab==='registered'}" class="${tab==='registered'?'active':''}">登録済みアラート</button></div>`
+   const band=`<div class="black alSum" data-bg="ALERT"><div class="alSumCol"><small>未読</small><b>${c.unread}<span>件</span></b></div><div class="alSumCol hit"><small>目標到達</small><b>${c.hit}<span>件</span></b></div><div class="alSumCol"><small>登録中</small><b>${c.rules}<span>件</span></b></div></div>`
+   if(tab==='registered')return tabs+band+alertRegistered(data)
+   let list=data.notifications
+   if(filter==='unread')list=list.filter(n=>!n.read)
+   else if(['up','down','hit'].includes(filter))list=list.filter(n=>n.type===filter)
+   const head=alertSec(1,isToday?'本日の通知':'最新の通知',isToday?'TODAY':'LATEST',`<span class="alDate">${h(dateLabel)}</span>`+(c.unread?`<button type="button" class="alReadAll" data-alert-readall>すべて既読</button>`:''))
+   const listHtml=list.length?`<div class="alList">${list.slice(0,limit).map(alertRowHTML).join('')}</div>`+(list.length>limit?`<div class="alMore">${more(list.length)}</div>`:`<div class="alMore">${more(list.length)}</div>`):`<div class="alList"><p class="alEmpty">${filter?'該当する通知がありません':'通知はありません'}</p></div>`
+   const topProduct=(list[0]||data.notifications[0]||{}).p
+   const acts=`<div class="alActions"><a class="alActBtn" href="${h(topProduct?alertDest(topProduct):route(2,{}))}">商品詳細を見る</a><a class="alActBtn" href="${h(route(46,{}))}">店舗比較を見る</a></div>`
+   const foot=`<div class="alFoot"><div id="syncInfo" role="status">${h(scopeInfo())}</div></div>`
+   const cta=`<footer><a class="cta alCta" href="${h(route(49,{tab:'registered',product:null,alertq:null},true))}">アラートを登録 ›</a></footer>`
+   return tabs+alertChips(data)+band+head+listHtml+acts+alertNoticeCard()+foot+cta
+ }
+ function alertRegister(form){
+   const fd=new FormData(form)
+   const pid=String(fd.get('product')||''),kind=String(fd.get('kind')||'above'),raw=String(fd.get('target')||'').replace(/[^\d-]/g,''),target=Number(raw)
+   if(!byId.has(pid)){alert('商品が選択されていません');return}
+   if(!Number.isSafeInteger(target)||target<=0){alert('目標金額・変動額を1円以上の整数で入力してください');return}
+   if(!['above','below','rise','fall'].includes(kind)){alert('通知条件を選択してください');return}
+   const s=alertLoad()
+   if(s.rules.some(r=>r.product===pid&&r.kind===kind&&r.target===target)){alert('同じ条件のアラートが登録済みです');return}
+   s.rules.unshift({id:'a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),product:pid,kind,target,active:true,createdAt:Date.now()})
+   if(!alertSave(s)){alert('保存できませんでした');return}
+   alertCache=null;alertMovesCache=null
+   location.href=route(49,{tab:'registered',product:null,alertq:null,new:null},true)
+ }
  function radar(n){
    const period=Number(get('days'))||1
    const before=jstDay(Date.now()-period*86400000)
@@ -1545,7 +1799,7 @@ function detail(){
  const restoreScroll=()=>requestAnimationFrame(()=>scrollTo(0,history.state?.y||0))
  if(root.querySelector('link').sheet)restoreScroll()
  else root.querySelector('link').onload=restoreScroll
- addEventListener('pageshow',e=>{if(e.persisted&&localStorage.getItem(preview)!==snapshot)location.reload()})
+ addEventListener('pageshow',e=>{if(e.persisted){if(localStorage.getItem(preview)!==snapshot)location.reload();else if(page===49&&!pick){alertCache=null;alertMovesCache=null;render()}}})
  function updateHints(){
    if(![16,21].includes(page)||get('plan')&&page===16)return
    const lines=page===21&&draft.original?draft.original:selected()
