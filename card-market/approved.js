@@ -1344,7 +1344,7 @@ function detailShopList(p,x){
   const shortCond=c=>String(c||'').replace(/シュリンク有|シュリンク付き?/,'シュリ有').replace(/シュリンクなし|シュリンク無/,'シュリ無').replace(/未開封BOX.*/,'未開封').replace(/通常/,'')||'標準'
   return `<div class="dshopWrap">`+groups.map(({name,group})=>{
     let n=0
-    const rows=group.map(({lead,items})=>{
+    const renderRow=({lead,items})=>{
       n++
       sparkUid++
       const o=lead.o,state=lead.state,r=meta36(o),url=DATA.urls[o[7]],isTop=o===topOffer
@@ -1380,8 +1380,14 @@ function detailShopList(p,x){
           (pts.length?sparkline(pts,d||0,'ds'+sparkUid):'')+
         `</div>`+
       `</div>`
-    }).join('')
-    return (multi?`<div class="dshopGroupHead">${h(name)}<small>${group.length}店舗</small></div>`:'')+rows
+    }
+    const active=group.filter(g=>g.lead.state==='確定価格'||g.lead.state.includes('参考'))
+    const stale=group.filter(g=>!(g.lead.state==='確定価格'||g.lead.state.includes('参考')))
+    const head=multi?`<div class="dshopGroupHead">${h(name)}<small>${(active.length||group.length)}店舗</small></div>`:''
+    if(active.length&&stale.length){
+      return head+active.map(renderRow).join('')+`<details class="sMore dshopExpiredMore"><summary>期限切れ・過去の掲載（${stale.length}店舗）</summary>${stale.map(renderRow).join('')}</details>`
+    }
+    return head+group.map(renderRow).join('')
   }).join('')+`</div>`
 }
 function detailLineChart(rows){
