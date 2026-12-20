@@ -7,6 +7,8 @@ window.R3Prices=(()=>{
  function condMatch(pc,rc){const a=norm(pc),b=norm(rc);if(a===b)return true;const list=String(pc||'').split(/[・\/]/).map(norm);if(list.includes(b))return true;const rb=condAlias[b]||b;return list.includes(rb);}
  function matches(p,r){
    if(norm(p.n)!==norm(r.name))return false
+   const pn=String(p.n||'').normalize('NFKC'), rn=String(r.name||'').normalize('NFKC')
+   if(/EX/.test(pn)!==/EX/.test(rn)||/ex/.test(pn)!==/ex/.test(rn))return false
    if(p.y==='pack'||p.y==='carton')return r.product===p.id||(condMatch(p.cond,r.condition)&&(jan[r.code]===p.id||r.code===p.n))
    if(!r.code)return false
    if(p.y==='box')return r.product===p.id||(condMatch(p.cond,r.condition)&&(jan[r.code]===p.id||r.code===p.n||(r.officialSource==='torecabank'&&r.url==='https://store.torecabank.com/mail_buy_list'&&r.method==='mail_in'&&r.code==='5645'&&p.id===jan['4521329462448'])))

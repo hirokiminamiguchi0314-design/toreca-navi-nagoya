@@ -1,17 +1,24 @@
 window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,todayISO,P,SHOPS,IMG,TITLES,esc:h,box36,meta36,latest36,confirmed36,fresh36,invPeek,invTotals,searchHit}){
  const ids=new Set(P.map(p=>p.id))
- const normImgKey=s=>(s||'').toLowerCase().replace(/[\s　・\-/()（）【】\[\]]+/g,'')
+ const normImgName=s=>(s||'').normalize('NFKC').replace(/[\s　・\-/()（）【】\[\]]+/g,'')
+ const normImgKey=s=>normImgName(s).toLowerCase()
+ const exCaseOk=(hay,q)=>{
+   const qn=String(q||'').normalize('NFKC')
+   if(!/(?:EX|ex)/.test(qn))return true
+   const hn=String(hay||'').normalize('NFKC')
+   return qn.trim().split(/\s+/).filter(Boolean).every(w=>(!/EX/.test(w)||/ex/.test(w)||/EX/.test(hn))&&(!/ex/.test(w)||/EX/.test(w)||/ex/.test(hn)))
+ }
  const imgById=new Map(), imgByNC=new Map(), imgByN=new Map()
  for(const ep of (window.CM_MASTER_EXTENSION||[])){
    if(!ep.priorityImage)continue
    imgById.set(ep.id,ep.priorityImage)
-   if(ep.n&&ep.c)imgByNC.set(ep.t+'|'+normImgKey(ep.n)+'|'+normImgKey(ep.c),ep.priorityImage)
-   if(ep.n&&!imgByN.has(ep.t+'|'+normImgKey(ep.n)))imgByN.set(ep.t+'|'+normImgKey(ep.n),ep.priorityImage)
+   if(ep.n&&ep.c)imgByNC.set(ep.t+'|'+normImgName(ep.n)+'|'+normImgKey(ep.c),ep.priorityImage)
+   if(ep.n&&!imgByN.has(ep.t+'|'+normImgName(ep.n)))imgByN.set(ep.t+'|'+normImgName(ep.n),ep.priorityImage)
  }
  for(const p of P){
    p.__cdOrigImg=p.priorityImage||''
    if(!p.priorityImage){
-     p.priorityImage=imgById.get(p.id)||imgByNC.get(p.t+'|'+normImgKey(p.n)+'|'+normImgKey(p.c))||imgByN.get(p.t+'|'+normImgKey(p.n))||''
+     p.priorityImage=imgById.get(p.id)||imgByNC.get(p.t+'|'+normImgName(p.n)+'|'+normImgKey(p.c))||imgByN.get(p.t+'|'+normImgName(p.n))||''
    }
  }
  const master=P.concat((window.CM_MASTER_EXTENSION||[]).filter(p=>!ids.has(p.id)).map(p=>({...p,masterOnly:true,o:[]})))
@@ -656,6 +663,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
    if(title&&title!==p.t||get('type')&&get('type')!==k||get('set')&&setOf(p)!==get('set')||get('cond')&&get('cond')!==p.cond||get('grade')&&get('grade')!==p.g||get('rare')&&get('rare')!==p.r)return false
    if(page===42&&!['box','pack','carton'].includes(k)||page===44&&!['ars','psa'].includes(k)||[2,12,13].includes(page)&&k!=='single'||page===7&&!(invPeek(p)&&invTotals(invPeek(p)).remain>0))return false
    if(shopOnly===true)return true
+   if(!exCaseOk([p.n,p.c,p.s,p.r,setOf(p)].filter(Boolean).join(' '),query))return false
    const words=query.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean)
    return words.every(w=>Object.hasOwn(aliases,w)?aliases[w]===p.t:searchHit(p,w)||p.setCode?.toLowerCase()===w||[k,types[k],TITLES[p.t]].some(v=>v?.toLowerCase().includes(w)))
  }
@@ -1996,7 +2004,7 @@ function bulkStep1(){
   if(cat)cards=cards.filter(p=>(cat==='__none__'?catOf(p)==='':catOf(p)===cat))
   if(query){
     const words=query.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean)
-    cards=cards.filter(p=>words.every(w=>searchHit(p,w)||String(p.c||'').toLowerCase().includes(w)||String(p.n||'').toLowerCase().includes(w)))
+    cards=cards.filter(p=>exCaseOk([p.n,p.c,p.s,p.r].join(' '),query)&&words.every(w=>searchHit(p,w)||String(p.c||'').toLowerCase().includes(w)||String(p.n||'').toLowerCase().includes(w)))
   }
   const numOf=p=>{const m=String(p.c||'').replace(/^[A-Za-z0-9]+ /,'').match(/^(\d+)/);return m?Number(m[1]):99999}
   const sort=get('sort')||''
@@ -2293,7 +2301,7 @@ function bulkStep3(){
  }
  const cdRareCounts=cards=>{const c=new Map();for(const x of cards)if(x.r)c.set(x.r,(c.get(x.r)||0)+1);return c}
  function cdWords(q){return String(q||'').normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean)}
- function cdHit(c,words){return words.every(w=>searchHit(c.p,w)||String(c.n||'').normalize('NFKC').toLowerCase().includes(w)||String(c.c||'').toLowerCase().includes(w)||String(c.setKey||'').normalize('NFKC').toLowerCase().includes(w))}
+ function cdHit(c,words){return exCaseOk([c.n,c.c,c.setKey].join(' '),query)&&words.every(w=>searchHit(c.p,w)||String(c.n||'').normalize('NFKC').toLowerCase().includes(w)||String(c.c||'').toLowerCase().includes(w)||String(c.setKey||'').normalize('NFKC').toLowerCase().includes(w))}
  const cdFavOn=k=>favorites().has(k)
  function cdFavBtn(k,cls){const on=cdFavOn(k);return `<button type="button" class="${cls}${on?' on':''}" data-star="${h(k)}" aria-label="お気に入り" aria-pressed="${on}">${on?'♥':'♡'}</button>`}
  function cdHeader(kind){
@@ -5196,6 +5204,7 @@ function f7Match(p,skipWords=false){
   const grade=get('grade')
   if(grade&&!f7GradeMatch(p,grade))return false
   if(skipWords)return true
+  if(!exCaseOk([p.n,p.c,p.s,p.r,setOf(p)].filter(Boolean).join(' '),query))return false
   const words=query.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean)
   return words.every(w=>Object.hasOwn(aliases,w)?aliases[w]===p.t:searchHit(p,w)||p.setCode?.toLowerCase()===w||[k,types[k],TITLES[p.t]].some(v=>v?.toLowerCase().includes(w)))
 }
@@ -6646,7 +6655,7 @@ async function shDeleteSale(){
    const q=get('alertq')
    const words=q.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean)
    let cands
-   if(words.length)cands=P.filter(x=>words.every(w=>searchHit(x,w)||String(x.c||'').toLowerCase().includes(w)||String(x.n||'').toLowerCase().includes(w)||setOf(x).toLowerCase().includes(w)))
+   if(words.length)cands=P.filter(x=>exCaseOk([x.n,x.c,x.s,setOf(x)].join(' '),q)&&words.every(w=>searchHit(x,w)||String(x.c||'').toLowerCase().includes(w)||String(x.n||'').toLowerCase().includes(w)||setOf(x).toLowerCase().includes(w)))
    else{
      const seen=new Set(),arr=[]
      for(const n of data.notifications){if(seen.has(n.p.id))continue;seen.add(n.p.id);arr.push(n.p);if(arr.length>=12)break}

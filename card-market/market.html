@@ -1848,7 +1848,8 @@ var listMode = "market";
 const el36=id=>document.getElementById(id),cache36=new Map(),box36=p=>boxModel.byProductId.get(p.id);
 const marketMode=()=>['market','box','single','graded','compare','history'].includes(listMode);
 const norm36=x=>String(x||'').normalize('NFKC').toLowerCase().replace(/\s/g,'');
-const searchHit=(p,q)=>norm36([p.n,p.c,p.s,p.r,box36(p)?.set].join(' ')).includes(norm36(q))||String(q).normalize('NFKC').trim().split(/\s+/).every(term=>[p.n,p.c,p.s,p.r,p.g,p.company,p.cond,box36(p)?.set].some(field=>norm36(field).includes(norm36(term))));
+const exCaseHit36=(p,q)=>{const qn=String(q||'').normalize('NFKC');if(!/(?:EX|ex)/.test(qn))return true;const hn=[p.n,p.c,p.s,p.r,box36(p)?.set].filter(Boolean).join(' ').normalize('NFKC');return qn.trim().split(/\s+/).filter(Boolean).every(w=>(!/EX/.test(w)||/ex/.test(w)||/EX/.test(hn))&&(!/ex/.test(w)||/EX/.test(w)||/ex/.test(hn)));};
+const searchHit=(p,q)=>exCaseHit36(p,q)&&(norm36([p.n,p.c,p.s,p.r,box36(p)?.set].join(' ')).includes(norm36(q))||String(q).normalize('NFKC').trim().split(/\s+/).every(term=>[p.n,p.c,p.s,p.r,p.g,p.company,p.cond,box36(p)?.set].some(field=>norm36(field).includes(norm36(term)))));
 function editions(reset=false){
  const s=el36('edition'),v=reset?'':s.value, sets=new Map();
  if(F.title)for(const p of P)if(p.t===F.title){
