@@ -2,23 +2,30 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  const ids=new Set(P.map(p=>p.id))
  const normImgName=s=>(s||'').normalize('NFKC').replace(/[\s　・\-/()（）【】\[\]]+/g,'')
  const normImgKey=s=>normImgName(s).toLowerCase()
+ const stripSetCode=(c,sc)=>{const s=String(c||'').trim();if(sc&&s.toUpperCase().startsWith(String(sc).toUpperCase()+' '))return s.slice(String(sc).length+1).trim();const m=s.match(/^[A-Za-z][A-Za-z0-9\-]{1,7}\s+(\d.*)$/);return m?m[1].trim():s}
  const exCaseOk=(hay,q)=>{
    const qn=String(q||'').normalize('NFKC')
    if(!/(?:EX|ex)/.test(qn))return true
    const hn=String(hay||'').normalize('NFKC')
    return qn.trim().split(/\s+/).filter(Boolean).every(w=>(!/EX/.test(w)||/ex/.test(w)||/EX/.test(hn))&&(!/ex/.test(w)||/EX/.test(w)||/ex/.test(hn)))
  }
- const imgById=new Map(), imgByNC=new Map(), imgByN=new Map()
+ const imgById=new Map(), imgByNC=new Map(), imgByNR=new Map()
  for(const ep of (window.CM_MASTER_EXTENSION||[])){
    if(!ep.priorityImage)continue
    imgById.set(ep.id,ep.priorityImage)
-   if(ep.n&&ep.c)imgByNC.set(ep.t+'|'+normImgName(ep.n)+'|'+normImgKey(ep.c),ep.priorityImage)
-   if(ep.n&&!imgByN.has(ep.t+'|'+normImgName(ep.n)))imgByN.set(ep.t+'|'+normImgName(ep.n),ep.priorityImage)
+   if(ep.n&&ep.c){
+     imgByNC.set(ep.t+'|'+normImgName(ep.n)+'|'+normImgKey(ep.c),ep.priorityImage)
+     if(ep.setCode)imgByNC.set(ep.t+'|'+normImgName(ep.n)+'|'+normImgKey(ep.setCode+' '+ep.c),ep.priorityImage)
+   }
+   if(ep.n&&ep.r&&ep.r!=='未確認'&&!imgByNR.has(ep.t+'|'+normImgName(ep.n)+'|'+normImgKey(ep.r)))imgByNR.set(ep.t+'|'+normImgName(ep.n)+'|'+normImgKey(ep.r),ep.priorityImage)
  }
  for(const p of P){
    p.__cdOrigImg=p.priorityImage||''
    if(!p.priorityImage){
-     p.priorityImage=imgById.get(p.id)||imgByNC.get(p.t+'|'+normImgName(p.n)+'|'+normImgKey(p.c))||imgByN.get(p.t+'|'+normImgName(p.n))||''
+     const pc=stripSetCode(p.c,p.setCode)
+     const byExact=imgById.get(p.id)||imgByNC.get(p.t+'|'+normImgName(p.n)+'|'+normImgKey(p.c))||(pc?imgByNC.get(p.t+'|'+normImgName(p.n)+'|'+normImgKey(pc)):'')
+     const noCode=!pc||/未確認|期/.test(pc)
+     p.priorityImage=byExact||(noCode&&p.r&&p.r!=='未確認'?imgByNR.get(p.t+'|'+normImgName(p.n)+'|'+normImgKey(p.r)):'')||''
    }
  }
  const master=P.concat((window.CM_MASTER_EXTENSION||[]).filter(p=>!ids.has(p.id)).map(p=>({...p,masterOnly:true,o:[]})))
