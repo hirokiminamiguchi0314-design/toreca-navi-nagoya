@@ -190,10 +190,10 @@ header.light.singleHead{padding:14px 13px 8px;margin:-12px -13px 8px;background:
 .dshopWrap{background:#fffdf8;border:1px solid #e6d9be;border-radius:16px;box-shadow:0 6px 18px #57400010;padding:4px 12px;margin-bottom:4px}
 .dshopGroupHead{display:flex;align-items:center;gap:6px;padding:10px 0 2px;font-size:11.5px;font-weight:800;color:#4d4433}
 .dshopGroupHead small{font-size:9.5px;font-weight:600;color:#8a8071}
-.dshopRankRow{display:grid;grid-template-columns:29px minmax(0,1fr) auto;column-gap:8px;align-items:start;padding:12px 0;border-bottom:1px solid #efe6d2}
+.dshopRankRow{display:grid;grid-template-columns:32px minmax(0,1fr) auto;column-gap:8px;align-items:start;padding:12px 0;border-bottom:1px solid #efe6d2}
 .dshopRankRow:last-child{border-bottom:none}
 .dshopRankRow.is-top{background:linear-gradient(90deg,#fffbf0,#fffdf8);margin:0 -8px;padding:12px 8px;border-radius:12px}
-.dshopRank{font-size:26px;letter-spacing:-1px}
+.dshopRank{font-size:24px;letter-spacing:-1px;white-space:nowrap}
 .dshopRank:after{width:23px;margin-top:4px}
 .dshopRankMid{min-width:0}
 .dshopCondBadges{margin-top:4px}
@@ -211,7 +211,10 @@ header.light.singleHead{padding:14px 13px 8px;margin:-12px -13px 8px;background:
 .dshopRow.is-top .dshopNum{background:#14111b;color:#fff}
 .dshopMain{flex:1;min-width:0}
 .dshopNameLine{display:flex;flex-wrap:wrap;align-items:center;gap:4px 5px}
-.dshopName{font-size:13.5px;font-weight:800;color:#14111b;line-height:1.35;overflow-wrap:anywhere}
+.dshopName{font-size:13.5px;font-weight:800;color:#14111b;line-height:1.5;overflow-wrap:anywhere}
+.dshopNameLink{display:inline-flex;align-items:baseline;gap:2px;text-decoration:none;border-bottom:1px dotted #c2ae86;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.dshopNameLink:active{opacity:.65}
+.dshopNameLink .dshopGo{font-size:13px;font-weight:800;color:#7c3aed;line-height:1}
 .topBadge{display:inline-flex;align-items:center;gap:2px;padding:2px 8px;border-radius:999px;background:linear-gradient(125deg,#ffe08a,#f6c445);color:#3d2b06;font-size:10px;font-weight:800;letter-spacing:.02em;line-height:1.4;white-space:nowrap;box-shadow:0 2px 6px #d9a40033}
 .topBadge i{font-style:normal}
 .dstate{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:9.5px;font-weight:800;line-height:1.4;white-space:nowrap}
@@ -2920,6 +2923,31 @@ header.bkHead h1{font-size:15.5px;font-weight:800;letter-spacing:-.01em;line-hei
 .f7page .f7ShopInfoName{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
 .f7page .f7ShopInfoName b{font-size:16px;font-weight:900;color:#14111b;line-height:1.25}
 .f7page .f7ShopInfoName small{flex-basis:100%;display:block;font-size:11px;color:#6d6455}
+/* cm=47 shop hero info card */
+.f7page .f7ShopHero{padding:13px 13px 12px;margin:0 0 10px}
+.f7page .f7ShopHeroTop{display:flex;align-items:center;gap:10px}
+.f7page .f7ShopHero .f7ShopLetter{width:52px;height:52px;border-radius:13px;font-size:22px;flex:none}
+.f7page .f7ShopHeroTitle{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+.f7page .f7ShopHeroTitle b{font-size:15.5px;font-weight:900;color:#14111b;line-height:1.3;overflow-wrap:anywhere}
+.f7page .f7XBtn{flex:none;width:42px;height:42px;border-radius:12px;background:#0d0d10;color:#fff;display:grid;place-items:center;text-decoration:none;border:1px solid #0d0d10;box-shadow:0 3px 8px #14111b22}
+.f7page .f7XBtn svg{width:19px;height:19px;display:block}
+.f7page .f7ShopMemo{margin:9px 0 0;font-size:12px;color:#5d5445;line-height:1.55}
+.f7page .f7ShopHeroBox{display:flex;align-items:stretch;gap:10px;margin-top:10px;padding:11px 11px 11px 13px;border:1px solid #e3d8be;border-radius:13px;background:#fffaf0}
+.f7page .f7ShopHeroInfo{flex:1;min-width:0}
+.f7page .f7ShopHeroBoxName{display:block;font-size:14px;font-weight:900;color:#14111b;line-height:1.3;overflow-wrap:anywhere}
+.f7page .f7OpenRow{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin-top:4px}
+.f7page .f7OpenBadge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:6px;font-size:10px;font-weight:800;line-height:1.5;white-space:nowrap}
+.f7page .f7OpenBadge i{width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block}
+.f7page .f7OpenBadge.open{background:#e4f5ea;color:#0f7a3d}
+.f7page .f7OpenBadge.closed{background:#ece8de;color:#5c5344}
+.f7page .f7OpenBadge.holiday{background:#fdeaea;color:#b93a32}
+.f7page .f7OpenBadge.unknown{background:#ece8de;color:#8a8071}
+.f7page .f7ShopAddr{margin:5px 0 0;font-size:12px;color:#3f3a33;line-height:1.5;overflow-wrap:anywhere}
+.f7page .f7ShopToday{margin:3px 0 0;font-size:12px;color:#3f3a33;line-height:1.5}
+.f7page .f7ShopToday b{color:#14111b}
+.f7page .f7MapBtn{flex:none;align-self:center;width:64px;min-height:64px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1.5px solid #8b5cf6;border-radius:12px;background:#fff;color:#5b21b6;font-size:10px;font-weight:800;text-decoration:none;line-height:1.2;text-align:center}
+.f7page .f7MapBtn svg{width:20px;height:20px}
+.f7page .f7MapBtn span{white-space:nowrap}
 .f7page .f7MetricsCard{padding:11px 12px}
 .f7page .f7MetricsCard .f7Metrics{margin-top:0}
 .f7page .f7Links{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 10px}
