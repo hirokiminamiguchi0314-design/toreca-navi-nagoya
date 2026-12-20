@@ -1,0 +1,137 @@
+# CARD MARKET Mac自動巡回パック（4本立て）
+
+MacBookで公式サイト・X投稿の買取価格を取得し、CARD MARKET本番の
+`card-market/prices-latest.js` を安全にマージ更新して GitHub（`main`）へ push する自動巡回パックです。
+Node.js やブラウザ操作は不要で、**Python 3.9以上（標準ライブラリのみ）** と macOS標準の `swift`（OCR用）だけで動きます。
+
+## 1行セットアップ（コピペ用）
+
+Macのターミナルを開き、次の1行を貼り付けて Enter：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/hirokiminamiguchi0314-design/toreca-navi-nagoya/main/mac-patrol/setup_mac.sh | bash
+```
+
+これだけで次が完了します。
+
+- リポジトリを `~/card-market-patrol/repo` に clone（2回目以降は最新化）
+- GitHubへの書き込み認証を確認（`gh auth` か macOSキーチェーン。未認証なら日本語で案内）
+- Python仮想環境 `~/card-market-patrol/.venv` を作成（追加パッケージなし）
+- `~/bin/cm-patrol` ショートカットを作成
+- `launchd` に4本の自動実行を登録（下記スケジュール）
+- 動作テスト（Xテキスト抽出＋DB突合のユニットテスト）を実行
+
+> このリポジトリは **public** です（`raw.githubusercontent.com` から直接ダウンロードできます）。
+> パスワード・トークンなどの秘密情報はこのパック内には保存しません。
+
+## 4本立て構成とスケジュール（日本時間）
+
+| # | ジョブ | コマンド | 内容 | 自動実行（毎日） |
+|---|---|---|---|---|
+| ① | BOX・PSA（爆速） | `cm-patrol box` | 買取EXPO 大須店（BOX/PSA）、トレカバンク（BOX/PSA）、AMTAF（BOX）、海峡通信/モバイル一番（BOX）、買取ホムラ（BOX）、シンソク（BOX/PSA） | 10:00, 12:00, 13:05, 14:05, 15:00, 16:00, 18:00, 21:45 |
+| ② | シングルWeb（重め） | `cm-patrol single` | 晴れる屋2 大須店（シングル）、AMTAF（シングル全ページ）、シンソク（シングルAPI）、遊々亭（取得できる環境のみ） | 10:05, 12:05, 15:05, 18:05 |
+| ③ | 大須X（テキスト＋OCR） | `cm-patrol x` | 大須・名駅など（買取サムライ、GIRAFULL、トレカキャンプ、トレカマスター、プレイズ、トップカード、Wonder Liz、らいおん、買取番長、トレカリミテッド、竜星の嵐、トレカチャンピオン、KoDuckYa、買取ひよこ 等） | 12:15, 14:15, 16:15, 19:15 |
+| ④ | 愛知その他X（テキスト＋OCR） | `cm-patrol aichi` | 大須以外の愛知県内（カードラボ名駅9F・豊橋、宝島師勝・長久手、バズーカ豊田・名古屋、プレイズ安城/ららぽーと安城、お宝創庫 大府/豊田/西尾/半田/安城/知立/刈谷/中村/鳴海/みなと/堀田、三洋堂トレカ館 新開橋/清洲/鳥居松/愛知東郷/梅坪/乙川 等） | 12:35, 14:35, 16:35, 19:35 |
+
+③は大須の爆速反映を邪魔しないよう、①の直後ではなく少し後の時間帯に走ります。④は③のさらに後に追いかけます。
+
+- 対象Xアカウントは `x_targets.json`（③）と `x_targets_aichi.json`（④）で管理しています。
+- `launchd` はMacがスリープ中・電源OFF・ログアウト中の時刻には動きません（起きたあと最初の機会に実行）。
+  Wi-Fiにつないだまま電源接続し、スリープしない設定にしておくと安定します。
+
+## 手動で使う
+
+```bash
+cm-patrol box --dry-run      # ① を取得だけ（git操作・本番書き換えなし）
+cm-patrol box                # ① を本番へ反映（pull --rebase → マージ → commit → push）
+cm-patrol single             # ②
+cm-patrol x                  # ③ 大須
+cm-patrol aichi              # ④ 愛知その他
+cm-patrol all                # ①〜④を順に実行
+cm-patrol status             # 最後の実行結果と launchd 登録状況
+cm-patrol logs 50            # ログ表示
+cm-patrol test               # ユニットテスト＋マスター件数確認
+```
+
+（ターミナルを開き直すと `cm-patrol` が使えます。使えない場合は `~/bin/cm-patrol` とフルパスで実行できます）
+
+## 仕組み（安全マージ）
+
+- **共通コア `common_sync.py`**
+  - `card-market/market-data.js`（既存商品 11,706件）と `card-market/common-master-extension.js`（拡張 31,619件）を読み込み、
+    全5タイトル（ポケカ・ワンピース・遊戯王・ドラゴンボール・ユニオンアリーナ）の商品マスターを構築。
+  - カード名・型番・レアリティ・シリーズから正規商品ID（`product_...`）へ突合。同名商品が複数あるときは
+    既存 `prices-latest.js` での採用実績 → officialId → ID順で決め、レアリティや型番が食い違う場合は推測せず保留します。
+  - 書き出し前に Web サイト側 `r3-prices.js` と同じ検証（`validate_row`）を全行に実行し、行数急減・重複・形式破れを検知したら書き込みを中止。
+  - `fcntl.flock` により3〜4本が同時に走っても衝突しないよう直列化。
+  - 更新は必ず `git pull --rebase origin main` → 担当分だけマージ → `git add card-market/prices-latest.js` → `git commit` → `git push origin main`。
+    失敗時はリモートに合わせて取り込み直し、最大3回まで自動再試行します（`--dry-run` は一切書き換えません）。
+- **① `job_web_box.py`**：BOX/PSA中心。買取EXPOは公式カタログAPI、トレカバンク・海峡通信は公式ページ、買取ホムラは公式BOX表、
+  シンソクは公式郵送API、AMTAFはBOXを軽量取得（②のキャッシュが6時間以内なら再利用）。
+  「買取ひよこ」は公式Web価格表が無くXの画像投稿のみのため、③のOCRで拾います。
+- **② `job_web_single.py`**：晴れる屋2（公式JSON）、AMTAF（全ページ。タイトルの最終更新が変わったときだけ取り直し、
+  遊戯王は型番が無いため全ページ取得をスキップ）、シンソク（シングルAPI）、遊々亭（403のときは既存行を維持）。
+  AMTAFの取得結果は `state/amtaf_cache.json` に保存し、①がBOX突合に再利用します。
+- **③④ `job_x_patrol.py`**：X投稿を取得し、テキスト投稿は「カード名・型番・価格」を抽出してDB突合。
+  画像投稿はmacOS標準の `swift` + `Vision.framework`（`ocr_vision.swift`）で日本語OCRし、
+  カード名/型番＋価格が確実に特定できたものだけ反映（低信頼・曖昧なものはスキップして記録）。
+  X投稿は追記・更新型マージ（同じ商品×店舗×条件は新しい投稿で置き換え、古い投稿では上書きしない）。
+  Xの取得手段が使えない環境では何も書き換えずに安全終了します（①②には影響しません）。
+
+### X投稿の取得方法（環境による）
+
+1. `xsearch` コマンドが使える環境では `from:<handle>` 検索で取得（画像URLは fxtwitter API から原寸取得）
+2. 環境変数 `X_BEARER_TOKEN` があれば X API v2
+3. どちらも無い場合は公開 syndication エンドポイントを試し、取れなければ安全終了
+
+> 手元のMacに `xsearch` が無く、APIトークンも未設定の場合は、③④は「X取得不可」としてスキップされます。
+> その場合も①②の公式Web巡回は通常どおり動き、本番ファイルは壊しません。
+> ③④を動かしたい場合は `X_BEARER_TOKEN`（X API の Bearer Token）を `~/Library/LaunchAgents/com.cardmarket.patrol.x.osu.plist` の
+> `EnvironmentVariables` に追加するか、`xsearch` 互換コマンドを用意してください。
+
+## ファイル一覧
+
+```
+mac-patrol/
+  common_sync.py        共通コア（マスター読込・突合・検証・flock・git同期）
+  amtaf.py              AMTAF取得・解析・突合の共通部品
+  job_web_box.py        ① BOX・PSA（公式Web）
+  job_web_single.py     ② シングル（公式Web）
+  job_x_patrol.py       ③④ X（テキスト＋OCR）
+  ocr_vision.swift      macOS Vision OCRヘルパー
+  x_targets.json        ③ 大須・名駅などのXアカウント
+  x_targets_aichi.json  ④ 大須以外の愛知県内Xアカウント
+  setup_mac.sh          1行セットアップ（Mac用）
+  run_job.sh            共通ランナー（cm-patrol の実体）
+  test_x_match.py       Xテキスト抽出＋DB突合ユニットテスト
+  README.md             このファイル
+```
+
+インストール後の実体：
+
+- リポジトリ：`~/card-market-patrol/repo`
+- 仮想環境：`~/card-market-patrol/.venv`
+- 状態・キャッシュ：`~/card-market-patrol/state/`（`last_*.json`, `amtaf_cache.json`, `amtaf_pages/`, `x_img/`, `x_ocr/`）
+- ログ：`~/card-market-patrol/logs/`
+- launchd：`~/Library/LaunchAgents/com.cardmarket.patrol.{box,single,x.osu,x.aichi}.plist`
+
+## 止め方・入れ直し方
+
+```bash
+# 自動実行を止める
+launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.cardmarket.patrol.box.plist
+launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.cardmarket.patrol.single.plist
+launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.cardmarket.patrol.x.osu.plist
+launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.cardmarket.patrol.x.aichi.plist
+```
+
+もう一度1行セットアップを実行すれば、最新版に更新して登録し直せます。
+
+## 検証（開発・確認用）
+
+```bash
+python3 test_x_match.py        # 27項目のユニットテスト（ネットワーク不要）
+python3 common_sync.py info    # マスター読込件数
+python3 job_web_box.py --dry-run
+python3 job_web_single.py --dry-run
+```

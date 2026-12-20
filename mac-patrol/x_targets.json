@@ -1,0 +1,28 @@
+{
+  "group": "osu",
+  "label": "③ 大須・名駅など名古屋市中心（X投稿×テキスト/OCR）",
+  "updated": "2026-12-21",
+  "schedule_hint": "12:15, 14:15, 16:15, 19:15",
+  "targets": [
+    {"handle": "kaitori_samurai", "shop": "買取サムライ(トレカ専門買取店)", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須店頭。BOX/PSA/シングルの買取表を画像・本文で投稿"},
+    {"handle": "GIRAFULL_nagoya", "shop": "GIRAFULL名古屋大須店", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須。ポケカ買取表を画像で投稿"},
+    {"handle": "Torecacamp_buy", "shop": "トレカキャンプ大須店", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須。PSA10・高額シングル買取表"},
+    {"handle": "TCG_Master_Osu", "shop": "トレカマスター大須万松寺通店", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須万松寺通。ワンピース等の買取表（公式X @TCG_Master_Osu）"},
+    {"handle": "Playze_osu", "shop": "プレイズ大須店", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須。お宝創庫グループ公式アカウント一覧に記載"},
+    {"handle": "Playze_meieki", "shop": "プレイズ名駅店", "region": "愛知", "method": "bring_in", "area": "名駅", "note": "名駅。既存feedのx-text-playze投稿元"},
+    {"handle": "top_card1", "shop": "トップカード名古屋大須店", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須。汎用カード・数量限定BOX買取表"},
+    {"handle": "wonderliz_tcg", "shop": "Wonder Liz 大須本店", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須。汎用買取表・高額カード募集"},
+    {"handle": "raion_card", "shop": "カードショップらいおん", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須。ワンピBOX/SAカード等"},
+    {"handle": "KaitoriBancho", "shop": "買取番長(名古屋トレカ買取)", "region": "愛知", "method": "bring_in", "area": "北区清水", "note": "名古屋市北区。BOX・PSAレアリティ保証"},
+    {"handle": "torecalimited", "shop": "トレカリミテッド", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須。ポケカ/ワンピBOX・シングル"},
+    {"handle": "card_arashi_n", "shop": "竜星の嵐 名古屋店", "region": "愛知", "method": "bring_in", "area": "名古屋", "note": "ポケカ高価買取表"},
+    {"handle": "Champion_osu", "shop": "トレカチャンピオン大須店", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須。汎用カード買取表"},
+    {"handle": "KoDuckYa", "shop": "KoDuckYa大須店", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須。PSA/シングル買取"},
+    {"handle": "kaitorihiyoko", "shop": "買取ひよこ", "region": "未確認", "method": "mail_in", "area": "郵送", "note": "郵送買取専門。公式Web価格表はなくXの「本日の買取価格」画像のみ"}
+  ],
+  "_notes": {
+    "verification": "既存prices-latest.jsのX由来行のurl（x.com/<handle>/status/...）と、xsearch from:<handle> の実投稿で確認したアカウントのみ登録。",
+    "excluded": "買取サムライ等の検索語だけでは確認できない非公式/個人アカウント、買取価格表を出さない入荷情報専用アカウントは入れていない。",
+    "shinsoku_price": "シンソクの公式X(@shinsoku_price)は①②の公式Web/APIで取得済みのため③には入れていない（重複防止）。"
+  }
+}

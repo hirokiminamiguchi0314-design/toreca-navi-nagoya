@@ -1,0 +1,38 @@
+{
+  "group": "aichi",
+  "label": "④ 大須以外の愛知県内（X投稿×テキスト/OCR）",
+  "updated": "2026-12-21",
+  "schedule_hint": "12:35, 14:35, 16:35, 19:35",
+  "targets": [
+    {"handle": "meieki9F_labo", "shop": "カードラボ名古屋駅前店（名駅9F）", "region": "愛知", "method": "bring_in", "area": "名駅", "note": "名古屋市中村区椿町。公式X @meieki9F_labo（teapawt/公式ブログで確認）"},
+    {"handle": "toyohashi_labo", "shop": "カードラボ豊橋店", "region": "愛知", "method": "bring_in", "area": "豊橋", "note": "豊橋市広小路。公式X @toyohashi_labo"},
+    {"handle": "shikatsu_card", "shop": "宝島 師勝店", "region": "愛知", "method": "bring_in", "area": "北名古屋", "note": "北名古屋市。x.com/shikatsu_card（tcgfull掲載）"},
+    {"handle": "takarajima_card", "shop": "宝島 長久手店", "region": "愛知", "method": "bring_in", "area": "長久手", "note": "長久手市香桶。x.com/takarajima_card（tcgfull/TCG PORTAL掲載）"},
+    {"handle": "bazuka_toyota", "shop": "トレカショップ バズーカ豊田店", "region": "愛知", "method": "bring_in", "area": "豊田", "note": "豊田市喜多町 GAZA内。x.com/bazuka_toyota"},
+    {"handle": "bazuka_nagoya", "shop": "トレカショップ バズーカ名古屋店", "region": "愛知", "method": "bring_in", "area": "名駅", "note": "名駅4丁目。x.com/bazuka_nagoya"},
+    {"handle": "preyz_anjo", "shop": "プレイズ安城店", "region": "愛知", "method": "bring_in", "area": "安城", "note": "お宝創庫グループ公式X一覧に記載の安城店アカウント"},
+    {"handle": "Playze_lalaport", "shop": "プレイズららぽーと安城店", "region": "愛知", "method": "bring_in", "area": "安城", "note": "お宝創庫グループ公式X一覧に記載"},
+    {"handle": "otasou_obu", "shop": "お宝創庫大府店", "region": "愛知", "method": "bring_in", "area": "大府", "note": "お宝創庫公式X一覧（otakarasouko.com/official-x/）"},
+    {"handle": "OtakaraToyotaTC", "shop": "お宝創庫豊田店（トレカ）", "region": "愛知", "method": "bring_in", "area": "豊田", "note": "お宝創庫公式X一覧。豊田店トレカ専用アカウント"},
+    {"handle": "otasou_nishio", "shop": "お宝創庫西尾店", "region": "愛知", "method": "bring_in", "area": "西尾", "note": "お宝創庫公式X一覧"},
+    {"handle": "otasou_handa", "shop": "お宝創庫半田店", "region": "愛知", "method": "bring_in", "area": "半田", "note": "お宝創庫公式X一覧"},
+    {"handle": "otasou_anjyou", "shop": "お宝創庫安城店", "region": "愛知", "method": "bring_in", "area": "安城", "note": "お宝創庫公式X一覧"},
+    {"handle": "otasou_chiryu", "shop": "お宝創庫知立店", "region": "愛知", "method": "bring_in", "area": "知立", "note": "お宝創庫公式X一覧"},
+    {"handle": "otasou_kariya", "shop": "お宝創庫刈谷店", "region": "愛知", "method": "bring_in", "area": "刈谷", "note": "お宝創庫公式X一覧"},
+    {"handle": "tc_nakamura", "shop": "お宝創庫中村（トレカ）", "region": "愛知", "method": "bring_in", "area": "中村", "note": "お宝創庫公式X一覧。中村店トレカ専用アカウント"},
+    {"handle": "081fammys", "shop": "お宝創庫鳴海店", "region": "愛知", "method": "bring_in", "area": "鳴海", "note": "お宝創庫公式X一覧"},
+    {"handle": "Otakara_minato", "shop": "お宝創庫名古屋みなと店", "region": "愛知", "method": "bring_in", "area": "港区", "note": "お宝創庫公式X一覧"},
+    {"handle": "otasou_horita", "shop": "お宝創庫堀田店", "region": "愛知", "method": "bring_in", "area": "瑞穂区", "note": "お宝創庫公式X一覧"},
+    {"handle": "sanyodoTCG_skbs", "shop": "三洋堂トレカ館 新開橋店", "region": "愛知", "method": "bring_in", "area": "名古屋市南区", "note": "三洋堂トレカ館1号店（公式X @sanyodoTCG_skbs）"},
+    {"handle": "sanyodoTCG_kiyo", "shop": "三洋堂トレカ館 清洲店", "region": "愛知", "method": "bring_in", "area": "清須", "note": "公式X @sanyodoTCG_kiyo"},
+    {"handle": "sanyodoTCG_trim", "shop": "三洋堂トレカ館 鳥居松店", "region": "愛知", "method": "bring_in", "area": "春日井", "note": "公式X @sanyodoTCG_trim"},
+    {"handle": "sanyodoTCG_toug", "shop": "三洋堂トレカ館 ららぽーと愛知東郷店", "region": "愛知", "method": "bring_in", "area": "愛知郡東郷", "note": "公式X @sanyodoTCG_toug"},
+    {"handle": "sanyodoTCG_umet", "shop": "三洋堂トレカ館 梅坪店", "region": "愛知", "method": "bring_in", "area": "豊田", "note": "公式X @sanyodoTCG_umet"},
+    {"handle": "sanyodoTCG_otuk", "shop": "三洋堂トレカ館 乙川店", "region": "愛知", "method": "bring_in", "area": "半田", "note": "公式X @sanyodoTCG_otuk"}
+  ],
+  "_notes": {
+    "verification": "公式X一覧ページ（お宝創庫グループ otakarasouko.com/official-x/）、teapawt/tcgfull/TCG PORTAL掲載、Yahoo!リアルタイム検索の投稿表示で実在アカウントを確認したもののみ登録。",
+    "not_found": "おたちゅう安城店は公式Xアカウントを確認できず未登録。『プレイズ半田』という店舗は確認できず（半田はお宝創庫半田店 @otasou_handa を登録）。三洋堂トレカ館のうち三重・岐阜・滋賀など愛知県外店舗は対象外。",
+    "duplicate_policy": "大須組（x_targets.json）と同じ店舗は入れていない。お宝創庫・プレイズは店舗ごとに別アカウントなので店舗名も個別名にしている。"
+  }
+}
