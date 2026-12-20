@@ -43,6 +43,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  if(scoped&&!f7DefaultScope){
    if(!u.has('region'))u.set('region',u.get('method')==='mail'?'':'愛知')
    if(!u.has('method'))u.set('method','bring')
+   if(page===2&&!u.has('cap')&&!u.get('q'))u.set('cap','1000')
  }
  const get=k=>archiveRequested&&k==='method'?u.get('hmethod')||'':k==='shop'&&u.has('shopName')?String(SHOPS.findIndex(s=>s[0]===u.get('shopName'))):u.get(k)||'', title=get('t'), query=get('q'), product=get('id')
  const types={box:'BOX',carton:'カートン',pack:'バラパック',single:'シングル',psa:'PSA',ars:'ARS'}
@@ -63,7 +64,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  const bar=(n,name)=>`<h2 data-no="0${n}">${h(name)}</h2>`
  const card=x=>`<div class="card">${x||'<p>該当するデータがありません</p>'}</div>`
  const note=x=>`<div class="note">${x}</div>`
- const chips=(k,items)=>'<div class="chips">'+Object.entries(items).sort(([a],[b])=>Number(b==='')-Number(a==='')).map(([v,label])=>`<button type="button" data-key="${k}" data-value="${h(v)}" class="${get(k)===v?'active':''}">${h(label)}</button>`).join('')+'</div>'
+ const chips=(k,items)=>'<div class="chips">'+Object.entries(items).sort(([a],[b])=>Number(b===''||b==='all')-Number(a===''||a==='all')).map(([v,label])=>`<button type="button" data-key="${k}" data-value="${h(v)}" class="${get(k)===v?'active':''}">${h(label)}</button>`).join('')+'</div>'
  const select=(k,label,items)=>`<select aria-label="${label}" data-key="${k}"><option value="">${label}：すべて</option>${[...new Set(items.filter(Boolean))].sort().map(x=>`<option ${get(k)===x?'selected':''}>${h(x)}</option>`).join('')}</select>`
  const nav=[[1,'⌂','HOME'],[56,'⌕','検索'],[46,'▦','店舗'],[5,'↗','差益'],[7,'▤','在庫']]
  const side='<aside><b></b>'+titles.map((t,i)=>link(route([1,2,3,5,7,8,9,10,11,12,13,14,42,44,46,48,56,57].includes(page)?page:1,{t:title===t?'':t,id:'',set:'',shop:''},true),`<i>0${i+1}</i><span>${['ポケカ','ワンピース','遊戯王','ユニアリ','ＤＢ'][i]}</span>`,title===t?'on':'')).join('')+'</aside>'
@@ -695,7 +696,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
    const shops=dropdown('shop',[['','全店舗'],...SHOPS.map((s,i)=>[String(i),s[0]])])
    const sort=dropdown('sort',[['','買取強化順'],['demand','需要順'],['price','最高確定買取価格順'],['up','値上がり順'],['down','値下がり順'],['time','更新順'],['name','商品名順'],['profit','利益順'],['release','発売日順']])
    const form=`<form class="sSearch" role="search"><span class="sIco" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><input type="search" aria-label="検索" placeholder="カード名・番号で検索" value="${h(query)}"><button type="submit" class="sScan" aria-label="検索"><svg viewBox="0 0 24 24" width="21" height="21"><path d="M4 8V5.6C4 4.7 4.7 4 5.6 4H8M16 4h2.4c.9 0 1.6.7 1.6 1.6V8M20 16v2.4c0 .9-.7 1.6-1.6 1.6H16M8 20H5.6C4.7 20 4 19.3 4 18.4V16M7 12h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></form>`
-   return form+`<div class="trio sTrio">${region}${shops}${sort}</div>`+chips('cap',{'':'すべて',100:'100円以下',500:'500円以下',1000:'1,000円以下',owned:'手持ち'})
+   return form+`<div class="trio sTrio">${region}${shops}${sort}</div>`+chips('cap',{all:'すべて',100:'100円以下',500:'500円以下',1000:'1,000円以下',5000:'5,000円以下',owned:'手持ち'})
  }
  function singleMoreFilters(){
    return chips('state',{'':'確定価格のみ',all:'未取得も含む',confirmed:'確定価格あり',reference:'参考価格あり',unknown:'未確認・受付終了',expired:'期限切れ',none:'価格未取得'})+chips('t',{'':'全タイトル',...TITLES})+chips('method',{'':'店頭＋郵送',bring:'店頭のみ',mail:'郵送のみ',unknown:'方法未確認'})+'<div class="chips">'+select('set','収録弾',master.map(setOf))+select('rare','レアリティ',master.map(p=>p.r))+select('cond','状態',master.map(p=>p.cond))+'</div>'
@@ -1114,7 +1115,7 @@ const invLotPlanned=(inv,id)=>(inv.plans||[]).filter(pl=>pl.status==='active').r
    if(page===2){
      if(!get('state'))data=data.filter(x=>x.valid.length)
      const latestT=latestChecked(data)
-     if(get('cap')&&get('cap')!=='owned')data=data.filter(x=>get('state')==='reference'?x.refs.some(o=>o[2]<=Number(get('cap'))):x.valid.length&&Math.max(...x.valid.map(o=>o[2]))<=Number(get('cap')))
+     if(get('cap')&&get('cap')!=='all'&&get('cap')!=='owned')data=data.filter(x=>get('state')==='reference'?x.refs.some(o=>o[2]<=Number(get('cap'))):x.valid.length&&Math.max(...x.valid.map(o=>o[2]))<=Number(get('cap')))
      if(get('cap')==='owned')data=data.filter(x=>invPeek(x.p)&&invTotals(invPeek(x.p)).remain>0)
      data.forEach(x=>{x.ss=singleStat(x)})
      const tab=get('tab')||'boost'
@@ -1123,7 +1124,7 @@ const invLotPlanned=(inv,id)=>(inv.plans||[]).filter(pl=>pl.status==='active').r
      else if(tab==='rise')data=data.filter(x=>x.ss.delta>0)
      else if(tab==='new')data=data.filter(x=>x.ss.newest===latestT&&latestT>0)
      const topPrice=x=>x.ss.validTop?x.ss.validTop[2]:(x.ss.top?x.ss.top[2]:-1)
-     const boostScore=x=>(x.ss.isBoost?1e12:0)+x.ss.shops.length*1e9+((x.ss.delta||0)>0?5e8:0)+(x.ss.boostPost?1e7:0)+topPrice(x)
+     const boostScore=x=>(x.ss.isBoost?1e12:0)+x.ss.shops.length*1e9+((x.ss.delta||0)>0?5e8:0)+(x.ss.boostPost?1e7:0)-topPrice(x)
      const sk=get('sort')||''
      if(sk===''||sk==='boost')data.sort((a,b)=>boostScore(b)-boostScore(a)||b.ss.newest-a.ss.newest||b.p.n.localeCompare(a.p.n,'ja'))
      else if(sk==='demand')data.sort((a,b)=>b.ss.shops.length-a.ss.shops.length||topPrice(b)-topPrice(a)||b.ss.newest-a.ss.newest)
