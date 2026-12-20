@@ -1125,8 +1125,8 @@ const invLotPlanned=(inv,id)=>(inv.plans||[]).filter(pl=>pl.status==='active').r
      if(get('cap')&&get('cap')!=='all'&&get('cap')!=='owned')data=data.filter(x=>get('state')==='reference'?x.refs.some(o=>o[2]<=Number(get('cap'))):x.valid.length&&Math.max(...x.valid.map(o=>o[2]))<=Number(get('cap')))
      if(get('cap')==='owned')data=data.filter(x=>invPeek(x.p)&&invTotals(invPeek(x.p)).remain>0)
      data.forEach(x=>{x.ss=singleStat(x)})
-     const tab=get('tab')||'boost'
      const counts={all:data.length,boost:data.filter(x=>x.ss.isBoost).length,rise:data.filter(x=>x.ss.delta>0).length,new:data.filter(x=>x.ss.newest===latestT&&latestT>0).length}
+     const tab=get('tab')||(counts.boost?'boost':'all')
      if(tab==='boost')data=data.filter(x=>x.ss.isBoost)
      else if(tab==='rise')data=data.filter(x=>x.ss.delta>0)
      else if(tab==='new')data=data.filter(x=>x.ss.newest===latestT&&latestT>0)
