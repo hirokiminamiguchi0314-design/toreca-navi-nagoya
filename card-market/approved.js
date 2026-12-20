@@ -1298,10 +1298,25 @@ function detailCompare(groups){
   return `<div class="dcmpCard">${rows||'<p>該当するデータがありません</p>'}</div>`
 }
 function detailShopList(p,x){
-  const validRank=[...x.valid].sort((a,b)=>b[2]-a[2]||time(b)-time(a))
+  const shopCanon=o=>String(SHOPS[o[0]]?.[0]||o[0]).normalize('NFKC').replace(/[（(][^）)]*[）)]/g,'').trim()
+  const condOf=o=>String(meta36(o)?.condition||o[9]||p.cond||'').normalize('NFKC').trim()
+  const dedup=(arr,keyFn)=>{
+    const m=new Map()
+    for(const item of arr){
+      const o=item.o||item
+      const k=keyFn(o)
+      const prev=m.get(k)
+      if(!prev||time(o)>time(prev.o||prev)||(time(o)===time(prev.o||prev)&&o[2]>(prev.o||prev)[2]))m.set(k,item)
+    }
+    return [...m.values()]
+  }
+  const validRank=dedup([...x.valid],o=>shopCanon(o)+'|'+o[1]+'|'+condOf(o)).sort((a,b)=>b[2]-a[2]||time(b)-time(a))
   const topOffer=validRank[0]||null
-  const refRank=[...x.refs].sort((a,b)=>b[2]-a[2]||time(b)-time(a))
-  const otherSorted=[...(x.other||[])].sort((a,b)=>b.o[2]-a.o[2])
+  const validSM=new Set(validRank.map(o=>shopCanon(o)+'|'+o[1]))
+  const validSMC=new Set(validRank.map(o=>shopCanon(o)+'|'+o[1]+'|'+condOf(o)))
+  const refRank=dedup([...x.refs].filter(o=>!validSMC.has(shopCanon(o)+'|'+o[1]+'|'+condOf(o))),o=>shopCanon(o)+'|'+o[1]+'|'+condOf(o)).sort((a,b)=>b[2]-a[2]||time(b)-time(a))
+  const refSM=new Set(refRank.map(o=>shopCanon(o)+'|'+o[1]))
+  const otherSorted=dedup([...(x.other||[])].filter(v=>!validSM.has(shopCanon(v.o)+'|'+v.o[1])&&!refSM.has(shopCanon(v.o)+'|'+v.o[1])),o=>shopCanon(o)+'|'+o[1]).sort((a,b)=>time(b.o)-time(a.o)||b.o[2]-a.o[2])
   const entries=[
     ...validRank.map(o=>({o,state:'確定価格'})),
     ...refRank.map(o=>({o,state:meta36(o)?.homura?'条件付き参考価格':'参考価格'})),
@@ -1309,37 +1324,64 @@ function detailShopList(p,x){
   ]
   if(!entries.length)return note('価格未取得')
   const groups=[[0,'店頭'],[2,'店頭・郵送共通'],[1,'郵送'],[3,'方法未確認']].map(([method,name])=>{
-    const group=entries.filter(e=>e.o[1]===method)
-    return group.length?{name,group}:null
+    const sub=entries.filter(e=>e.o[1]===method)
+    if(!sub.length)return null
+    const byShop=new Map()
+    for(const e of sub){
+      const k=shopCanon(e.o)
+      if(!byShop.has(k))byShop.set(k,[])
+      byShop.get(k).push(e)
+    }
+    const shopGroups=[...byShop.values()].map(arr=>{
+      arr.sort((a,b)=>(a.state==='確定価格'?0:a.state.includes('参考')?1:2)-(b.state==='確定価格'?0:b.state.includes('参考')?1:2)||b.o[2]-a.o[2]||time(b.o)-time(a.o))
+      return {lead:arr[0],items:arr}
+    })
+    shopGroups.sort((a,b)=>(a.lead.state==='確定価格'?0:a.lead.state.includes('参考')?1:2)-(b.lead.state==='確定価格'?0:b.lead.state.includes('参考')?1:2)||b.lead.o[2]-a.lead.o[2]||time(b.lead.o)-time(a.lead.o))
+    return {name,group:shopGroups}
   }).filter(Boolean)
   const multi=groups.length>1
+  let sparkUid=0
+  const shortCond=c=>String(c||'').replace(/シュリンク有|シュリンク付き?/,'シュリ有').replace(/シュリンクなし|シュリンク無/,'シュリ無').replace(/未開封BOX.*/,'未開封').replace(/通常/,'')||'標準'
   return `<div class="dshopWrap">`+groups.map(({name,group})=>{
     let n=0
-    const rows=group.map(({o,state})=>{
+    const rows=group.map(({lead,items})=>{
       n++
-      const r=meta36(o),url=DATA.urls[o[7]],isTop=o===topOffer
-      const accepted=o[4]===2||buybackAcceptance.state(r||{})==='ended'?'受付終了':r?.application||((r?.accept||r?.acceptance)==='accepting'||o[4]===1?'受付中':'受付未確認')
-      const hasTerms=!!(r?.terms||r?.limit||r?.hours)
-      const terms=[r?.terms,r?.limit,r?.hours,r?.advance].filter(Boolean).join(' ／ ')
+      sparkUid++
+      const o=lead.o,state=lead.state,r=meta36(o),url=DATA.urls[o[7]],isTop=o===topOffer
       const shopName=SHOPS[o[0]]?.[0]||'店舗不明'
       const methodName=['店頭','郵送','店頭・郵送'][o[1]]||'方法未確認'
-      return `<div class="dshopRow${isTop?' is-top':''}">`+
-        `<div class="dshopHead">`+
-          `<span class="dshopNum" aria-hidden="true">${n}</span>`+
-          `<div class="dshopMain">`+
-            `<div class="dshopNameLine"><b class="dshopName">${h(shopName)}</b>${isTop?'<span class="topBadge"><i aria-hidden="true">👑</i> 最高</span>':''}<span class="dstate ${dstateCls(state)}">${h(state)}</span></div>`+
-            `<small class="dshopAt">${h(area(o))}／${h(methodName)} ・ 取得 ${h(atLabel(o))}</small>`+
+      const mv=state==='確定価格'?movement(p,o,1,true):null
+      const d=mv?mv.delta:null
+      const deltaHtml=d!=null&&d!==0?`<small class="sdelta ${d>0?'up':'down'}">${d>0?'↑ +':'↓ -'}${money(Math.abs(d))}</small>`:''
+      const pts=series(p,o,7).map(pt=>pt.o[2])
+      const condBadges=items.map((it,idx)=>{
+        const cl=shortCond(condOf(it.o))
+        const cls=idx===0&&state==='確定価格'?(isTop?'top':'second'):'other'
+        return `<span class="sbadge ${cls}"><span class="sbName">${h(cl)}</span><b>${money(it.o[2])}</b></span>`
+      }).join('')
+      const termsList=items.map(it=>{const rr=meta36(it.o);return [shortCond(condOf(it.o)),rr?.terms,rr?.limit?'上限:'+rr.limit:'',rr?.hours].filter(Boolean).join(' / ')}).filter(Boolean)
+      const hasTerms=termsList.length>0
+      const rank=pad2(n)
+      const accepted=o[4]===2||buybackAcceptance.state(r||{})==='ended'?'受付終了':r?.application||((r?.accept||r?.acceptance)==='accepting'||o[4]===1?'受付中':'')
+      return `<div class="dshopRankRow${isTop?' is-top':''}">`+
+        `<span class="srank dshopRank" aria-hidden="true">${rank}</span>`+
+        `<div class="dshopRankMid">`+
+          `<div class="dshopNameLine"><b class="dshopName">${h(shopName)}</b>${isTop?'<span class="topBadge"><i aria-hidden="true">👑</i> 最高</span>':''}<span class="dstate ${dstateCls(state)}">${h(state)}</span>${accepted?`<span class="dstate ${accepted==='受付中'?'ok':accepted==='受付終了'?'expired':'unknown'}">${h(accepted)}</span>`:''}</div>`+
+          `<div class="sshops dshopCondBadges">${condBadges}</div>`+
+          `<small class="dshopAt">${h(area(o))}／${h(methodName)} ・ 取得 ${h(atLabel(o))}${mv?.prev?` ・ 前回 ${money(mv.prev[2])}`:''}</small>`+
+          `<div class="dshopMiniActs">`+
+            (hasTerms?`<details class="dterms"><summary class="dminiBtn">条件 ▾</summary><div class="termBody">${h(termsList.join(' ／ '))}</div></details>`:'')+
+            (/^https:\/\//.test(url)?`<a class="dminiBtn primary" href="${h(url)}" target="_blank" rel="noopener">取得元 ↗</a>`:'')+
           `</div>`+
-          `<div class="dshopPriceWrap"><b class="dshopPrice">${money(o[2])}</b></div>`+
         `</div>`+
-        `<div class="dshopPills"><span class="dpill cond">${h(r?.condition||o[9]||'状態未確認')}</span><span class="dpill">上限 ${h(r?.limit||'未確認')}</span><span class="dpill ${accepted==='受付中'?'ok':accepted==='受付終了'?'expired':''}">${h(accepted)}</span></div>`+
-        `<div class="shopActions">`+
-          (hasTerms?`<details class="dterms"><summary class="chipBtn"><span>買取条件</span><i aria-hidden="true">▾</i></summary><div class="termBody">${h(terms)}</div></details>`:'')+
-          (/^https:\/\//.test(url)?`<a class="chipBtn primary" href="${h(url)}">取得元を開く ↗</a>`:'')+
+        `<div class="dshopRankRight">`+
+          `<b class="sprice dshopRPrice${state==='確定価格'?'':' off'}">${money(o[2])}</b>`+
+          deltaHtml+
+          (pts.length?sparkline(pts,d||0,'ds'+sparkUid):'')+
         `</div>`+
       `</div>`
     }).join('')
-    return (multi?`<div class="dshopGroupHead">${h(name)}<small>${group.length}件</small></div>`:'')+rows
+    return (multi?`<div class="dshopGroupHead">${h(name)}<small>${group.length}店舗</small></div>`:'')+rows
   }).join('')+`</div>`
 }
 function detailLineChart(rows){
