@@ -2981,3 +2981,11 @@ header.bkHead h1{font-size:15.5px;font-weight:800;letter-spacing:-.01em;line-hei
   .f7page .f7Side{width:82px;min-width:82px;max-width:82px}
   .f7page .f7Side strong{font-size:20px}
 }
+
+/* shop logos (assets/shops) */
+.f7page .f7ShopLetter.has-logo{background:#fff;overflow:hidden;padding:0;border:1px solid #e6ddcb;box-shadow:0 3px 8px #2a1b5522;box-sizing:border-box}
+.f7page .f7ShopLetter.has-logo img{width:100%;height:100%;object-fit:cover;display:block;border-radius:inherit}
+.dshopIcon{flex:none;width:18px;height:18px;border-radius:50%;overflow:hidden;background:#fff;border:1px solid #e3d8be;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+.dshopIcon img{width:100%;height:100%;object-fit:cover;display:block}
+.f7page .f7CmpShop{display:flex;align-items:center;gap:6px;min-width:0}
+.f7page .f7CmpShop .dshopIcon{width:20px;height:20px}
