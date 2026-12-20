@@ -6555,7 +6555,7 @@ async function shDeleteSale(){
        rows.push({key:'m|'+p.id+'|'+o[0]+'|'+o[2]+'|'+day,dedupe:p.id+'|'+o[0]+'|'+o[2]+'|'+day,type:d>0?'up':'down',p,o,prev,delta:d,stamp:t,checked:alertChecked(o),isRule:false})
      }
    }
-   rows.sort((a,b)=>Number(R3Prices.local(b.o))-Number(R3Prices.local(a.o))||Math.abs(b.delta)-Math.abs(a.delta)||b.stamp-a.stamp)
+   rows.sort((a,b)=>recentFirst(a.p,b.p)||Number(R3Prices.local(b.o))-Number(R3Prices.local(a.o))||Math.abs(b.delta)-Math.abs(a.delta)||b.stamp-a.stamp)
    alertMovesCache=rows
    return rows
  }
@@ -6594,7 +6594,7 @@ async function shDeleteSale(){
      seen.add(m.dedupe)
      notifications.push(m)
    }
-   notifications.sort((a,b)=>Number(b.isRule)-Number(a.isRule)||(a.isRule?Math.abs(b.delta||0)-Math.abs(a.delta||0):Number(R3Prices.local(b.o))-Number(R3Prices.local(a.o))||Math.abs(b.delta||0)-Math.abs(a.delta||0)||b.stamp-a.stamp))
+   notifications.sort((a,b)=>Number(b.isRule)-Number(a.isRule)||recentFirst(a.p,b.p)||(a.isRule?Math.abs(b.delta||0)-Math.abs(a.delta||0):Number(R3Prices.local(b.o))-Number(R3Prices.local(a.o))||Math.abs(b.delta||0)-Math.abs(a.delta||0)||b.stamp-a.stamp))
    for(const n of notifications)n.read=!!s.read[n.key]
    const counts={unread:notifications.filter(n=>!n.read).length,hit:notifications.filter(n=>n.type==='hit').length,rules:s.rules.length,active:s.rules.filter(r=>r.active).length,total:notifications.length}
    const latest=notifications.reduce((t,n)=>Math.max(t,n.stamp),0)
@@ -6622,7 +6622,7 @@ async function shDeleteSale(){
  }
  function alertRowHTML(n){
    const p=n.p,o=n.o,rar=p.r&&p.r!=='未確認'?p.r:''
-   const cat=[p.c,setOf(p)].filter(Boolean).join(' ／ ')
+   const cat=[p.c,setOf(p),released(p)?'発売 '+released(p):''].filter(Boolean).join(' ／ ')
    const dt=n.delta
    const deltaHtml=dt!=null&&dt!==0?`<span class="alDelta ${dt>0?'up':'down'}">${dt>0?'+':'-'}${money(Math.abs(dt))}</span>`:''
    const prevHtml=n.prev?`<span class="alPrev" title="前回 ${h(alertPrevLabel(n.prev))}">前回 ${money(n.prev[2])} ›</span>`:`<span class="alPrev">前回 —</span>`
@@ -6670,7 +6670,7 @@ async function shDeleteSale(){
    const q=get('alertq')
    const words=q.normalize('NFKC').toLowerCase().trim().split(/\s+/).filter(Boolean)
    let cands
-   if(words.length)cands=P.filter(x=>exCaseOk([x.n,x.c,x.s,setOf(x)].join(' '),q)&&words.every(w=>searchHit(x,w)||String(x.c||'').toLowerCase().includes(w)||String(x.n||'').toLowerCase().includes(w)||setOf(x).toLowerCase().includes(w)))
+   if(words.length){cands=P.filter(x=>exCaseOk([x.n,x.c,x.s,setOf(x)].join(' '),q)&&words.every(w=>searchHit(x,w)||String(x.c||'').toLowerCase().includes(w)||String(x.n||'').toLowerCase().includes(w)||setOf(x).toLowerCase().includes(w)));cands.sort((a,b)=>recentFirst(a,b))}
    else{
      const seen=new Set(),arr=[]
      for(const n of data.notifications){if(seen.has(n.p.id))continue;seen.add(n.p.id);arr.push(n.p);if(arr.length>=12)break}
