@@ -10,22 +10,29 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
    return qn.trim().split(/\s+/).filter(Boolean).every(w=>(!/EX/.test(w)||/ex/.test(w)||/EX/.test(hn))&&(!/ex/.test(w)||/EX/.test(w)||/ex/.test(hn)))
  }
  const imgById=new Map(), imgByNC=new Map(), imgByNR=new Map()
- for(const ep of (window.CM_MASTER_EXTENSION||[])){
-   if(!ep.priorityImage)continue
+ const regImg=(ep)=>{
+   if(!ep.priorityImage)return
    imgById.set(ep.id,ep.priorityImage)
    if(ep.n&&ep.c){
+     const pc=stripSetCode(ep.c,ep.setCode)
      imgByNC.set(ep.t+'|'+normImgName(ep.n)+'|'+normImgKey(ep.c),ep.priorityImage)
+     if(pc)imgByNC.set(ep.t+'|'+normImgName(ep.n)+'|'+normImgKey(pc),ep.priorityImage)
      if(ep.setCode)imgByNC.set(ep.t+'|'+normImgName(ep.n)+'|'+normImgKey(ep.setCode+' '+ep.c),ep.priorityImage)
    }
    if(ep.n&&ep.r&&ep.r!=='未確認'&&!imgByNR.has(ep.t+'|'+normImgName(ep.n)+'|'+normImgKey(ep.r)))imgByNR.set(ep.t+'|'+normImgName(ep.n)+'|'+normImgKey(ep.r),ep.priorityImage)
  }
+ for(const ep of P)if(ep.y==='single')regImg(ep)
+ for(const ep of (window.CM_MASTER_EXTENSION||[]))regImg(ep)
  for(const p of P){
    p.__cdOrigImg=p.priorityImage||''
    if(!p.priorityImage){
      const pc=stripSetCode(p.c,p.setCode)
-     const byExact=imgById.get(p.id)||imgByNC.get(p.t+'|'+normImgName(p.n)+'|'+normImgKey(p.c))||(pc?imgByNC.get(p.t+'|'+normImgName(p.n)+'|'+normImgKey(pc)):'')
+     const codeFromN=(!pc&&(p.y==='psa'||p.y==='ars'))?(String(p.n||'').match(/(\d{1,4}\/[A-Za-z0-9\-]+)/)?.[1]||''):''
+     const nameClean=codeFromN?String(p.n||'').replace(codeFromN,'').replace(/\bPROMO\b/gi,''):p.n
+     const byExact=imgById.get(p.id)||imgByNC.get(p.t+'|'+normImgName(p.n)+'|'+normImgKey(p.c))||(pc?imgByNC.get(p.t+'|'+normImgName(p.n)+'|'+normImgKey(pc)):'')||(codeFromN?imgByNC.get(p.t+'|'+normImgName(nameClean)+'|'+normImgKey(codeFromN)):'')
      const noCode=!pc||/未確認|期/.test(pc)
      p.priorityImage=byExact||(noCode&&p.r&&p.r!=='未確認'?imgByNR.get(p.t+'|'+normImgName(p.n)+'|'+normImgKey(p.r)):'')||''
+     if(!p.__cdOrigImg&&p.priorityImage&&(p.y==='psa'||p.y==='ars'))p.__cdRawImg=true
    }
  }
  const master=P.concat((window.CM_MASTER_EXTENSION||[]).filter(p=>!ids.has(p.id)).map(p=>({...p,masterOnly:true,o:[]})))
