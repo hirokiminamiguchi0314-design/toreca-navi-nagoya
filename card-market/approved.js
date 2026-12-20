@@ -253,7 +253,8 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
    else if(sort==='price')list.sort((a,b)=>b.best.o[2]-a.best.o[2])
    else if(sort==='time')list.sort((a,b)=>time(b.best.o)-time(a.best.o))
    else if(sort==='name')list.sort((a,b)=>a.p.n.localeCompare(b.p.n,'ja'))
-   else list.sort((a,b)=>metric(b)-metric(a)||b.delta-a.delta||b.best.o[2]-a.best.o[2])
+   else if(sort==='profit')list.sort((a,b)=>metric(b)-metric(a)||b.delta-a.delta||b.best.o[2]-a.best.o[2])
+   else list.sort((a,b)=>recentFirst(a.p,b.p)||metric(b)-metric(a)||b.delta-a.delta||b.best.o[2]-a.best.o[2])
    const searchForm=`<form class="sSearch prSearch" role="search"><span class="sIco" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><input type="search" aria-label="検索" placeholder="カード名・番号で検索" value="${h(query)}"><button type="submit" class="sScan" aria-label="検索"><svg viewBox="0 0 24 24" width="21" height="21"><path d="M4 8V5.6C4 4.7 4.7 4 5.6 4H8M16 4h2.4c.9 0 1.6.7 1.6 1.6V8M20 16v2.4c0 .9-.7 1.6-1.6 1.6H16M8 20H5.6C4.7 20 4 19.3 4 18.4V16M7 12h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></form>`
    const hero=`<div class="black prHero" data-bg="PROFIT">`+
      `<div class="prHeroTop"><span class="prHeroIco">${dico.cards}</span><i class="prHeroBar" aria-hidden="true"></i><b class="prHeroT">仕入れ・売却の差益を自動で算出</b></div>`+
@@ -270,8 +271,8 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
      sel('sm','売却方法',[['','売却方法 すべて'],['bring','売却方法 店頭持込'],['mail','売却方法 郵送買取']])+
      sel('pcond','利益条件',[['','利益条件 すべて'],['pos','利益条件 黒字のみ'],['1000','利益条件 +¥1,000以上'],['5000','利益条件 +¥5,000以上'],['10000','利益条件 +¥10,000以上'],['rate50','利益条件 利益率+50%以上']])+
    `</div>`
-   const sortLabel=({rate:'利益率が高い順',price:'最高買取が高い順',time:'更新日時が新しい順',name:'商品名順'})[sort]||(basis==='total'?'想定総利益が高い順':'想定利益が高い順')
-   const sortSel=`<select class="prSortSel" data-key="sort" aria-label="並び順">${[['','想定利益順'],['rate','利益率順'],['price','最高買取順'],['time','更新順'],['name','商品名順']].map(([v,l])=>`<option value="${v}" ${sort===v?'selected':''}>${l}</option>`).join('')}</select>`
+   const sortLabel=({profit:(basis==='total'?'想定総利益が高い順':'想定利益が高い順'),rate:'利益率が高い順',price:'最高買取が高い順',time:'更新日時が新しい順',name:'商品名順'})[sort]||'発売日が新しい順'
+   const sortSel=`<select class="prSortSel" data-key="sort" aria-label="並び順">${[['','発売日順'],['profit','想定利益順'],['rate','利益率順'],['price','最高買取順'],['time','更新順'],['name','商品名順']].map(([v,l])=>`<option value="${v}" ${sort===v?'selected':''}>${l}</option>`).join('')}</select>`
    const basisChips=chips('basis',{'':'1枚あたり',total:'総利益'})
    const rankHead=`<div class="prRankHead"><div class="prRankT"><h2>差益候補ランキング<small>（${h(sortLabel)}）</small></h2>`+
      `<div class="prRankSub"><span class="drEn">PROFIT RANKING <i aria-hidden="true"></i></span>${sortSel}</div></div>`+
@@ -701,7 +702,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
    const dropdown=(key,opts)=>`<select aria-label="${opts[0][1]}" data-key="${key}">${opts.map(([v,k])=>`<option value="${h(v)}" ${get(key)===v?'selected':''}>${h(k)}</option>`).join('')}</select>`
    const region=dropdown('region',[['','全国'],['愛知','愛知'],['大阪','大阪'],['東京','東京'],['未確認','未確認']])
    const shops=dropdown('shop',[['','全店舗'],...SHOPS.map((s,i)=>[String(i),s[0]])])
-   const sort=dropdown('sort',[['','買取強化順'],['demand','需要順'],['price','最高確定買取価格順'],['up','値上がり順'],['down','値下がり順'],['time','更新順'],['name','商品名順'],['profit','利益順'],['release','発売日順']])
+   const sort=dropdown('sort',[['','発売日順'],['boost','買取強化順'],['demand','需要順'],['price','最高確定買取価格順'],['up','値上がり順'],['down','値下がり順'],['time','更新順'],['name','商品名順'],['profit','利益順'],['release','発売日順']])
    const form=`<form class="sSearch" role="search"><span class="sIco" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><input type="search" aria-label="検索" placeholder="カード名・番号で検索" value="${h(query)}"><button type="submit" class="sScan" aria-label="検索"><svg viewBox="0 0 24 24" width="21" height="21"><path d="M4 8V5.6C4 4.7 4.7 4 5.6 4H8M16 4h2.4c.9 0 1.6.7 1.6 1.6V8M20 16v2.4c0 .9-.7 1.6-1.6 1.6H16M8 20H5.6C4.7 20 4 19.3 4 18.4V16M7 12h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></form>`
    return form+`<div class="trio sTrio">${region}${shops}${sort}</div>`+chips('cap',{all:'すべて',100:'100円以下',500:'500円以下',1000:'1,000円以下',5000:'5,000円以下',owned:'手持ち'})
  }
@@ -1092,7 +1093,7 @@ const invLotPlanned=(inv,id)=>(inv.plans||[]).filter(pl=>pl.status==='active').r
    if(get('state')==='none')data=data.filter(x=>!x.valid.length&&!x.refs.length&&!x.other.length)
    if(get('state')==='unknown')data=data.filter(x=>x.other.some(v=>v.state!=='期限切れ'))
    if(get('state')==='expired')data=data.filter(x=>x.other.some(v=>v.state==='期限切れ'))
-   if(page===3)data=data.filter(x=>x.valid.length||x.refs.length).sort((a,b)=>(new Set(b.valid.map(o=>o[0])).size-new Set(a.valid.map(o=>o[0])).size)||(new Set(b.all.map(o=>o[0])).size-new Set(a.all.map(o=>o[0])).size)||((b.valid[0]?.[2]||b.refs[0]?.[2]||0)-(a.valid[0]?.[2]||a.refs[0]?.[2]||0)))
+   if(page===3)data=data.filter(x=>x.valid.length||x.refs.length).sort((a,b)=>(!get('sort')?recentFirst(a.p,b.p):0)||(new Set(b.valid.map(o=>o[0])).size-new Set(a.valid.map(o=>o[0])).size)||(new Set(b.all.map(o=>o[0])).size-new Set(a.all.map(o=>o[0])).size)||((b.valid[0]?.[2]||b.refs[0]?.[2]||0)-(a.valid[0]?.[2]||a.refs[0]?.[2]||0)))
    if(page===47)data=data.filter(x=>x.all.length).sort((a,b)=>b.valid.length-a.valid.length||b.refs.length-a.refs.length)
    if(page===46)return storeComparison(data,filters,shopMatches)
    const price=x=>(get('state')==='reference'?x.refs[0]:x.valid[0])?.[2]??-1
@@ -1133,7 +1134,8 @@ const invLotPlanned=(inv,id)=>(inv.plans||[]).filter(pl=>pl.status==='active').r
      const topPrice=x=>x.ss.validTop?x.ss.validTop[2]:(x.ss.top?x.ss.top[2]:-1)
      const boostScore=x=>(x.ss.isBoost?1e12:0)+x.ss.shops.length*1e9+((x.ss.delta||0)>0?5e8:0)+(x.ss.boostPost?1e7:0)-topPrice(x)
      const sk=get('sort')||''
-     if(sk===''||sk==='boost')data.sort((a,b)=>boostScore(b)-boostScore(a)||b.ss.newest-a.ss.newest||b.p.n.localeCompare(a.p.n,'ja'))
+     if(sk==='')data.sort((a,b)=>recentFirst(a.p,b.p)||boostScore(b)-boostScore(a)||b.ss.newest-a.ss.newest||b.p.n.localeCompare(a.p.n,'ja'))
+     else if(sk==='boost')data.sort((a,b)=>boostScore(b)-boostScore(a)||b.ss.newest-a.ss.newest||b.p.n.localeCompare(a.p.n,'ja'))
      else if(sk==='demand')data.sort((a,b)=>b.ss.shops.length-a.ss.shops.length||topPrice(b)-topPrice(a)||b.ss.newest-a.ss.newest)
      else if(sk==='price')data.sort((a,b)=>topPrice(b)-topPrice(a)||b.ss.newest-a.ss.newest)
      else if(sk==='up')data=data.filter(x=>x.ss.delta>0).sort((a,b)=>b.ss.delta-a.ss.delta)
@@ -1159,7 +1161,8 @@ const invLotPlanned=(inv,id)=>(inv.plans||[]).filter(pl=>pl.status==='active').r
      else if(sk==='cost')rows.sort((a,b)=>b.i.t.remainCost-a.i.t.remainCost)
      else if(sk==='rate')rows.sort((a,b)=>(b.i.gainRate??-1e12)-(a.i.gainRate??-1e12))
      else if(sk==='name')rows.sort((a,b)=>a.p.n.localeCompare(b.p.n,'ja'))
-     else rows.sort((a,b)=>{const ga=a.i.gainTotal,gb=b.i.gainTotal;if(ga==null&&gb!=null)return 1;if(gb==null&&ga!=null)return -1;if(ga!=null&&gb!=null&&gb!==ga)return gb-ga;return (b.i.evalUnit??-1)-(a.i.evalUnit??-1)||b.i.t.remain-a.i.t.remain})
+     else if(sk==='profit')rows.sort((a,b)=>{const ga=a.i.gainTotal,gb=b.i.gainTotal;if(ga==null&&gb!=null)return 1;if(gb==null&&ga!=null)return -1;if(ga!=null&&gb!=null&&gb!==ga)return gb-ga;return (b.i.evalUnit??-1)-(a.i.evalUnit??-1)||b.i.t.remain-a.i.t.remain})
+     else rows.sort((a,b)=>{const r=recentFirst(a.p,b.p);if(r)return r;const ga=a.i.gainTotal,gb=b.i.gainTotal;if(ga==null&&gb!=null)return 1;if(gb==null&&ga!=null)return -1;if(ga!=null&&gb!=null&&gb!==ga)return gb-ga;return (b.i.evalUnit??-1)-(a.i.evalUnit??-1)||b.i.t.remain-a.i.t.remain})
      const total=rows.length
      const pages=Math.max(1,Math.ceil(total/invPageSize))
      const cur=Math.min(pages,Math.max(1,Number(get('ip'))||1))
@@ -1191,10 +1194,11 @@ const invLotPlanned=(inv,id)=>(inv.plans||[]).filter(pl=>pl.status==='active').r
      const riseN=data.filter(riseCard).length
      const spikeN=data.filter(x=>riseCard(x)&&x.ss.prev>0&&x.ss.delta*100/x.ss.prev>=50).length
      const drStat=(label,value,unit,iconHtml,cls='')=>`<div class="drStat ${cls}"><div class="drStatTop">${iconHtml}<small>${label}</small></div><b>${value}<span>${unit}</span></b></div>`
-     const sortSel=`<select class="drSort" data-key="sort" aria-label="並び順">${[['','需要順'],['up','値上がり順'],['down','値下がり順'],['price','最高確定買取価格順'],['time','価格更新日時順'],['profit','利益順'],['name','商品名順']].map(([v,l])=>`<option value="${v}" ${get('sort')===v?'selected':''}>${l}</option>`).join('')}</select>`
+     const sortSel=`<select class="drSort" data-key="sort" aria-label="並び順">${[['','発売日順'],['demand','需要順'],['up','値上がり順'],['down','値下がり順'],['price','最高確定買取価格順'],['time','価格更新日時順'],['profit','利益順'],['name','商品名順']].map(([v,l])=>`<option value="${v}" ${get('sort')===v?'selected':''}>${l}</option>`).join('')}</select>`
+     const drSubLbl=({demand:'買取掲載数が多い順',up:'値上がり順',down:'値下がり順',price:'最高確定買取価格順',time:'価格更新日時順',profit:'利益順',name:'商品名順'})[get('sort')||'']||'発売日が新しい順'
      const banner=`<div class="black drBanner" data-bg="DEMAND"><div class="drBannerL"><div class="drBannerT">${dico.bars}<span>需要のあるカードを<br>自動検出</span></div><p class="drBannerSub">複数店舗の買取表から共通して<br>高値・強化されているカードを抽出</p></div><div class="drStats">${drStat('対象店舗',shopsN,'店舗',dico.store)}${drStat('抽出カード',data.length,'件',dico.cards)}${drStat('需要増加',(riseN>0?'+':'')+riseN,'件',dico.trend,'rise')}${drStat('高騰候補',spikeN,'件',dico.crown)}</div></div>`
      return banner+demandFilterRow()+
-       `<div class="drRankHead"><div><h2>需要ランキング<small>（買取掲載数が多い順）</small></h2><small class="drEn">DEMAND RANKING <i aria-hidden="true"></i></small></div>${sortSel}</div>`+
+       `<div class="drRankHead"><div><h2>需要ランキング<small>（${h(drSubLbl)}）</small></h2><small class="drEn">DEMAND RANKING <i aria-hidden="true"></i></small></div>${sortSel}</div>`+
        `<section class="drList">${data.slice(0,limit).map((x,i)=>drRow(x,i)).join('')||'<p class="empty">該当するカードがありません</p>'}</section>`+more(data.length)+
        note('需要順は買取掲載店舗数→最高確定買取価格の順。需要上昇は同一地域・同一方法の直近の以前の取得日の最高確定買取との比較、高騰候補は前回比+50%以上のカードです。最高買取は72時間以内の確定価格のみで、参考価格・未確認価格は集計対象外です。')+'<div class="spFoot">'+historyEntrance()+'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div></div>'
    }
@@ -5239,12 +5243,13 @@ function f7SortList(data,pg){
   const price=x=>(get('state')==='reference'?x.refs[0]:x.valid[0])?.[2]??-1
   if(['up','down'].includes(sk))return data.map(x=>({...x,m:movement(x.p,x.valid[0])})).filter(x=>x.m&&(sk==='up'?x.m.delta>0:x.m.delta<0)).sort((a,b)=>Math.abs(b.m.delta)-Math.abs(a.m.delta))
   if(pg===42&&!sk)data.sort((a,b)=>recentFirst(a.p,b.p))
-  if(pg===44&&(!sk||sk==='price'))data.sort((a,b)=>price(b)-price(a)||recentFirst(a.p,b.p))
+  if(pg===44&&!sk)data.sort((a,b)=>recentFirst(a.p,b.p)||price(b)-price(a))
   if(sk==='profit')data.sort((a,b)=>gain(b)-gain(a))
   if(sk==='price')data.sort((a,b)=>price(b)-price(a))
   if(sk==='time'){const newest=x=>Math.max(0,...x.valid.concat(x.refs).map(time));data.sort((a,b)=>newest(b)-newest(a))}
   if(sk==='name')data.sort((a,b)=>a.p.n.localeCompare(b.p.n,'ja'))
-  if(pg===57&&!sk&&query)data.sort((a,b)=>Number(b.p.n===query)-Number(a.p.n===query))
+  if(pg===57&&!sk)data.sort((a,b)=>(query?Number(b.p.n===query)-Number(a.p.n===query):0)||recentFirst(a.p,b.p))
+  if(pg===57&&sk==='match'&&query)data.sort((a,b)=>Number(b.p.n===query)-Number(a.p.n===query))
   return data
 }
 function f7Dest(p){
@@ -5303,7 +5308,7 @@ function f7Market(n){
   data.sort((a,b)=>Number(!!b.valid.length)-Number(!!a.valid.length)||Number(!!b.refs.length)-Number(!!a.refs.length)||Number(R3Prices.local(b.valid[0]||b.refs[0]))-Number(R3Prices.local(a.valid[0]||a.refs[0])))
   data=f7ApplyState(data)
   data=f7SortList(data,n)
-  const sorts=is44?{'':'価格順',price:'価格順',time:'更新順',up:'上昇順',down:'下落順',name:'商品名順'}:{'':'発売日順',price:'価格順',time:'更新順',up:'上昇順',down:'下落順',name:'商品名順',profit:'利益順'}
+  const sorts=is44?{'':'発売日順',price:'価格順',time:'更新順',up:'上昇順',down:'下落順',name:'商品名順'}:{'':'発売日順',price:'価格順',time:'更新順',up:'上昇順',down:'下落順',name:'商品名順',profit:'利益順'}
   const setPairs=[['','収録弾：すべて'],...[...new Set(master.map(setOf).filter(Boolean))].sort().map(s=>[s,s])]
   const regionPairs=[['','地域：全国'],['愛知','地域：愛知'],['大阪','地域：大阪'],['東京','地域：東京'],['未確認','地域：未確認']]
   let filters=`<div class="f7SearchWrap">${f7SearchForm(is44?'カード名・カード番号で検索':'商品名で検索')}</div>`+
@@ -5327,8 +5332,8 @@ function f7Market(n){
   const heading=is44?'PSA・ARS相場':'BOX相場一覧',en=is44?'GRADED MARKET':'BOX MARKET'
   const sk=get('sort')||''
   const sortLbl42={'':'発売日順・新着優先',price:'価格順',time:'更新順',up:'上昇順',down:'下落順',name:'商品名順',profit:'利益順'}
-  const sortLbl44={'':'価格順',price:'価格順',time:'更新順',up:'上昇順',down:'下落順',name:'商品名順',profit:'利益順'}
-  const right=`全${data.length}件・${(is44?sortLbl44:sortLbl42)[sk]||(is44?'価格順':'発売日順')}`
+  const sortLbl44={'':'発売日順',price:'価格順',time:'更新順',up:'上昇順',down:'下落順',name:'商品名順',profit:'利益順'}
+  const right=`全${data.length}件・${(is44?sortLbl44:sortLbl42)[sk]||'発売日順'}`
   let headMid='愛知優先'
   if(is44){
     const psa10=data.filter(x=>x.p.y==='psa'&&String(x.p.g)==='10'&&x.valid.length)
@@ -5500,7 +5505,7 @@ function f7ShopDetail(){
   if(!shop)return f7Note('店舗未照合')+f7Foot()
   const offersFor=p=>R3Prices.offers(p,{shop:String(sid)})
   const all=master.map(p=>({p,x:offersFor(p)})).filter(d=>d.x.all.length>0)
-  const listData=all.filter(d=>f7Match(d.p)).sort((a,b)=>b.x.valid.length-a.x.valid.length||b.x.refs.length-a.x.refs.length||Math.max(0,...b.x.valid.concat(b.x.refs).map(time))-Math.max(0,...a.x.valid.concat(a.x.refs).map(time)))
+  const listData=all.filter(d=>f7Match(d.p)).sort((a,b)=>recentFirst(a.p,b.p)||b.x.valid.length-a.x.valid.length||b.x.refs.length-a.x.refs.length||Math.max(0,...b.x.valid.concat(b.x.refs).map(time))-Math.max(0,...a.x.valid.concat(a.x.refs).map(time)))
   const validCnt=all.filter(d=>d.x.valid.length).length,refCnt=all.filter(d=>d.x.refs.length).length
   let rises=0,falls=0,latest=0
   for(const d of all){
@@ -5601,7 +5606,7 @@ function f7Radar(){
   let shown=changes
   if(get('direction'))shown=shown.filter(c=>Math.sign(c.d)===Number(get('direction')))
   const order=get('order')||''
-  shown.sort((a,b)=>order==='time'?time(b.o)-time(a.o):order==='rate'?Math.abs(b.pct)-Math.abs(a.pct):Math.abs(b.d)-Math.abs(a.d))
+  shown.sort((a,b)=>order==='time'?time(b.o)-time(a.o):order==='rate'?Math.abs(b.pct)-Math.abs(a.pct):order==='amount'?Math.abs(b.d)-Math.abs(a.d):recentFirst(a.p,b.p)||Math.abs(b.d)-Math.abs(a.d))
   f7HeadState[48]={mid:`▲${counts[0]} ▼${counts[1]}`}
   const setPairs=[['','収録弾：すべて'],...[...new Set(master.map(setOf).filter(Boolean))].sort().map(s=>[s,s])]
   const filters=f7SearchForm('商品名・カード番号で検索')+chips('t',{'':'全タイトル',...TITLES})+
@@ -5612,10 +5617,10 @@ function f7Radar(){
     chips('days',{'':'当日',7:'7日間',30:'30日間'})+
     chips('direction',{'':'すべて','1':'値上がり','-1':'値下がり','0':'変動なし'})+
     chips('priceRange',{'':'全価格帯',low:'〜¥5,000',mid:'¥5,000〜2万',high:'¥2万〜'})+
-    chips('order',{'':'変動金額順',rate:'変動率順',time:'更新順'})
+    chips('order',{'':'発売日順',amount:'変動金額順',rate:'変動率順',time:'更新順'})
   const stats=`<div class="f7StatGrid"><div class="f7Stat up"><b><i>▲</i>${counts[0]}件</b><small>値上がり</small></div><div class="f7Stat down"><b><i>▼</i>${counts[1]}件</b><small>値下がり</small></div><div class="f7Stat flat"><b>± ${counts[2]}件</b><small>変動なし</small></div></div>`
   const periodLabel=period===7?'7日間':period===30?'30日間':'当日'
-  const orderLabel=order==='rate'?'変動率順':order==='time'?'更新順':'変動金額順'
+  const orderLabel=order==='rate'?'変動率順':order==='time'?'更新順':order==='amount'?'変動金額順':'発売日順'
   const prevWord=period===7?'7日前':period===30?'30日前':'前日'
   const cards=shown.slice(0,limit).map(c=>{
     const {p,o,previous,x,d,pct}=c
@@ -5677,7 +5682,7 @@ function f7SearchResults(){
     chips('t',{'':'全タイトル',...TITLES})+
     chips('type',{'':'全種別',box:'BOX',carton:'カートン',pack:'バラパック',single:'シングル',psa:'PSA',ars:'ARS'})+
     `<div class="f7SelGrid">${f7Sel('set','収録弾：すべて',setPairs)}${f7Sel('cond','状態：すべて',condPairs)}${f7Sel('grade','鑑定会社・グレード：すべて',gradePairs)}${f7Sel('region','地域：すべて',regionPairs)}</div>`+
-    chips('sort',{'':'検索一致度順',price:get('state')==='reference'?'参考価格順':'最高確定買取価格順',time:'価格更新日時順',up:'上昇順',down:'下落順',name:'商品名順',profit:'利益順'})+
+    chips('sort',{'':'発売日順',match:'検索一致度順',price:get('state')==='reference'?'参考価格順':'最高確定買取価格順',time:'価格更新日時順',up:'上昇順',down:'下落順',name:'商品名順',profit:'利益順'})+
     chips('state',{'':'価格取得済み優先',all:'未取得も含む',confirmed:'確定価格あり',reference:'参考価格あり',unknown:'未確認・受付終了',expired:'期限切れ',none:'価格未取得'})
   const cards=data.slice(0,limit).map(x=>f7MarketCard(x,57)).join('')
   const note='最高買取は72時間以内の確定価格のみ、参考価格は分離します。結果なし・読み込み中・取得失敗はそれぞれ専用表示を出します。商品カードをタップすると該当詳細へ直接遷移し、戻る際はキーワード・絞り込み・並び替え・スクロール位置を保持します。検索履歴タップで再検索できます。'
