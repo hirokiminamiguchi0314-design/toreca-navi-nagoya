@@ -22,8 +22,19 @@ import job_x_patrol as jx  # noqa: E402
 
 def build_master(repo=None):
     m = cs.Master.load(repo)
-    feed, _ = cs.load_feed(repo)
-    m.set_feed_counts(collections.Counter(r["product"] for r in feed["prices"]))
+    # ユニットテストは日々の prices-latest.js 変動に左右されないよう固定実績を使う
+    m.set_feed_counts(collections.Counter({
+        "product_b7da2e2890cc734eb5a5": 10,  # トウコ
+        "product_d2b8b17aacb56ca87ca1": 10,  # タケシのスカウト
+        "product_13becfc22a4427557ec2": 10,  # ワンダーパッチ
+        "product_9a94737616fbe3150fc9": 10,  # ミュウex 347/190
+        "product_c4df414c32f6823bb4c5": 10,  # ミュウex 205/165
+        "product_1171c85d8e32bfb25111": 10,  # サーナイトex 101/078
+        "product_eb443be1f8504a0f56f9": 10,  # ピカチュウex 234/193
+        "product_f7c1d7e048034a01e77d": 10,  # メガルカリオZex 114/078
+        "product_f36ef6e103daa24542c6": 10,  # ポケパッド
+        "product_e1a3ebc23a89d948618a": 10,  # ハイパーボール
+    }))
     return m
 
 
