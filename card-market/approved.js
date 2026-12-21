@@ -7040,10 +7040,10 @@ async function shDeleteSale(){
    return ch
  }
  const alertChecked=o=>{const c=Date.parse(meta36(o)?.checkedAt||'');return Number.isFinite(c)?c:time(o)}
- const alertPrev=(p,o)=>historyFor(p,o,3,false)
+ const alertPrev=(p,o)=>historyFor(p,o,3,true)
  function alertMoves(){
    if(alertMovesCache)return alertMovesCache
-   const now=Date.now(),rows=[]
+   const now=Date.now(),raw=[]
    for(const p of P){
      let x;try{x=R3Prices.offers(p)}catch{continue}
      if(!x.valid.length)continue
@@ -7054,10 +7054,23 @@ async function shDeleteSale(){
        if(!prev||time(prev)>=t)continue
        const d=o[2]-prev[2]
        if(!d)continue
-       if(prev[0]!==o[0]&&(o[2]>prev[2]*5||prev[2]>o[2]*5))continue
+       if(prev[0]!==o[0])continue
        const day=jstDay(t)
-       rows.push({key:'m|'+p.id+'|'+o[0]+'|'+o[2]+'|'+day,dedupe:p.id+'|'+o[0]+'|'+o[2]+'|'+day,type:d>0?'up':'down',p,o,prev,delta:d,stamp:t,checked:alertChecked(o),isRule:false})
+       raw.push({key:'m|'+p.id+'|'+o[0]+'|'+o[2]+'|'+day,dedupe:p.id+'|'+o[0]+'|'+o[2]+'|'+day,type:d>0?'up':'down',p,o,prev,delta:d,stamp:t,checked:alertChecked(o),isRule:false,others:0})
      }
+   }
+   const groups=new Map()
+   for(const r of raw){const g=groups.get(r.p.id);if(g)g.push(r);else groups.set(r.p.id,[r])}
+   const rows=[]
+   for(const g of groups.values()){
+     let rep=g[0]
+     for(let i=1;i<g.length;i++){
+       const r=g[i]
+       const better=r.stamp!==rep.stamp?r.stamp-rep.stamp:(Number(R3Prices.local(r.o))-Number(R3Prices.local(rep.o)))||(Math.abs(r.delta)-Math.abs(rep.delta))
+       if(better>0)rep=r
+     }
+     rep.others=Math.max(0,new Set(g.map(r=>r.o[0])).size-1)
+     rows.push(rep)
    }
    rows.sort((a,b)=>recentFirst(a.p,b.p)||Number(R3Prices.local(b.o))-Number(R3Prices.local(a.o))||Math.abs(b.delta)-Math.abs(a.delta)||b.stamp-a.stamp)
    alertMovesCache=rows
@@ -7082,7 +7095,7 @@ async function shDeleteSale(){
  }
  function alertData(){
    if(alertCache)return alertCache
-   const s=alertLoad(),moves=alertMoves(),seen=new Set(),notifications=[],ruleStates=new Map()
+   const s=alertLoad(),moves=alertMoves(),seen=new Set(),seenProducts=new Set(),notifications=[],ruleStates=new Map()
    for(const r of s.rules){
      const ev=alertRuleEval(r)
      ruleStates.set(r.id,ev)
@@ -7091,11 +7104,13 @@ async function shDeleteSale(){
      const key='r|'+r.id+'|'+o[0]+'|'+o[2]+'|'+day,dedupe=p.id+'|'+o[0]+'|'+o[2]+'|'+day
      if(seen.has(dedupe))continue
      seen.add(dedupe)
+     seenProducts.add(p.id)
      notifications.push({key,dedupe,type:r.kind==='above'||r.kind==='below'?'hit':r.kind==='rise'?'up':'down',p,o,prev,delta,stamp:time(o),checked:alertChecked(o),isRule:true,rule:r})
    }
    for(const m of moves){
-     if(seen.has(m.dedupe))continue
+     if(seen.has(m.dedupe)||seenProducts.has(m.p.id))continue
      seen.add(m.dedupe)
+     seenProducts.add(m.p.id)
      notifications.push(m)
    }
    notifications.sort((a,b)=>Number(b.isRule)-Number(a.isRule)||recentFirst(a.p,b.p)||(a.isRule?Math.abs(b.delta||0)-Math.abs(a.delta||0):Number(R3Prices.local(b.o))-Number(R3Prices.local(a.o))||Math.abs(b.delta||0)-Math.abs(a.delta||0)||b.stamp-a.stamp))
@@ -7133,7 +7148,7 @@ async function shDeleteSale(){
    return `<a class="alRow${n.read?' is-read':''}" href="${h(alertDest(p))}" data-akey="${h(n.key)}">`+
      `<span class="alImg">${alertImgHTML(p)}</span>`+
      `<span class="alInfo">`+
-       `<span class="alPills">${n.read?'':'<i class="alDot" aria-label="未読"></i>'}<span class="alType ${n.type}">${alertTypeLabel(n.type)}</span><span class="alConf">確定価格</span></span>`+
+       `<span class="alPills">${n.read?'':'<i class="alDot" aria-label="未読"></i>'}<span class="alType ${n.type}">${alertTypeLabel(n.type)}</span><span class="alConf">確定価格</span>${n.others>0?`<span class="alOthers" title="同じカードで他 ${n.others} 店舗も価格が変動">他${n.others}店で変動</span>`:''}</span>`+
        `<span class="alNameLine"><b class="alName">${h(p.n)}</b>${rar?`<span class="alRar">${h(rar)}</span>`:''}</span>`+
        (cat?`<small class="alCat">${h(cat)}</small>`:'')+
        `<span class="alShop" title="${h((SHOPS[o[0]]?.[0]||'')+' '+area(o)+' '+(['店頭','郵送','店頭・郵送'][o[1]]||'方法未確認'))}">${shopLabel(o)}</span>`+
@@ -7148,7 +7163,7 @@ async function shDeleteSale(){
    return chips('afilter',{'':'すべて',unread:'未読 '+c.unread,up:'価格上昇',down:'価格下落',hit:'目標到達'})
  }
  function alertNoticeCard(){
-   return `<div class="alNote"><b><span aria-hidden="true">ⓘ</span> 誤通知防止</b>　通知は確定価格・72時間以内の価格のみ。参考価格・未確認・古い価格では通知しません。同一条件の重複通知も防止します。PRICE RADAR／差益レーダーと連携します。</div>`
+   return `<div class="alNote"><b><span aria-hidden="true">ⓘ</span> 誤通知防止</b>　通知は確定価格・72時間以内の価格のみ。参考価格・未確認・古い価格では通知しません。前回比は同じ店舗の確定価格とのみ比較し、同じカードは1行にまとめて表示します（他店の変動は「他〇店で変動」）。PRICE RADAR／差益レーダーと連携します。</div>`
  }
  function alertFormHTML(data){
    const sel=get('product'),p=sel?byId.get(sel):null
@@ -7232,7 +7247,7 @@ async function shDeleteSale(){
    if(filter==='unread')list=list.filter(n=>!n.read)
    else if(['up','down','hit'].includes(filter))list=list.filter(n=>n.type===filter)
    const head=alertSec(1,isToday?'本日の通知':'最新の通知',isToday?'TODAY':'LATEST',`<span class="alDate">${h(dateLabel)}</span>`+(c.unread?`<button type="button" class="alReadAll" data-alert-readall>すべて既読</button>`:''))
-   const listHtml=list.length?`<div class="alList">${list.slice(0,limit).map(alertRowHTML).join('')}</div>`+(list.length>limit?`<div class="alMore">${more(list.length)}</div>`:`<div class="alMore">${more(list.length)}</div>`):`<div class="alList"><p class="alEmpty">${filter?'該当する通知がありません':'通知はありません'}</p></div>`
+   const listHtml=list.length?`<div class="alList">${list.slice(0,limit).map(alertRowHTML).join('')}</div>`+(list.length>limit?`<div class="alMore">${more(list.length)}</div>`:`<div class="alMore">${more(list.length)}</div>`):`<div class="alList"><p class="alEmpty">${filter?'該当する通知がありません':'通知はありません<small class="alEmptySub">同一店舗の前回価格と比較できる変動はまだありません。自動巡回で同じ店舗の価格履歴がたまり次第、ここに表示されます。</small>'}</p></div>`
    const topProduct=(list[0]||data.notifications[0]||{}).p
    const acts=`<div class="alActions"><a class="alActBtn" href="${h(topProduct?alertDest(topProduct):route(2,{}))}">商品詳細を見る</a><a class="alActBtn" href="${h(route(46,{}))}">店舗比較を見る</a></div>`
    const foot=`<div class="alFoot"><div id="syncInfo" role="status">${h(scopeInfo())}</div></div>`

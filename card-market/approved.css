@@ -389,6 +389,7 @@ header.alHero:before{content:attr(data-bg);position:absolute;font:bold 92px sans
 .alType.hit,.alType.up{background:#e2f5e7;color:#0f7a3d}
 .alType.down{background:#fdf0d5;color:#a16207}
 .alConf{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:9.5px;font-weight:800;line-height:1.45;white-space:nowrap;background:linear-gradient(125deg,#8b5cf6,#5b21b6);color:#fff}
+.alOthers{display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;font-size:9.5px;font-weight:800;line-height:1.45;white-space:nowrap;background:#f1ead8;color:#6d6455;border:1px solid #e2d5b8}
 .alNameLine{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
 .alName{font-size:14px;font-weight:800;line-height:1.3;color:#14111b;overflow-wrap:anywhere}
 .alRar{display:inline-flex;align-items:center;padding:1px 6px;border-radius:5px;background:#14111b;color:#fff;font-size:9px;font-weight:800;line-height:1.5;white-space:nowrap}
@@ -404,6 +405,7 @@ header.alHero:before{content:attr(data-bg);position:absolute;font:bold 92px sans
 .alRow.is-read .alName{color:#4d4433}
 .alRow.is-read .alPrice{color:#3f3a33}
 .alEmpty{padding:22px 0;text-align:center;color:#77694f;font-size:12px;margin:0}
+.alEmptySub{display:block;margin-top:6px;font-size:10.5px;line-height:1.65;color:#8a8071;text-align:center;padding:0 6px}
 .alMore{margin:8px 0 4px}
 .alActions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0 10px}
 .alActBtn{display:flex;align-items:center;justify-content:center;min-height:46px;border:1.5px solid #7c3aed;border-radius:12px;background:#fffdf8;color:#5b21b6;font-size:13px;font-weight:800;text-decoration:none;letter-spacing:.01em}
