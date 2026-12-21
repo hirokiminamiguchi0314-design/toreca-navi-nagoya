@@ -1,6 +1,6 @@
 #!/bin/bash
 # CARD MARKET Mac patrol — 共通ランナー
-# 使い方:  ~/bin/cm-patrol box|single|x|aichi|all|status|test|logs [--dry-run など]
+# 使い方:  ~/bin/cm-patrol box|single|x|aichi|lottery|all|status|test|logs [--dry-run など]
 set -u
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -60,11 +60,15 @@ case "$cmd" in
   aichi)
     run_py x_aichi job_x_patrol.py --targets x_targets_aichi.json "$@"
     ;;
+  lottery)
+    run_py lottery job_lottery.py "$@"
+    ;;
   all)
     run_py box job_web_box.py "$@"
     run_py single job_web_single.py "$@"
     run_py x_osu job_x_patrol.py --targets x_targets.json "$@"
     run_py x_aichi job_x_patrol.py --targets x_targets_aichi.json "$@"
+    run_py lottery job_lottery.py "$@"
     ;;
   test)
     ( cd "$SCRIPT_DIR" && "$PY" test_x_match.py && "$PY" common_sync.py info --repo "$REPO_DIR" )
@@ -79,7 +83,7 @@ case "$cmd" in
     "$PY" - "$STATE" <<'PYEOF'
 import json, sys, pathlib
 state = pathlib.Path(sys.argv[1])
-for name in ["last_box.json", "last_single.json", "last_x_osu.json", "last_x_aichi.json"]:
+for name in ["last_box.json", "last_single.json", "last_x_osu.json", "last_x_aichi.json", "last_lottery.json"]:
     p = state / name
     if not p.exists():
         print(f"{name}: まだ実行なし")
@@ -121,7 +125,8 @@ CARD MARKET Mac patrol — 使い方
   cm-patrol single         ② シングル（公式Web：晴れる屋2/AMTAF/シンソク/遊々亭）
   cm-patrol x              ③ 大須組X投稿（テキスト＋OCR）
   cm-patrol aichi          ④ 大須以外の愛知X投稿（テキスト＋OCR）
-  cm-patrol all            ①〜④を順番に実行
+  cm-patrol lottery        ⑤ 抽選・予約情報（公式URLのみ・受付中/開始前を締切順）
+  cm-patrol all            ①〜⑤を順番に実行
   cm-patrol status         最後の実行結果とlaunchd登録状況
   cm-patrol logs [行数]     ログ表示
   cm-patrol test           ユニットテストとマスター確認

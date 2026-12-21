@@ -1,7 +1,7 @@
-# CARD MARKET Mac自動巡回パック（4本立て）
+# CARD MARKET Mac自動巡回パック（5本立て）
 
-MacBookで公式サイト・X投稿の買取価格を取得し、CARD MARKET本番の
-`card-market/prices-latest.js` を安全にマージ更新して GitHub（`main`）へ push する自動巡回パックです。
+MacBookで公式サイト・X投稿の買取価格と抽選・予約情報を取得し、CARD MARKET本番の
+`card-market/prices-latest.js` / `card-market/reservation-feed.js` を安全にマージ更新して GitHub（`main`）へ push する自動巡回パックです。
 Node.js やブラウザ操作は不要で、**Python 3.9以上（標準ライブラリのみ）** と macOS標準の `swift`（OCR用）だけで動きます。
 
 ## 1行セットアップ（コピペ用）
@@ -18,13 +18,13 @@ curl -fsSL https://raw.githubusercontent.com/hirokiminamiguchi0314-design/toreca
 - GitHubへの書き込み認証を確認（`gh auth` か macOSキーチェーン。未認証なら日本語で案内）
 - Python仮想環境 `~/card-market-patrol/.venv` を作成（追加パッケージなし）
 - `~/bin/cm-patrol` ショートカットを作成
-- `launchd` に4本の自動実行を登録（下記スケジュール）
+- `launchd` に5本の自動実行を登録（下記スケジュール）
 - 動作テスト（Xテキスト抽出＋DB突合のユニットテスト）を実行
 
 > このリポジトリは **public** です（`raw.githubusercontent.com` から直接ダウンロードできます）。
 > パスワード・トークンなどの秘密情報はこのパック内には保存しません。
 
-## 4本立て構成とスケジュール（日本時間）
+## 5本立て構成とスケジュール（日本時間）
 
 | # | ジョブ | コマンド | 内容 | 自動実行（毎日） |
 |---|---|---|---|---|
@@ -32,8 +32,16 @@ curl -fsSL https://raw.githubusercontent.com/hirokiminamiguchi0314-design/toreca
 | ② | シングルWeb（重め） | `cm-patrol single` | 晴れる屋2 大須店（シングル）、AMTAF（シングル全ページ）、シンソク（シングルAPI）、遊々亭（取得できる環境のみ） | 10:05, 12:05, 15:05, 18:05 |
 | ③ | 大須X（テキスト＋OCR） | `cm-patrol x` | 大須・名駅など（買取サムライ、GIRAFULL、トレカキャンプ、トレカマスター、プレイズ、トップカード、Wonder Liz、らいおん、買取番長、トレカリミテッド、竜星の嵐、トレカチャンピオン、KoDuckYa、買取ひよこ 等） | 12:15, 14:15, 16:15, 19:15 |
 | ④ | 愛知その他X（テキスト＋OCR） | `cm-patrol aichi` | 大須以外の愛知県内（カードラボ名駅9F・豊橋、宝島師勝・長久手、バズーカ豊田・名古屋、プレイズ安城/ららぽーと安城、お宝創庫 大府/豊田/西尾/半田/安城/知立/刈谷/中村/鳴海/みなと/堀田、三洋堂トレカ館 新開橋/清洲/鳥居松/愛知東郷/梅坪/乙川 等） | 12:35, 14:35, 16:35, 19:35 |
+| ⑤ | 抽選・予約情報 | `cm-patrol lottery` | ポケカ（全国オンライン＋愛知/東海の店頭）、ワンピース（全国オンライン）の受付中・開始前を締切順で `card-market/reservation-feed.js` へ反映 | 07:30, 12:30, 18:30, 22:00 |
 
 ③は大須の爆速反映を邪魔しないよう、①の直後ではなく少し後の時間帯に走ります。④は③のさらに後に追いかけます。
+
+### ⑤ 抽選・予約情報のルール
+
+- 抽選まとめページを「発見の索引」としてだけ使い、**保存する `url` は店舗・公式側のみ**（公式通販、LivePocket、公式Xの告知、Googleフォーム、公式会員サイト 等）。まとめサイトのURL・サイト名・紹介/要約文は保存しません（`assert_safe` で自動検査し、混入時は書き込みを中止）。
+- 保存するのは客観事実のみ：商品名・店舗名・受付開始/締切日時・当選発表日・購入/受取期間・定価・受付区分（`lottery`/`reserve`）・対象エリア（愛知/東海/全国）・条件タグ。
+- 対象は「受付中・開始前」のみ。全国オンライン（配送可）と愛知・東海の店頭抽選を残し、他県の遠方店頭限定は載せません。
+- 出力は `window.cmReservationFeed=[...];` 形式で、`approved.js` の `cm=32`〜`40`（抽選・予約情報／詳細／カレンダー）と互換です。
 
 - 対象Xアカウントは `x_targets.json`（③）と `x_targets_aichi.json`（④）で管理しています。
 - `launchd` はMacがスリープ中・電源OFF・ログアウト中の時刻には動きません（起きたあと最初の機会に実行）。
@@ -47,7 +55,8 @@ cm-patrol box                # ① を本番へ反映（pull --rebase → マー
 cm-patrol single             # ②
 cm-patrol x                  # ③ 大須
 cm-patrol aichi              # ④ 愛知その他
-cm-patrol all                # ①〜④を順に実行
+cm-patrol lottery            # ⑤ 抽選・予約情報
+cm-patrol all                # ①〜⑤を順に実行
 cm-patrol status             # 最後の実行結果と launchd 登録状況
 cm-patrol logs 50            # ログ表示
 cm-patrol test               # ユニットテスト＋マスター件数確認
@@ -77,6 +86,9 @@ cm-patrol test               # ユニットテスト＋マスター件数確認
   カード名/型番＋価格が確実に特定できたものだけ反映（低信頼・曖昧なものはスキップして記録）。
   X投稿は追記・更新型マージ（同じ商品×店舗×条件は新しい投稿で置き換え、古い投稿では上書きしない）。
   Xの取得手段が使えない環境では何も書き換えずに安全終了します（①②には影響しません）。
+- **⑤ `job_lottery.py`**：抽選まとめページ（`chusen-master.com/lotteries.html`、`tcg-chusen.com/pokeka/online/`、`tcg-chusen.com/onepiece/online/`）から受付中・開始前の抽選を取得し、
+  公式URL・客観事実だけを抽出して重複排除。`common_sync.state_lock` のロック内で `git pull --rebase origin main` → `card-market/reservation-feed.js` 更新 → `git commit` → `git push origin main`。
+  まとめサイトのURL・サイト名・要約文が1件でも混入すれば書き込みを中止します。取得元が全部失敗したときも本番は書き換えません。
 
 ### X投稿の取得方法（環境による）
 
@@ -97,6 +109,7 @@ mac-patrol/
   amtaf.py              AMTAF取得・解析・突合の共通部品
   job_web_box.py        ① BOX・PSA（公式Web）
   job_web_single.py     ② シングル（公式Web）
+  job_lottery.py        ⑤ 抽選・予約情報（公式URLのみ）
   job_x_patrol.py       ③④ X（テキスト＋OCR）
   ocr_vision.swift      macOS Vision OCRヘルパー
   x_targets.json        ③ 大須・名駅などのXアカウント
@@ -113,7 +126,7 @@ mac-patrol/
 - 仮想環境：`~/card-market-patrol/.venv`
 - 状態・キャッシュ：`~/card-market-patrol/state/`（`last_*.json`, `amtaf_cache.json`, `amtaf_pages/`, `x_img/`, `x_ocr/`）
 - ログ：`~/card-market-patrol/logs/`
-- launchd：`~/Library/LaunchAgents/com.cardmarket.patrol.{box,single,x.osu,x.aichi}.plist`
+- launchd：`~/Library/LaunchAgents/com.cardmarket.patrol.{box,single,x.osu,x.aichi,lottery}.plist`
 
 ## 止め方・入れ直し方
 
@@ -123,6 +136,7 @@ launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.cardmarket.patrol.box.
 launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.cardmarket.patrol.single.plist
 launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.cardmarket.patrol.x.osu.plist
 launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.cardmarket.patrol.x.aichi.plist
+launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.cardmarket.patrol.lottery.plist
 ```
 
 もう一度1行セットアップを実行すれば、最新版に更新して登録し直せます。
@@ -134,4 +148,5 @@ python3 test_x_match.py        # 27項目のユニットテスト（ネットワ
 python3 common_sync.py info    # マスター読込件数
 python3 job_web_box.py --dry-run
 python3 job_web_single.py --dry-run
+python3 job_lottery.py --dry-run
 ```
