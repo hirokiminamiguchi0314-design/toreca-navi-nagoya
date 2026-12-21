@@ -1628,7 +1628,10 @@ function detail(){
  function scopeInfo(){
    return (scoped&&![1,16,18,19,21].includes(page)?(get('region')||'全国')+' ／ '+({bring:'店頭',mail:'郵送',unknown:'方法未確認'}[get('method')]||'全方法')+'　':'')+R3Prices.info()
  }
- function render(){
+ function ltEnhanceSearch(html){
+  return String(html).replace(/<input\b[^>]*\btype="search"[^>]*>/g,tag=>/enterkeyhint=/.test(tag)?tag:tag.replace(/>$/,' enterkeyhint="search" inputmode="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">'))
+}
+function render(){
    const alertMode=page===49&&!pick&&!archiveMode
    const profitList=page===5&&!archiveMode
    const profitView=page===6&&!!pick&&!archiveMode
@@ -1652,7 +1655,7 @@ function detail(){
    const header=alertMode?alertHeader():sellMode?sellHead(page):shMode?shHead(page):msMode?msHead(page):ltMode?ltHead(page):stMode?stHead(page):f7Mode?f7Head(page):compact?(page===3&&!archiveMode?demandRadarHeader(name,en):profitList?profitRadarHeader(name,en):profitView?profitDetailHeader(name,en):invList?invListHeader():invView?invDetailHeader():bulkMode?bkHeader():cdTop?cdHeader('top'):cdSet?cdHeader('set'):cdDetail?cdHeader('detail'):page===2||page===3?pageHeader(name,en):`<header class="light"><div class="flex"><button id="back">‹</button><div class="grow"><h1>${h(page===2&&title?TITLES[title]+' ｜ '+name:name)}</h1><strong>${en}</strong></div>${link(route(1),'⌂')}</div></header>`):`<header data-bg="${en}">${brand}<br><div class="flex"><div class="grow"><h1>${name}</h1><strong>${en}</strong><small>${h(query||TITLES[title]||'全タイトル')}　${h((get('region')||'全国')+' ／ '+({bring:'店頭',mail:'郵送',unknown:'方法未確認'}[get('method')]||'全方法'))}</small></div><div class="side"><small>GLOBAL</small>${page>=56?'検索':page>=51||page===7||page===8?'在庫':page===50||page>=15&&page<=28?'売却':page>=32&&page<=40?'抽選':page===46||page===47?'比較':page===44||page===45?'鑑定':'相場'}</div></div></header>`
    const detailView=!archiveMode&&!!product&&[2,4,43,45].includes(page)
    const movedMeta=((page===2||page===3||page===5)&&!archiveMode)||profitView||detailView||alertMode||invList||invView||bulkMode||cdMode||sellMode||shMode||msMode||ltMode||stMode||f7Mode
-   app.innerHTML=side+'<main class="'+(page===1?'home':compact?'compact':'')+(page===2||page===3?' spage':'')+(page===3&&!archiveMode?' drpage':'')+(profitList?' prpage':'')+(profitView?' pdpage':'')+(invList?' invpage':'')+(invView?' invdpage':'')+(bulkMode?' bkpage':'')+(cdMode?' cdpage':'')+(sellMode||shMode||msMode||stMode?' sdpage':'')+(msMode?' mspage':'')+(shMode?' shpage':'')+(ltMode?' ltpage':'')+(stMode?' stpage':'')+(f7Mode?' sdpage f7page':'')+(detailView?' dpage':'')+(alertMode?' alpage':'')+'">'+(page===1?'':header)+stepNav()+(movedMeta?'':'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div>'+historyEntrance())+body+'</main>'+bottom
+   app.innerHTML=ltEnhanceSearch(side+'<main class="'+(page===1?'home':compact?'compact':'')+(page===2||page===3?' spage':'')+(page===3&&!archiveMode?' drpage':'')+(profitList?' prpage':'')+(profitView?' pdpage':'')+(invList?' invpage':'')+(invView?' invdpage':'')+(bulkMode?' bkpage':'')+(cdMode?' cdpage':'')+(sellMode||shMode||msMode||stMode?' sdpage':'')+(msMode?' mspage':'')+(shMode?' shpage':'')+(ltMode?' ltpage':'')+(stMode?' stpage':'')+(f7Mode?' sdpage f7page':'')+(detailView?' dpage':'')+(alertMode?' alpage':'')+'">'+(page===1?'':header)+stepNav()+(movedMeta?'':'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div>'+historyEntrance())+body+'</main>'+bottom)
    updateHints()
  }
  function change(k,v){
@@ -4304,7 +4307,7 @@ function ltTopPage(){
     unknown:base.filter(f=>ltFeedStatus(f)==='未確認').length
   }
   const regions=[...new Set(feed.map(ltFeedRegion).filter(Boolean))]
-  const search=`<form class="ltSearchForm" role="search"><span class="ltSIco">${sdIco.search}</span><input type="search" name="q" aria-label="商品名・店舗名で検索" placeholder="商品名・店舗名で検索" value="${h(query)}"><button type="submit">検索</button></form>`
+  const search=ltSearchBox('商品名・店舗名で検索')
   const regionChips=regions.length?`<div class="ltChipsRow">${chips('region',{'':'地域：すべて',...Object.fromEntries(regions.map(x=>[x,x]))})}</div>`:''
   const storeSel=`<div class="ltSelectRow">${select('store','店舗',feed.map(f=>f.store).filter(Boolean))}</div>`
   const band=`<div class="ltBand" data-bg="LOTTERY"><div class="ltBandGrid"><div><small>抽選受付中</small><b>${cnt.lottery}件</b></div><div><small>予約受付中</small><b>${cnt.reserve}件</b></div><div><small>開始前</small><b>${cnt.before}件</b></div><div><small>締切間近</small><b class="soon">${cnt.soon}件</b></div></div>${cnt.unknown?`<p class="ltBandSub">受付状況未確認 ${cnt.unknown}件を含みます</p>`:''}</div>`
@@ -4421,29 +4424,196 @@ function ltMyPage(){
 function ltMethodButtons(sel){
   return `<div class="ltMethRow" role="group" aria-label="予約方法">${['店頭予約','電話予約','オンライン予約','抽選応募','その他'].map(m=>`<button type="button" class="ltMethChip${m===sel?' on':''}" data-ltmethod="${h(m)}" aria-pressed="${m===sel}">${h(m)}</button>`).join('')}</div>`
 }
+/* ---- lottery/reservation feed → cm=35 auto-fill helpers ---- */
+const ltDateTokens=v=>{
+  const s=String(v??'').normalize('NFKC')
+  const out=[],today=todayISO(),cur=Number(today.slice(0,4)),lim=Date.parse(today+'T00:00:00Z')-180*86400000
+  const re=/(\d{4})\s*[-\/.年]\s*(\d{1,2})\s*[-\/.月]\s*(\d{1,2})\s*日?|(\d{1,2})\s*[\/月]\s*(\d{1,2})\s*日?/g
+  let m
+  while((m=re.exec(s))){
+    let y,mo,da
+    if(m[1]){y=Number(m[1]);mo=Number(m[2]);da=Number(m[3])}
+    else{y=cur;mo=Number(m[4]);da=Number(m[5])}
+    if(!(mo>=1&&mo<=12&&da>=1&&da<=31))continue
+    if(!m[1]){const t=Date.UTC(y,mo-1,da);if(t<lim)y+=1}
+    const d=new Date(Date.UTC(y,mo-1,da))
+    if(d.getUTCMonth()!==mo-1||d.getUTCDate()!==da)continue
+    out.push(y+'-'+String(mo).padStart(2,'0')+'-'+String(da).padStart(2,'0'))
+  }
+  return out
+}
+const ltDateFirst=v=>{const a=ltDateTokens(v);return a.length?a[0]:''}
+const ltDateLast=v=>{const a=ltDateTokens(v);return a.length?a[a.length-1]:''}
+const ltFeedAreaOf=f=>{const r=String(ltFeedRegion(f)||'');if(r==='愛知')return '愛知';if(/大阪|関西/.test(r))return '大阪';if(/東京|関東/.test(r))return '東京';return 'その他'}
+const ltFeedMethodOf=f=>{
+  if(ltFeedKind(f)==='lottery')return '抽選応募'
+  const s=String(f.methodLabel||f.method||'')
+  if(/抽選|応募|くじ/.test(s))return '抽選応募'
+  if(/電話/.test(s))return '電話予約'
+  if(/web|オンライン|ネット|通販|公式|アプリ|base|楽天/i.test(s))return 'オンライン予約'
+  if(/店頭|店舗/.test(s))return '店頭予約'
+  return 'その他'
+}
+const ltFeedUnit=f=>{
+  if(!f)return null
+  const raw=f.price??f.salePrice
+  let n=typeof raw==='number'?raw:Number(String(raw??'').replace(/[^\d]/g,''))
+  if(!Number.isSafeInteger(n)||n<=0){const m=String(f.name||'').normalize('NFKC').match(/(\d[\d,]*)\s*円/);n=m?Number(m[1].replace(/,/g,'')):null}
+  return Number.isSafeInteger(n)&&n>0?n:null
+}
+const ltNorm=s=>String(s||'').normalize('NFKC').toLowerCase()
+const ltNoSpace=s=>ltNorm(s).replace(/[\s　・\-–—/／()（）【】\[\]「」『』、,。.!！?？+＋×*※〜~]/g,'')
+const LT_MATCH_GENERIC=new Set(['one','piece','box','card','game','the','and','pack','set','vol','edition','version','pokemon','yu','gi','oh','union','arena','dragon','ball','collection','vmax','vstar','ex','カードゲーム','ポケモンカードゲーム','ワンピースカードゲーム','拡張パック','ブースターパック','エクストラブースター','強化拡張パック','ハイクラスパック','構築デッキ','プレミアム','カード','パック','ボックス','セット','販売','抽選','限定','記念','予約','受付','バージョン'])
+function ltFeedMatchScore(f,p){
+  if(!f||!p)return 0
+  if(f.product&&f.product===p.id)return 100
+  if(f.title&&f.title!==p.t)return 0
+  const nf=String(f.name||'').normalize('NFKC'),fn=ltNoSpace(nf)
+  let sc=0
+  const codes=new Set()
+  for(const m of nf.matchAll(/【\s*([A-Za-z]{1,4}-?\d{1,3})\s*】/g))codes.add(m[1].toUpperCase())
+  for(const m of nf.matchAll(/\b(OP-\d{2}|EB-\d{2}|PRB-\d{2}|SB-?\d{2}|FB\d{2})\b/g))codes.add(m[1].toUpperCase())
+  const pc=String(p.c||'').trim().toUpperCase().replace(/\s+/g,'')
+  if(pc&&/^[A-Z0-9\-]{2,12}$/.test(pc)&&codes.has(pc))sc+=20
+  const pn=ltNoSpace(p.n)
+  if(pn.length>=3&&fn.includes(pn))sc+=8+Math.min(pn.length,10)
+  const toks=ltNorm(p.n).match(/[a-z]{3,}|[\u3040-\u30ff]{3,}|[\u4e00-\u9fff]{2,}/g)||[]
+  for(const t of new Set(toks)){
+    if(t.length<2||LT_MATCH_GENERIC.has(t)||/カードゲーム|拡張パック|ブースター/.test(t))continue
+    if(fn.includes(t))sc+=4
+  }
+  if(p.y==='box')sc+=2
+  if(p.y==='carton')sc+=3
+  return sc
+}
+const ltFeedProduct=f=>{
+  if(!f)return null
+  if(f.product&&byId.has(f.product))return byId.get(f.product)
+  let best=null,bs=0
+  for(const p of P){
+    if(p.masterOnly)continue
+    if(f.title&&p.t!==f.title)continue
+    if(!['box','carton','pack'].includes(kind(p)))continue
+    const s=ltFeedMatchScore(f,p)
+    if(s>bs||(s===bs&&s>0&&best&&released(p)>released(best))){best=p;bs=s}
+  }
+  return bs>=12?best:null
+}
+const ltFeedQuery=f=>{
+  const nm=String((f&&f.name)||'')
+  const q=nm.match(/[「『]([^」』]{2,})[」』]/)
+  if(q)return q[1].replace(/【[^】]*】/g,'').trim()
+  return nm.replace(/[（(].*$/,'').replace(/(ONE PIECE|ポケモン)カードゲーム/g,'').replace(/(MEGA|強化拡張パック|拡張パック|ブースターパック|エクストラブースター|ハイクラスパック|構築デッキ|1BOX|BOX)/g,' ').replace(/\s+/g,' ').trim()
+}
+const ltAutoKey=()=>draftKey+'#ltAuto'
+const ltAutoGet=()=>{try{return sessionStorage.getItem(ltAutoKey())||''}catch{return ''}}
+const ltAutoSet=id=>{try{id?sessionStorage.setItem(ltAutoKey(),id):sessionStorage.removeItem(ltAutoKey())}catch{}}
+const ltOverKey=()=>draftKey+'#ltOver'
+const ltOverGet=()=>{try{return sessionStorage.getItem(ltOverKey())||''}catch{return ''}}
+const ltOverSet=id=>{try{id?sessionStorage.setItem(ltOverKey(),id):sessionStorage.removeItem(ltOverKey())}catch{}}
+function ltApplyFeedToDraft(ev,{force=false}={}){
+  if(!ev)return false
+  if(!force&&ltAutoGet()===ev.id)return false
+  if(ev.store)draft.store=String(ev.store)
+  draft.area=ltFeedAreaOf(ev)
+  draft.method=ltFeedMethodOf(ev)
+  for(const k of ['deadline','result','release','pickup','due','unit'])delete draft[k]
+  const dl=ltDateFirst(ev.deadline)||ltDateFirst(ev.end);if(dl)draft.deadline=dl
+  const rs=ltDateFirst(ev.result);if(rs)draft.result=rs
+  const rl=ltDateFirst(ev.release);if(rl)draft.release=rl
+  const pk=ltDateLast(ev.pickup);if(pk)draft.pickup=pk
+  const due=ltDateFirst(ev.due);if(due)draft.due=due
+  const pr=ltFeedUnit(ev);if(pr)draft.unit=String(pr)
+  if(draft.qty===undefined||draft.qty==='')draft.qty='1'
+  if(draft.paid===undefined||draft.paid==='')draft.paid='0'
+  ltAutoSet(ev.id)
+  try{sessionStorage.setItem(draftKey,JSON.stringify(draft))}catch{}
+  return true
+}
+function ltPickFeedCandidates(p){
+  const now=Date.now()
+  return ltFeed().filter(f=>{
+    if(f.title&&f.title!==p.t)return false
+    const st=ltFeedStatus(f)
+    if(st==='未確認')return false
+    if(st==='受付終了'){const end=Date.parse(f.end);return Number.isFinite(end)&&now-end<=30*86400000}
+    return true
+  }).map(f=>({f,sc:ltFeedMatchScore(f,p),st:ltFeedStatus(f),soon:ltSoon(f)}))
+   .sort((a,b)=>(b.sc-a.sc)||(Number(b.soon)-Number(a.soon))||((a.st==='受付中'?0:a.st==='開始前'?1:2)-(b.st==='受付中'?0:b.st==='開始前'?1:2))||((Date.parse(a.f.end||a.f.start||a.f.published)||9e15)-(Date.parse(b.f.end||b.f.start||b.f.published)||9e15)))
+   .slice(0,4).map(x=>x.f)
+}
+function ltAutoRow(f,{mode='link'}={}){
+  const period=f.start&&f.end?`受付 ${ltMD(f.start)}${ltTime(f.start)?' '+ltTime(f.start):''} 〜 ${ltMD(f.end)}${ltTime(f.end)?' '+ltTime(f.end):''}`:(f.published?`掲載 ${h(f.published)}`:'受付期間 未確認')
+  const meta=[f.store||'店舗未確認',ltFeedRegion(f),f.methodLabel].filter(Boolean).join('・')
+  const pr=ltFeedUnit(f)
+  const extra=[f.result?`発表 ${ltMD(ltDateFirst(f.result))}`:'',f.release?`発売 ${ltMD(ltDateFirst(f.release))}`:'',pr?`単価 ${money(pr)}`:''].filter(Boolean).join(' ／ ')
+  let prodLine='',act=''
+  if(mode==='apply'){
+    const on=ltAutoGet()===f.id
+    act=`<button type="button" class="ltAutoBtn${on?' on':''}" data-ltapply="${h(f.id)}">${on?'入力済み・再適用':'この内容を自動入力'}</button>`
+  }else{
+    const prod=ltFeedProduct(f),flowNow=get('flow')||started()
+    if(prod)prodLine=`<small class="ltAutoProd">対象商品：${h(prod.n)}（${h(TITLES[prod.t]||'')}）</small>`
+    const href=prod?route(35,{id:prod.id,event:f.id,flow:flowNow},true):route(35,{event:f.id,q:ltFeedQuery(f)||null,flow:flowNow},true)
+    act=`<a class="ltAutoBtn" href="${h(href)}">${prod?'自動入力して登録':'商品を選んで登録'}</a>`
+  }
+  return `<div class="ltAutoRow${ltAutoGet()===f.id?' on':''}"><div class="ltAutoMain"><span class="ltFeedBadgeRow">${ltFeedBadge(f)}</span><span class="ltAutoName">${h(f.name||'名称未確認')}</span><small class="ltAutoMeta">${h(meta)}</small><small class="ltAutoPeriod">${h(period)}</small>${extra?`<small class="ltAutoExtra">${h(extra)}</small>`:''}${prodLine}</div>${act}</div>`
+}
+const ltSearchBox=ph=>`<form class="ltSearchForm" role="search"><span class="ltSIco" aria-hidden="true">${sdIco.search}</span><input type="search" name="q" aria-label="${h(ph)}" placeholder="${h(ph)}" value="${h(query)}" enterkeyhint="search" inputmode="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">${query?`<button type="button" class="ltSearchClear" data-ltclear aria-label="検索語をクリア">×</button>`:''}<button type="submit" class="ltSearchSubmit">検索</button></form>`
 function ltManualPage(){
-  const sel=draft.method||'店頭予約'
+  const evUrl=ltFeed().find(f=>f.id===get('event'))
+  if(pick&&evUrl&&ltAutoGet()!==evUrl.id&&ltOverGet()!==evUrl.id)ltApplyFeedToDraft(evUrl)
+  const sel=draft.method||(evUrl?ltFeedMethodOf(evUrl):'店頭予約')
   if(!pick){
     const hits=P.filter(match)
-    const rows=hits.slice(0,limit).map(p=>`<a class="ltMyRow ltPickRow" href="${h(route(35,{id:p.id},true))}">${ltThumb(p,'ltRowTh')}<span class="ltMyMain"><b class="ltMyName">${h(p.n)}</b><small class="ltMySub">${h([p.c,p.r,p.cond].filter(Boolean).join(' / ')||'商品マスター')}</small></span><span class="ltMyAmt"><em aria-hidden="true">›</em></span></a>`).join('')
+    hits.sort(recentFirst)
+    const rows=hits.slice(0,limit).map(p=>`<a class="ltMyRow ltPickRow" href="${h(route(35,{id:p.id},true))}">${ltThumb(p,'ltRowTh')}<span class="ltMyMain"><b class="ltMyName">${h(p.n)}</b><small class="ltMySub">${h(([p.c,p.r,p.cond].filter(Boolean).join(' / ')||'商品マスター')+(released(p)?' ／ 発売 '+released(p):''))}</small></span><span class="ltMyAmt"><em aria-hidden="true">›</em></span></a>`).join('')
+    const quick=ltFeed().filter(f=>!f.title||!title||f.title===title).map(f=>({f,st:ltFeedStatus(f),soon:ltSoon(f)}))
+      .filter(x=>x.st==='受付中'||x.st==='開始前')
+      .map(x=>({...x,prod:!!ltFeedProduct(x.f)}))
+      .sort((a,b)=>(Number(b.prod)-Number(a.prod))||(Number(b.soon)-Number(a.soon))||((a.st==='受付中'?0:1)-(b.st==='受付中'?0:1))||((Date.parse(a.f.end||a.f.start)||9e15)-(Date.parse(b.f.end||b.f.start)||9e15)))
+      .slice(0,4).map(x=>x.f)
+    const quickHtml=quick.length?`<div class="ltQuick"><div class="ltQuickHead"><span aria-hidden="true">⚡</span><div><b>受付中の抽選・予約から自動入力（1タップ）</b><small>店舗・地域・方法・締切・発表日・発売日・単価をフォームへ反映します</small></div></div>${quick.map(f=>ltAutoRow(f,{mode:'link'})).join('')}</div>`:''
+    const evBanner=evUrl?`<div class="ltEventBanner"><b>「${h(evUrl.name||'名称未確認')}」から登録</b><span>${h([evUrl.store,ltFeedRegion(evUrl),evUrl.methodLabel].filter(Boolean).join('・'))}／商品を選ぶと店舗・地域・方法・日付・単価を自動入力します</span><br><a href="${h(route(33,{event:evUrl.id},true))}">抽選・予約詳細を見る ›</a></div>`:''
+    const filterNote=[(title&&TITLES[title])||'すべてのタイトル',(get('type')&&(types[get('type')]||get('type')))||'すべての種別'].join(' ／ ')
     return ltSec(1,'予約方法','RESERVATION TYPE')+ltMethodButtons(sel)+
       ltSec(2,'予約内容','RESERVATION')+
-      `<form class="ltSearchForm" role="search"><span class="ltSIco">${sdIco.search}</span><input type="search" name="q" aria-label="商品名・カード番号で検索" placeholder="商品名・カード番号で検索" value="${h(query)}"><button type="submit">検索</button></form>`+
+      evBanner+ltSearchBox('商品名・カード番号で検索')+
+      quickHtml+
+      `<div class="ltChipsRow">${chips('t',{'':'すべて',...TITLES})}</div>`+
+      `<div class="ltChipsRow">${chips('type',{'':'すべての種別',...types})}</div>`+
+      `<div class="ltPickCount">${h(filterNote)}・発売日新しい順・${hits.length}件</div>`+
       `<p class="ltSmallNote">管理登録する商品を選択してください。商品はマスターから選択します。</p>`+
-      (hits.length?`<div class="ltCard ltRows">${rows}</div>`:'<div class="ltEmpty">該当する商品がありません</div>')+more(hits.length)+
+      (hits.length?`<div class="ltCard ltRows">${rows}</div>`:'<div class="ltEmpty">該当する商品がありません。タイトル・種別・検索語を変えてお試しください。</div>')+more(hits.length)+
       ltInfo('商品検索でマスターから選択し、未登録商品は手動入力できます。店舗はお気に入り店舗から選択できます。各項目は編集可能なフォームです。同一予約の重複登録を防止します。登録だけでは在庫・会計は変動しません。')+
       ltDock(`<a class="sdGhostBtn" href="${h(route(34))}">‹ 戻る</a>`,'')
   }
   const p=pick,u=p.y==='box'?'BOX':sdUnitWord(p)
-  const ev=ltFeed().find(f=>f.id===get('event'))
+  const ev=evUrl
   const storeInit=draft.store??(ev?.store||'')
   const titleLine=`${h(TITLES[p.t]||'')}／${h(p.y==='box'?'未開封BOX':(types[p.y]||'商品'))}`
   const prodCard=`<div class="ltProdCard">${ltThumb(p,'ltProdTh')}<div class="ltProdMain"><b class="ltProdName">${h(p.n)}</b><small class="ltProdSub">${titleLine}</small><small class="ltProdSub">${h(draft.store||storeInit||'店舗未記入')}・${h(draft.area||ltSettings().area||'愛知')}／${h(sel)}</small></div></div>`
+  const appliedEv=ltFeed().find(f=>f.id===ltAutoGet())
+  const applyChips=[]
+  if(appliedEv){
+    if(draft.store)applyChips.push('店舗 '+draft.store)
+    if(draft.area)applyChips.push('地域 '+draft.area)
+    if(draft.method)applyChips.push('方法 '+draft.method)
+    if(draft.deadline)applyChips.push('締切 '+ltMD(draft.deadline))
+    if(draft.result)applyChips.push('発表 '+ltMD(draft.result))
+    if(draft.release)applyChips.push('発売 '+ltMD(draft.release))
+    if(draft.pickup)applyChips.push('受取期限 '+ltMD(draft.pickup))
+    if(draft.due)applyChips.push('支払予定 '+ltMD(draft.due))
+    if(draft.unit)applyChips.push('単価 '+money(Number(draft.unit)))
+  }
+  const appliedHtml=appliedEv?`<div class="ltApplied"><b>抽選・予約情報から自動入力しました</b><span>${h(appliedEv.name||'名称未確認')}</span><div class="ltApplyList">${applyChips.map(x=>`<span>${h(x)}</span>`).join('')}</div><a href="${h(route(33,{event:appliedEv.id},true))}">抽選・予約詳細を見る ›</a></div>`:''
+  const cands=ltPickFeedCandidates(p)
+  const candHtml=cands.length?`<div class="ltAutoSec"><div class="ltQuickHead"><span aria-hidden="true">⚡</span><div><b>この商品の抽選・予約情報から自動入力</b><small>タップで店舗・地域・方法・締切・発表日・発売日・受取期限・単価をフォームへ反映します</small></div></div><div class="ltAutoList">${cands.map(f=>ltAutoRow(f,{mode:'apply'})).join('')}</div></div>`:''
   const row=(lbl,html)=>`<div class="ltFRow"><span class="ltFLbl">${lbl}</span><span class="ltFVals">${html}</span></div>`
   const formHtml=`<form class="flow ltManualForm">`+
     ltSec(1,'予約方法','RESERVATION TYPE')+ltMethodButtons(sel)+`<input type="hidden" name="method" value="${h(sel)}">`+
     `<label class="ltDrop" for="proofFile"><span class="ltDropIco" aria-hidden="true">▦</span><b>予約票・レシートを取り込む</b><small>撮影または画像添付で抽出します。原本画像を保存し、抽出内容は確認・修正できます。読めない項目は未確認とします</small><span class="ltDropFile">${draft.proof?'添付済み：'+h(draft.proof.name||'原本')+'（登録時に保存）':'タップして画像を選択（任意）'}</span><input id="proofFile" type="file" accept="image/jpeg,image/png,image/heic,image/heif,image/webp" hidden></label>`+
-    ltSec(2,'予約内容','RESERVATION')+prodCard+
+    ltSec(2,'予約内容','RESERVATION')+prodCard+appliedHtml+candHtml+
     `<div class="ltCard ltForm">`+
     row('店舗 / 地域',ltInp('store','店舗','text',storeInit,{req:true,placeholder:'店舗名',cls:'ltInWide ltInStore'})+ltSelOpts('area','地域',{'愛知':'愛知','大阪':'大阪','東京':'東京','その他':'その他'},draft.area||(ltSettings().area||'愛知')))+
     row('予約日 / 予約番号',ltInp('date','予約日','date',todayISO(),{req:true})+ltInp('number','予約番号','text','',{placeholder:'R-2026-001',cls:'ltInNum'}))+
@@ -4845,17 +5015,35 @@ app.addEventListener('input',e=>{if(page>=32&&page<=40)ltRecalc()})
 app.addEventListener('change',e=>{if(page>=32&&page<=40)ltRecalc()})
 app.addEventListener('click',e=>{
   if(page<32||page>40)return
+  const cl=e.target.closest('[data-ltclear]')
+  if(cl){e.preventDefault();location.href=route(page,{q:null},true);return}
+  const ap=e.target.closest('[data-ltapply]')
+  if(ap){
+    e.preventDefault()
+    const ff=app.querySelector('form.flow');if(ff)Object.assign(draft,Object.fromEntries(new FormData(ff)))
+    const ev=ltFeed().find(f=>f.id===ap.dataset.ltapply)
+    if(ev){
+      ltApplyFeedToDraft(ev,{force:true})
+      const ue=get('event')||''
+      ltOverSet(ue&&ue!==ev.id?ue:'')
+      const y=scrollY;render();scrollTo(0,y)
+    }
+    return
+  }
   const mb=e.target.closest('[data-ltmethod]')
   if(mb){
     e.preventDefault()
     draft.method=mb.dataset.ltmethod
     try{sessionStorage.setItem(draftKey,JSON.stringify(draft))}catch{}
+    const qi=app.querySelector('form.ltSearchForm input[type=search]')
+    const typed=qi?qi.value.trim():''
+    if(page===35&&!pick&&typed!==query){location.href=route(35,{q:typed||null},true);return}
     const y=scrollY;render();scrollTo(0,y);return
   }
   const bk=e.target.closest('[data-ltback]')
   if(bk){
     e.preventDefault()
-    if(page===35&&get('id'))location.href=route(35,{id:null},true)
+    if(page===35&&get('id')){ltOverSet('');location.href=route(35,{id:null},true)}
     else if(history.length>1)history.back()
     else location.href=route(34)
     return

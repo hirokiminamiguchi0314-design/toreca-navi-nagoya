@@ -1070,8 +1070,8 @@ header.bkHead h1{font-size:15.5px;font-weight:800;letter-spacing:-.01em;line-hei
 .cdpage .cdDot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#7c3aed;margin-left:3px;vertical-align:baseline}
 .cdpage .cdHeroSide{flex:none;text-align:right;font:800 6.5px/1.55 sans-serif;letter-spacing:.12em;color:#d9d4e6;padding:2px 0 4px;border-bottom:1px solid #8b5cf6}
 .cdpage .cdHeroSide em{display:block;font-style:normal}
-.cdpage .cdSearchBar{position:relative;z-index:1;display:flex;align-items:center;gap:6px;background:#fffdf8;border-radius:10px;padding:0 10px;height:36px;margin:16px 0 8px;box-shadow:0 0 0 2px #7c3aed2e}
-.cdpage .cdSearchBar input{flex:1;border:none!important;background:transparent!important;font-size:11.5px;padding:0!important;height:34px;color:#14111b;min-width:0;box-shadow:none!important}
+.cdpage .cdSearchBar{position:relative;z-index:1;display:flex;align-items:center;gap:6px;background:#fffdf8;border-radius:10px;padding:0 10px;height:44px;margin:16px 0 8px;box-shadow:0 0 0 2px #7c3aed2e}
+.cdpage .cdSearchBar input{flex:1;border:none!important;background:transparent!important;font-size:16px;padding:0!important;height:40px;color:#14111b;min-width:0;box-shadow:none!important}
 .cdpage .cdSIco{flex:none;display:grid;place-items:center;color:#3f3a33}
 .cdpage .cdHeroRow{display:flex;gap:6px;position:relative;z-index:1}
 .cdpage .cdHeroRow select{flex:1;min-width:0;max-width:none;height:34px;border-radius:9px;border:none;background-color:#fffdf8;font-size:10px;font-weight:700;padding:0 4px;color:#14111b}
@@ -1160,8 +1160,8 @@ header.bkHead h1{font-size:15.5px;font-weight:800;letter-spacing:-.01em;line-hei
 .cdpage .cdSHeroFav.on{background:#7c3aed!important;border-color:#7c3aed!important}
 .cdpage .cdSHeroArt{flex:none;width:42%;display:flex;align-items:flex-end;justify-content:flex-end;margin:0 -12px -12px 4px;pointer-events:none;min-width:0}
 .cdpage .cdSHeroArt img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 6px 14px #0008);border-radius:6px}
-.cdpage .cdSetSearch{display:flex;align-items:center;gap:6px;background:#fffdf8;border:1px solid #d9cbb0;border-radius:11px;padding:0 10px;height:38px;margin:0 0 8px;box-shadow:none}
-.cdpage .cdSetSearch input{flex:1;border:none!important;background:transparent!important;font-size:11px;padding:0!important;height:36px;min-width:0;color:#14111b;box-shadow:none!important}
+.cdpage .cdSetSearch{display:flex;align-items:center;gap:6px;background:#fffdf8;border:1px solid #d9cbb0;border-radius:11px;padding:0 10px;height:44px;margin:0 0 8px;box-shadow:none}
+.cdpage .cdSetSearch input{flex:1;border:none!important;background:transparent!important;font-size:16px;padding:0!important;height:40px;min-width:0;color:#14111b;box-shadow:none!important}
 .cdpage .cdClear{flex:none;color:#3f3a33;font-size:15px;padding:0 3px;line-height:1}
 .cdpage .cdCtl{display:flex;align-items:center;gap:6px;margin:0 0 8px}
 .cdpage .cdView{flex:none;display:flex;border:1px solid #d9cbb0;border-radius:9px;overflow:hidden;background:#fffaf0}
@@ -1299,9 +1299,9 @@ header.bkHead h1{font-size:15.5px;font-weight:800;letter-spacing:-.01em;line-hei
 /* search + chips */
 .sdpage .sdSearch{display:flex;align-items:center;gap:7px;border:1.5px solid #cbbd9f;border-radius:10px;background:#fffdf8;padding:0 10px;height:42px;margin:0 0 8px}
 .sdpage .sdSIco{display:grid;place-items:center;color:#14111b;flex:none}
-.sdpage .sdSearch input[type=search]{flex:1;min-width:0;width:auto;border:none!important;background:transparent!important;padding:6px 0!important;font-size:14px;margin:0!important;color:#14111b;box-shadow:none;display:block}
-.sdpage .sdSearch.sm{height:34px;margin:0;flex:1;min-width:0}
-.sdpage .sdSearch.sm input{font-size:12px}
+.sdpage .sdSearch input[type=search]{flex:1;min-width:0;width:auto;border:none!important;background:transparent!important;padding:6px 0!important;font-size:16px;margin:0!important;color:#14111b;box-shadow:none;display:block}
+.sdpage .sdSearch.sm{height:40px;margin:0;flex:1;min-width:0}
+.sdpage .sdSearch.sm input{font-size:16px}
 .sdpage .sdChips{display:flex;gap:5px;overflow-x:auto;margin:0 0 8px;padding:0;scrollbar-width:none}
 .sdpage .sdChips::-webkit-scrollbar{display:none}
 .sdpage .sdChip{flex:none;border:1px solid #d9cbb0!important;border-radius:999px;background:#fffaf0!important;color:#29232f!important;font-size:10.5px;font-weight:800;padding:7px 13px!important;min-height:0;line-height:1.1;white-space:nowrap}
@@ -2157,7 +2157,7 @@ header.bkHead h1{font-size:15.5px;font-weight:800;letter-spacing:-.01em;line-hei
 .shpage form.shSearch{display:flex;align-items:center;gap:6px;margin:0 0 8px}
 .shpage .shSearchIco{display:grid;place-items:center;flex:none;width:34px;height:44px;color:#8b8170;position:absolute;margin-left:2px;pointer-events:none;z-index:1}
 .shpage .shSearchIco svg{width:16px;height:16px}
-.shpage form.shSearch input[type=search]{flex:1;min-width:0;height:44px;border:1px solid #d9cbb0;border-radius:12px;background:#fffdf8;padding:0 10px 0 34px!important;font-size:13px;color:#14111b;margin:0}
+.shpage form.shSearch input[type=search]{flex:1;min-width:0;height:44px;border:1px solid #d9cbb0;border-radius:12px;background:#fffdf8;padding:0 10px 0 34px!important;font-size:16px;color:#14111b;margin:0}
 .shpage .shSearchBtn{flex:none;height:44px;border:none!important;border-radius:12px;background:linear-gradient(125deg,#8b5cf6,#5b21b6)!important;color:#fff!important;font-size:12.5px;font-weight:800;padding:0 16px!important;min-height:0;box-shadow:0 4px 10px #6627de33}
 .shpage .shFilters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 8px}
 .shpage .shSel{display:flex;align-items:center;gap:0;background:#f3eeff;border:1.5px solid #8b5cf6;border-radius:12px;padding:0 8px;height:44px;min-width:0}
@@ -2375,7 +2375,10 @@ header.bkHead h1{font-size:15.5px;font-weight:800;letter-spacing:-.01em;line-hei
 /* search */
 .ltpage .ltSearchForm{display:flex;align-items:center;gap:7px;border:1.5px solid #cbbd9f;border-radius:12px;background:#fffdf8;padding:0 6px 0 10px;height:46px;margin:0 0 8px}
 .ltpage .ltSIco{display:grid;place-items:center;color:#14111b;flex:none}
-.ltpage .ltSearchForm input[type=search]{flex:1;min-width:0;width:auto;border:none!important;background:transparent!important;padding:6px 0!important;font-size:14px;margin:0!important;color:#14111b;box-shadow:none;display:block}
+.ltpage .ltSearchForm input[type=search]{flex:1;min-width:0;width:auto;border:none!important;background:transparent!important;padding:6px 0!important;font-size:16px;line-height:1.35;min-height:36px;margin:0!important;color:#14111b;box-shadow:none;display:block;-webkit-appearance:none;appearance:none}
+.ltpage .ltSearchForm input[type=search]::-webkit-search-cancel-button,.ltpage .ltSearchForm input[type=search]::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}
+.ltpage .ltSearchForm:focus-within{border-color:#8b5cf6;box-shadow:0 0 0 2px #8b5cf633}
+.ltpage .ltSearchClear{flex:none;display:grid;place-items:center;width:30px;height:30px;border:none!important;border-radius:50%!important;background:#efe7da!important;color:#3f3a33!important;font-size:16px!important;font-weight:800;padding:0!important;min-height:0!important;line-height:1;box-shadow:none}
 .ltpage .ltSearchForm button{flex:none;background:linear-gradient(125deg,#8b5cf6,#5b21b6)!important;color:#fff!important;border:none!important;border-radius:10px!important;padding:9px 17px!important;font-weight:800;min-height:36px;font-size:12px;margin:0}
 /* chips / selects */
 .ltpage .chips{display:flex;gap:5px;overflow-x:auto;padding:2px 0 5px;margin:0;scrollbar-width:none}
@@ -2480,6 +2483,31 @@ header.bkHead h1{font-size:15.5px;font-weight:800;letter-spacing:-.01em;line-hei
 .ltpage .ltMethRow{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 .ltpage .ltMethChip{border:1px solid #d9cbb0!important;border-radius:999px!important;background:#fffaf0!important;color:#29232f!important;font-size:11px;font-weight:800;padding:8px 12px!important;min-height:0;line-height:1.1;margin:0!important}
 .ltpage .ltMethChip.on{background:linear-gradient(125deg,#8b5cf6,#5b21b6)!important;border-color:transparent!important;color:#fff!important}
+
+.ltpage .ltQuick,.ltpage .ltAutoSec{border:1px solid #e3d8fb;border-radius:14px;background:#f8f4ff;padding:10px 10px 4px;margin:0 0 10px;min-width:0}
+.ltpage .ltAutoSec{background:#fffdf8;border-color:#e6d9be}
+.ltpage .ltQuickHead{display:flex;align-items:flex-start;gap:8px;margin:0 0 4px}
+.ltpage .ltQuickHead>span{flex:none;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:linear-gradient(125deg,#8b5cf6,#5b21b6);color:#fff;font-size:12px;line-height:1}
+.ltpage .ltQuickHead b{display:block;font-size:12px;font-weight:900;color:#2b2140;line-height:1.35}
+.ltpage .ltQuickHead small{display:block;font-size:9.6px;color:#6d6455;line-height:1.5;margin-top:2px;font-weight:600}
+.ltpage .ltAutoRow{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid #ece3f6;min-width:0}
+.ltpage .ltAutoSec .ltAutoRow{border-top-color:#eee4cf}
+.ltpage .ltAutoRow.on{background:#f1e9ff;border-radius:10px;padding-left:5px;padding-right:5px}
+.ltpage .ltAutoMain{flex:1;min-width:0}
+.ltpage .ltAutoName{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11.5px;font-weight:800;color:#14111b;line-height:1.35;overflow-wrap:anywhere}
+.ltpage .ltAutoMeta,.ltpage .ltAutoPeriod,.ltpage .ltAutoExtra,.ltpage .ltAutoProd{display:block;font-size:9.6px;line-height:1.5;color:#5b5267;font-weight:600;margin-top:1px}
+.ltpage .ltAutoProd{color:#5b21b6;font-weight:800}
+.ltpage .ltAutoBtn{flex:none;align-self:center;display:inline-block;border:none!important;border-radius:999px!important;background:linear-gradient(125deg,#8b5cf6,#5b21b6)!important;color:#fff!important;font-size:10.5px!important;font-weight:800;padding:9px 11px!important;min-height:0!important;line-height:1.2;white-space:nowrap;text-align:center;box-shadow:0 4px 10px #6627de33;max-width:112px}
+.ltpage .ltAutoBtn.on{background:#2b2140!important}
+.ltpage .ltApplied{border:1px solid #cfe8dc;border-radius:14px;background:#f1fbf5;padding:10px 12px;margin:0 0 10px;font-size:10.5px;line-height:1.55;color:#244a37;min-width:0}
+.ltpage .ltApplied b{display:block;font-size:11.5px;font-weight:900;color:#0b6b4f;margin-bottom:2px}
+.ltpage .ltApplied a{display:inline-block;margin-top:5px;color:#5b21b6;font-weight:800;font-size:10px}
+.ltpage .ltApplied .ltApplyList{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.ltpage .ltApplied .ltApplyList span{background:#fff;border:1px solid #d7eadf;border-radius:999px;padding:3px 8px;font-size:9.6px;font-weight:800;color:#244a37;white-space:nowrap}
+.ltpage .ltEventBanner{border:1px solid #e3d8fb;border-radius:14px;background:#f3efff;padding:10px 12px;margin:0 0 10px;font-size:10.5px;line-height:1.55;color:#3d3352;min-width:0}
+.ltpage .ltEventBanner b{display:block;font-size:11.5px;font-weight:900;color:#2b2140}
+.ltpage .ltEventBanner a{display:inline-block;margin-top:3px;color:#5b21b6;font-weight:800;font-size:10px}
+.ltpage .ltPickCount{font-size:10px;color:#6d6455;font-weight:700;margin:2px 2px 7px}
 .ltpage .ltDrop{display:flex!important;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;border:1.5px dashed #cbbd9f;border-radius:16px;background:#fffdf8;padding:16px 12px;margin:0 0 10px!important;cursor:pointer;font-weight:600}
 .ltpage .ltDrop b{font-size:14px;font-weight:800;display:block}
 .ltpage .ltDrop small{font-size:9.6px;color:#6d6455;line-height:1.5;max-width:280px;display:block}
@@ -2490,19 +2518,19 @@ header.bkHead h1{font-size:15.5px;font-weight:800;letter-spacing:-.01em;line-hei
 .ltpage .ltFRow:last-child{border-bottom:0}
 .ltpage .ltFLbl{flex:1;min-width:0;color:#3f3a33;font-weight:700;line-height:1.4}
 .ltpage .ltFVals{flex:1.5;min-width:0;display:flex;align-items:center;justify-content:flex-end;gap:4px;flex-wrap:wrap}
-.ltpage .ltIn{background:#fff!important;border:1px solid #e0d5bd!important;border-radius:8px!important;padding:6px 7px!important;font-size:13px!important;font-weight:700;min-width:0;max-width:100%;text-align:right;height:36px;margin:0!important;width:auto;display:inline-block!important;color:#14111b}
+.ltpage .ltIn{background:#fff!important;border:1px solid #e0d5bd!important;border-radius:8px!important;padding:5px 7px!important;font-size:16px!important;line-height:1.25;font-weight:700;min-width:0;max-width:100%;text-align:right;height:38px;margin:0!important;width:auto;display:inline-block!important;color:#14111b}
 .ltpage .ltIn:focus{outline:2px solid #8b5cf6;border-color:#8b5cf6}
-.ltpage .ltIn[type=date]{width:168px;font-size:11px!important;padding:3px 4px!important}
+.ltpage .ltIn[type=date]{flex:1 1 100%;width:100%;min-width:0;font-size:16px!important;padding:3px 6px!important;text-align:left}
 .ltpage .ltIn[type=text]{width:118px}
 .ltpage .ltIn[type=number]{width:86px}
 .ltpage .ltInWide{width:100%!important;text-align:left;flex:1}
 .ltpage .ltInStore{flex:1;min-width:110px;text-align:left}
-.ltpage .ltFRow .ltSel{flex:none;width:84px}
+.ltpage .ltFRow .ltSel{flex:none;width:116px}
 .ltpage .ltInNote{font-size:9px;color:#6d6455;font-weight:700}
 .ltpage .ltCalcBig{font-size:16px;font-weight:900;color:#14111b}
 .ltpage .ltCalcBig.purple{color:#5b21b6}
 .ltpage .ltCalc{font-size:12.5px;font-weight:800;color:#14111b}
-.ltpage .ltSel{background:#fff!important;border:1px solid #e0d5bd!important;border-radius:8px!important;padding:6px 6px!important;font-size:12px!important;font-weight:700;height:36px;min-width:0;max-width:100%}
+.ltpage .ltSel{background:#fff!important;border:1px solid #e0d5bd!important;border-radius:8px!important;padding:5px 6px!important;font-size:16px!important;font-weight:700;height:38px;min-width:0;max-width:100%}
 .ltpage .ltSelRight{text-align:right;text-align-last:right}
 /* reservation detail */
 .ltpage .ltBlack{background:radial-gradient(ellipse at top right,#31264a,transparent 62%),#111018;color:#fff;border-radius:16px;padding:10px 14px;margin-bottom:10px}
@@ -2659,7 +2687,7 @@ header.bkHead h1{font-size:15.5px;font-weight:800;letter-spacing:-.01em;line-hei
 .stpage .stSecRight{flex:none;font-size:7px;font-weight:700;color:#6d6455;letter-spacing:.02em;white-space:nowrap;padding-bottom:2px}
 /* STEP1 search + chips */
 .stpage .stSearch{display:flex;gap:6px;margin:0 0 6px;align-items:stretch}
-.stpage .stSearch input[type=search]{flex:1;min-width:0;width:auto;height:46px;border:1.5px solid #d9cbb0;border-radius:12px;background:#fffdf8;padding:0 12px;font-size:13.5px;font-weight:600;margin:0;color:#14111b}
+.stpage .stSearch input[type=search]{flex:1;min-width:0;width:auto;height:46px;border:1.5px solid #d9cbb0;border-radius:12px;background:#fffdf8;padding:0 12px;font-size:16px;font-weight:600;margin:0;color:#14111b}
 .stpage .stSearch button{flex:none;border:none!important;border-radius:12px;background:linear-gradient(125deg,#8b5cf6,#5b21b6);color:#fff;font-size:14px;font-weight:800;padding:0 20px;height:46px;min-height:0;margin:0;box-shadow:0 5px 12px #6627de33}
 .stpage .chips{padding:3px 0 5px;gap:5px}
 .stpage .chips>*{flex:none;border:1px solid #d9cbb0;border-radius:999px;background:#fffdf8;color:#29232f;font-size:10.5px;font-weight:800;padding:7px 12px;line-height:1.15;max-width:none;white-space:nowrap}
@@ -2797,7 +2825,7 @@ header.bkHead h1{font-size:15.5px;font-weight:800;letter-spacing:-.01em;line-hei
 /* search */
 .f7page .f7Search{display:flex;align-items:center;gap:7px;border:1.5px solid #cbbd9f;border-radius:14px;background:#fffdf8;padding:0 6px 0 11px;height:50px;margin:2px 0 8px;box-shadow:0 3px 10px #5740000d}
 .f7page .f7SIco{display:grid;place-items:center;color:#6d6455;flex:none}
-.f7page .f7Search input[type=search]{flex:1;min-width:0;width:auto;border:none!important;background:transparent!important;padding:6px 0!important;font-size:15px;margin:0!important;color:#14111b;box-shadow:none;display:block}
+.f7page .f7Search input[type=search]{flex:1;min-width:0;width:auto;border:none!important;background:transparent!important;padding:6px 0!important;font-size:16px;margin:0!important;color:#14111b;box-shadow:none;display:block}
 .f7page .f7Search input[type=search]::placeholder{color:#77694f}
 .f7page .f7Search button{flex:none;background:linear-gradient(125deg,#8b5cf6,#5b21b6)!important;color:#fff!important;border:none!important;border-radius:12px!important;padding:11px 20px!important;font-weight:800;min-height:40px;font-size:14px;margin:0;box-shadow:0 5px 12px #6627de38}
 
