@@ -4194,7 +4194,7 @@ const ltNum=v=>{if(v==null||v==='')return null;const n=Number(v);return Number.i
 const ltResList=()=>Array.isArray(ledger.reservations)?ledger.reservations:[]
 const ltResByKey=k=>ltResList().find(r=>r.key===k)
 const ltSettings=()=>ledger.settings||{}
-const ltProd=r=>byId.get(r.product)
+const ltProd=r=>{if(!r)return null;const p=byId.get(r.product);if(p)return p;if(r.product&&String(r.product).startsWith('event:'))return {id:r.product,n:r.name||'商品名未確認',t:r.title||'pokemon',y:r.productY||'box',masterOnly:false,virtual:true};return null}
 const ltTotal=r=>Number(r.qty||0)*Number(r.unit||0)
 const ltBalance=r=>Math.max(0,ltTotal(r)-Number(r.paid||0))
 const ltIsWaiting=r=>r.status==='抽選待ち'
@@ -4556,6 +4556,15 @@ const ltFeedProduct=f=>{
 }
 const ltFeedProdCache=new Map()
 const ltFeedProductCached=f=>{if(!f)return null;if(!ltFeedProdCache.has(f.id))ltFeedProdCache.set(f.id,ltFeedProduct(f));return ltFeedProdCache.get(f.id)}
+/* ---- マスター未登録の新弾・予約イベントを仮想商品として登録（cm=35） ---- */
+const ltVirtualPick=ev=>{
+  if(!ev)return null
+  const raw=String(ev.name||'').normalize('NFKC')
+  const n=raw.replace(/[（(][^）)]*(?:税込|税抜|円|送料|おひとり様|お一人様|発送|送付)[^）)]*[）)]/g,'').replace(/【(?:抽選販売|抽選|予約|受注|販売|限定|送料無料)】/g,'').replace(/\s+/g,' ').trim()||raw.trim()||'商品名未確認'
+  const nm=String(ev.name||'')
+  const y=/カートン|carton/i.test(nm)?'carton':(/パック|pack/i.test(nm)&&!/BOX/i.test(nm))?'pack':'box'
+  return {id:'event:'+ev.id,n,t:ev.title||title||'pokemon',y,masterOnly:false,virtual:true}
+}
 const ltFeedQuery=f=>{
   const nm=String((f&&f.name)||'')
   const q=nm.match(/[「『]([^」』]{2,})[」』]/)
@@ -4610,10 +4619,10 @@ function ltAutoRow(f,{mode='link'}={}){
     const on=ltAutoGet()===f.id
     act=`<button type="button" class="ltAutoBtn${on?' on':''}" data-ltapply="${h(f.id)}">${on?'入力済み・再適用':'この内容を自動入力'}</button>`
   }else{
-    const prod=ltFeedProduct(f),flowNow=get('flow')||started()
-    if(prod)prodLine=`<small class="ltAutoProd">対象商品：${h(prod.n)}（${h(TITLES[prod.t]||'')}）</small>`
-    const href=prod?route(35,{id:prod.id,event:f.id,flow:flowNow},true):route(35,{event:f.id,q:ltFeedQuery(f)||null,flow:flowNow},true)
-    act=`<a class="ltAutoBtn" href="${h(href)}">${prod?'自動入力して登録':'商品を選んで登録'}</a>`
+    const prod=ltFeedProduct(f),flowNow=get('flow')||started(),vp=prod?null:ltVirtualPick(f)
+    prodLine=prod?`<small class="ltAutoProd">対象商品：${h(prod.n)}（${h(TITLES[prod.t]||'')}）</small>`:(vp?`<small class="ltAutoProd">マスター未登録：新弾・予約品として登録（${h(TITLES[vp.t]||'')}）</small>`:'')
+    const href=prod?route(35,{id:prod.id,event:f.id,flow:flowNow},true):route(35,{event:f.id,flow:flowNow},true)
+    act=`<a class="ltAutoBtn" href="${h(href)}">自動入力して登録</a>`
   }
   return `<div class="ltAutoRow${ltAutoGet()===f.id?' on':''}"><div class="ltAutoMain"><span class="ltFeedBadgeRow">${ltFeedBadge(f)}</span><span class="ltAutoName">${h(f.name||'名称未確認')}</span><small class="ltAutoMeta">${h(meta)}</small><small class="ltAutoPeriod">${h(period)}</small>${extra?`<small class="ltAutoExtra">${h(extra)}</small>`:''}${prodLine}</div>${act}</div>`
 }
@@ -4624,16 +4633,18 @@ function ltManualPage(){
     const ap=ltFeedProduct(evUrl)
     if(ap&&!ap.masterOnly){location.replace(route(35,{id:ap.id},true));return ''}
   }
-  if(pick&&evUrl&&ltAutoGet()!==evUrl.id&&ltOverGet()!==evUrl.id)ltApplyFeedToDraft(evUrl)
+  const virtualPick=!pick&&evUrl&&get('pick')!=='0'?ltVirtualPick(evUrl):null
+  const curPick=pick||virtualPick
+  if(curPick&&evUrl&&ltAutoGet()!==evUrl.id&&ltOverGet()!==evUrl.id)ltApplyFeedToDraft(evUrl)
   const sel=draft.method||(evUrl?ltFeedMethodOf(evUrl):'店頭予約')
-  if(!pick){
+  if(!curPick){
     const hits=P.filter(match)
     hits.sort(recentFirst)
     const rows=hits.slice(0,limit).map(p=>`<a class="ltMyRow ltPickRow" href="${h(route(35,{id:p.id},true))}">${ltThumb(p,'ltRowTh')}<span class="ltMyMain"><b class="ltMyName">${h(p.n)}</b><small class="ltMySub">${h(([p.c,p.r,p.cond].filter(Boolean).join(' / ')||'商品マスター')+(released(p)?' ／ 発売 '+released(p):''))}</small></span><span class="ltMyAmt"><em aria-hidden="true">›</em></span></a>`).join('')
     const quick=ltFeed().filter(f=>!ltIsDismissed(f)&&!ltAppliedRes(f)&&(!f.title||!title||f.title===title)).map(f=>({f,st:ltFeedStatus(f),soon:ltSoon(f)}))
       .filter(x=>x.st==='受付中'||x.st==='開始前')
       .map(x=>({...x,prod:!!ltFeedProduct(x.f)}))
-      .sort((a,b)=>(Number(b.prod)-Number(a.prod))||(Number(b.soon)-Number(a.soon))||((a.st==='受付中'?0:1)-(b.st==='受付中'?0:1))||((Date.parse(a.f.end||a.f.start)||9e15)-(Date.parse(b.f.end||b.f.start)||9e15)))
+      .sort((a,b)=>(Number(!b.prod)-Number(!a.prod))||(Number(b.soon)-Number(a.soon))||((a.st==='受付中'?0:1)-(b.st==='受付中'?0:1))||((Date.parse(a.f.end||a.f.start)||9e15)-(Date.parse(b.f.end||b.f.start)||9e15)))
       .slice(0,4).map(x=>x.f)
     const quickHtml=quick.length?`<div class="ltQuick"><div class="ltQuickHead"><span aria-hidden="true">⚡</span><div><b>受付中の抽選・予約から自動入力（1タップ）</b><small>店舗・地域・方法・締切・発表日・発売日・単価をフォームへ反映します</small></div></div>${quick.map(f=>ltAutoRow(f,{mode:'link'})).join('')}</div>`:''
     const evBanner=evUrl?`<div class="ltEventBanner"><b>「${h(evUrl.name||'名称未確認')}」から登録</b><span>${h([evUrl.store,ltFeedRegion(evUrl),evUrl.methodLabel].filter(Boolean).join('・'))}／商品を選ぶと店舗・地域・方法・日付・単価を自動入力します</span><br><a href="${h(route(33,{event:evUrl.id},true))}">抽選・予約詳細を見る ›</a></div>`:''
@@ -4650,7 +4661,7 @@ function ltManualPage(){
       ltInfo('商品検索でマスターから選択し、未登録商品は手動入力できます。店舗はお気に入り店舗から選択できます。各項目は編集可能なフォームです。同一予約の重複登録を防止します。登録だけでは在庫・会計は変動しません。')+
       ltDock(`<a class="sdGhostBtn" href="${h(route(34))}">‹ 戻る</a>`,'')
   }
-  const p=pick,u=p.y==='box'?'BOX':sdUnitWord(p)
+  const p=curPick,u=p.y==='box'?'BOX':sdUnitWord(p)
   const ev=evUrl
   const storeInit=draft.store??(ev?.store||'')
   const titleLine=`${h(TITLES[p.t]||'')}／${h(p.y==='box'?'未開封BOX':(types[p.y]||'商品'))}`
@@ -4672,7 +4683,8 @@ function ltManualPage(){
   const cands=ltPickFeedCandidates(p)
   const candHtml=cands.length?`<div class="ltAutoSec"><div class="ltQuickHead"><span aria-hidden="true">⚡</span><div><b>この商品の抽選・予約情報から自動入力</b><small>タップで店舗・地域・方法・締切・発表日・発売日・受取期限・単価をフォームへ反映します</small></div></div><div class="ltAutoList">${cands.map(f=>ltAutoRow(f,{mode:'apply'})).join('')}</div></div>`:''
   const row=(lbl,html)=>`<div class="ltFRow"><span class="ltFLbl">${lbl}</span><span class="ltFVals">${html}</span></div>`
-  const formHtml=`<form class="flow ltManualForm">`+
+  const virtualHtml=virtualPick?`<div class="ltVirtualNote"><p>マスター未登録の新弾・予約品として登録します（あとから商品マスターと紐付け可能／別の商品を選び直す場合は『‹ 戻る』）</p><a href="${h(route(35,{id:null,pick:'0'},true))}">商品を選び直す ›</a></div>`:''
+  const formHtml=`<form class="flow ltManualForm">`+virtualHtml+
     ltSec(1,'予約方法','RESERVATION TYPE')+ltMethodButtons(sel)+`<input type="hidden" name="method" value="${h(sel)}">`+
     `<label class="ltDrop" for="proofFile"><span class="ltDropIco" aria-hidden="true">▦</span><b>予約票・レシートを取り込む</b><small>撮影または画像添付で抽出します。原本画像を保存し、抽出内容は確認・修正できます。読めない項目は未確認とします</small><span class="ltDropFile">${draft.proof?'添付済み：'+h(draft.proof.name||'原本')+'（登録時に保存）':'タップして画像を選択（任意）'}</span><input id="proofFile" type="file" accept="image/jpeg,image/png,image/heic,image/heif,image/webp" hidden></label>`+
     ltSec(2,'予約内容','RESERVATION')+prodCard+appliedHtml+candHtml+
@@ -4967,9 +4979,10 @@ function ltReceivePage(){
   if(!r)return ltNote('予約がありません')+ltDock(`<a class="sdGhostBtn" href="${h(route(34))}">‹ 管理へ戻る</a>`,'')
   if(!ltIsActive(r)||r.status==='抽選待ち')return ltNote('この予約は受取処理の対象ではありません（抽選待ち・処理済み）。')+ltDock(`<a class="sdGhostBtn" href="${h(route(36,{rid:r.key,flow:started()}))}">‹ 予約詳細に戻る</a>`,'')
   const p=ltProd(r),u=ltUnitWord(r)
+  const hasMaster=!!byId.get(r.product)
   const dq=draft.qty!==undefined?draft.qty:r.qty
   const defCredit=Math.min(Number(r.paid)||0,Number(r.qty)*Number(r.unit))
-  const mode=draft.mode==='record'?'record':'stock'
+  const mode=!hasMaster||draft.mode==='record'?'record':'stock'
   const hero=`<div class="ltProdCard">${ltThumb(p,'ltProdTh')}<div class="ltProdMain"><b class="ltProdName">${h(ltName(r))}</b>`+
     `<small class="ltProdSub">${h(r.store||'店舗未記入')}${r.area?'・'+h(r.area):''}／予約 ${h(r.number||'番号未記入')}</small>`+
     `<small class="ltProdSub">予約 ${r.qty}${u} × ${money(r.unit)}</small>`+
@@ -4986,8 +4999,9 @@ function ltReceivePage(){
     row('残り予約',`<span class="ltCalc" id="ltRemain">—</span>`)+
     `</div>`+
     ltSec(2,'受取後の扱い','AFTER RECEIPT','どちらか選択')+
-    `<label class="ltRadioCard"><input type="radio" name="mode" value="stock" ${mode==='stock'?'checked':''}><span class="ltRadioMark" aria-hidden="true"></span><span class="ltRadioBody"><b>A. 在庫として登録する</b><small>購入口ットを作成し、実際の数量・取得原価（内金込み）を在庫管理と差益レーダーへ連携します</small></span></label>`+
+    `<label class="ltRadioCard${hasMaster?'':' dis'}"><input type="radio" name="mode" value="stock" ${hasMaster?'':'disabled'} ${mode==='stock'?'checked':''}><span class="ltRadioMark" aria-hidden="true"></span><span class="ltRadioBody"><b>A. 在庫として登録する</b><small>${hasMaster?'購入口ットを作成し、実際の数量・取得原価（内金込み）を在庫管理と差益レーダーへ連携します':'商品マスター未登録の新弾・予約品のため選択できません（購入記録のみ残せます）'}</small></span></label>`+
     `<label class="ltRadioCard"><input type="radio" name="mode" value="record" ${mode==='record'?'checked':''}><span class="ltRadioMark" aria-hidden="true"></span><span class="ltRadioBody"><b>B. 購入記録のみ残す</b><small>開封・プレゼント用など。在庫には追加せず、購入・予約履歴に残します</small></span></label>`+
+    (!hasMaster?ltNote('商品マスター未登録の新弾・予約品は「B. 購入記録のみ残す」で受取を記録できます。在庫として登録できるのは商品マスター登録済みの商品のみです。'):'')+
     ltInfo('受取数量・実際の購入単価・内金充当額は入力でき、今回支払額と残り数量・残額を自動計算します。内金は今回受取分へ充当します。支払済み金額の二重計上と在庫二重登録を防止します。確定後は受取済み・未受取数量、支払済額、残額を更新します。支払い・受取・在庫登録の状態は区別します。')+
     ltDock(`<a class="sdGhostBtn" href="${h(route(36,{rid:r.key,flow:get('flow')||started()}))}">‹ 予約詳細に戻る</a>`,`<button type="submit" class="sdCta">受取を確定 ›</button>`)+
     `</form>`
@@ -5126,7 +5140,7 @@ app.addEventListener('click',e=>{
   const bk=e.target.closest('[data-ltback]')
   if(bk){
     e.preventDefault()
-    if(page===35&&get('id')){ltOverSet('');location.href=route(35,{id:null,pick:'0'},true)}
+    if(page===35&&(get('id')||(get('event')&&get('pick')!=='0'))){ltOverSet('');location.href=route(35,{id:null,pick:'0'},true)}
     else if(history.length>1)history.back()
     else location.href=route(34)
     return
@@ -7277,10 +7291,14 @@ async function shDeleteSale(){
    try{
      Object.assign(draft,Object.fromEntries(new FormData(form)))
      const d=draft,lines=selected(),n=page
+     const evUrl=n===35?ltFeed().find(f=>f.id===get('event')):null
+     const virtualPick=n===35&&!pick&&evUrl&&get('pick')!=='0'?ltVirtualPick(evUrl):null
+     const flowPick=pick||virtualPick
+     const flowProduct=flowPick?flowPick.id:(product||'')
      const file=form.querySelector('#proofFile')?.files?.[0]
      if(file) {
        const key=await addProof(file)
-       check(n!==35||!ledger.reservations.some(x=>x.proof?.key===key.key&&x.product===product),'同じ原本と商品で登録済みです')
+       check(n!==35||!ledger.reservations.some(x=>x.proof?.key===key.key&&x.product===flowProduct),'同じ原本と商品で登録済みです')
        d.proof=key
      }
      const tmp=structuredClone(ledger)
@@ -7458,7 +7476,7 @@ async function shDeleteSale(){
        step(16)
      }else if(n===25){await msSubmit25(d)}
      if(n===35){
-       check(pick&&!pick.masterOnly,'商品照合保留')
+       check(flowPick&&!flowPick.masterOnly,'商品照合保留')
        const method=d.method||'店頭予約'
        d.method=method
        d.store=String(d.store||'').trim()
@@ -7468,12 +7486,13 @@ async function shDeleteSale(){
        check(paid<=num(qty*unit),'内金が総額を超えています')
        const paidTxt=paid?'内金 '+money(paid):'予約登録（内金なし）'
        const eventId=String(get('event')||ltAutoGet()||d.eventId||'').trim()
+       const extra=flowPick.virtual?{title:flowPick.t||title||'',productY:flowPick.y}:{}
        await save(db=>{
-         check(!db.reservations.some(r=>r.store===d.store&&r.number===d.number&&r.product===product&&(d.number||r.date===d.date)),'同一予約の可能性があります')
-         db.reservations.push({...d,eventId:eventId||undefined,key:started(),product,name:pick.n,qty,unit,paid,receipts:[],refundDue:0,status:method==='抽選応募'?'抽選待ち':'予約済み',log:[{date:d.date,text:paidTxt}]})
+         check(!db.reservations.some(r=>r.store===d.store&&r.number===d.number&&r.product===flowProduct&&(d.number||r.date===d.date)),'同一予約の可能性があります')
+         db.reservations.push({...d,...extra,eventId:eventId||undefined,key:started(),product:flowProduct,name:flowPick.n,qty,unit,paid,receipts:[],refundDue:0,status:method==='抽選応募'?'抽選待ち':'予約済み',log:[{date:d.date,text:paidTxt}]})
        },34)
      }
-     if(n===39&&d.mode==='stock'){
+     if(n===39&&d.mode==='stock'&&current&&byId.get(current.product)){
        check(current&&active(current)&&current.status!=='抽選待ち','処理済みです')
        check(num(d.qty,1)<=current.qty&&num(d.credit)<=Math.min(d.unit*d.qty,current.paid)&&current.paid-d.credit<=(current.qty-d.qty)*current.unit,'数量または内金を確認してください')
        Object.assign(d,{src:current.store,date:todayISO(),receivedQty:d.qty,receivedUnit:d.unit,receiptKey:current.key,priorQty:current.qty,priorPaid:current.paid})
@@ -7497,9 +7516,10 @@ async function shDeleteSale(){
          const qty=num(d.qty,1),unit=num(d.unit),credit=num(d.credit),cost=num(qty*unit)
          check(r.status!=='抽選待ち'&&qty<=r.qty&&credit<=Math.min(cost,r.paid)&&r.paid-credit<=(r.qty-qty)*r.unit,'数量または内金充当額を確認してください')
          r.qty-=qty;r.paid-=credit
-         r.receipts.push({qty,unit,cost,credit,paid:cost-credit,mode:d.mode,date:todayISO()})
+         const stockMode=d.mode==='stock'&&!!byId.get(r.product)
+         r.receipts.push({qty,unit,cost,credit,paid:cost-credit,mode:stockMode?'stock':'record',date:todayISO()})
          if(!r.qty)r.status='購入完了'
-         if(d.mode==='stock')addLot(db,byId.get(r.product),{qty,unit,date:todayISO(),src:r.store,extra:costs(),receipt:get('flow'),proof:d.proof,cert:d.cert,memo:d.memo,fees:Object.fromEntries(fees.map(k=>[k,+d[k]])),unitKnown:true,feesUnknown:d.expenseUnknown===true,cond:d.stCond||'',company:d.stCompany||'',grade:d.stGrade||'',case:d.stCase||'',buyMode:d.stBuy||''})
+         if(stockMode)addLot(db,byId.get(r.product),{qty,unit,date:todayISO(),src:r.store,extra:costs(),receipt:get('flow'),proof:d.proof,cert:d.cert,memo:d.memo,fees:Object.fromEntries(fees.map(k=>[k,+d[k]])),unitKnown:true,feesUnknown:d.expenseUnknown===true,cond:d.stCond||'',company:d.stCompany||'',grade:d.stGrade||'',case:d.stCase||'',buyMode:d.stBuy||''})
          text='受取 '+qty+'点　今回支払 '+money(cost-credit)
        }else if(d.action==='refund'){
          const value=num(d.value,1)
