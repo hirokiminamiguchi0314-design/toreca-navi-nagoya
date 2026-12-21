@@ -87,7 +87,12 @@ AUTH_OK=0
 AUTH_VIA=""
 if command -v gh >/dev/null 2>&1 && gh auth status --hostname github.com >/dev/null 2>&1; then
   AUTH_OK=1; AUTH_VIA="gh"
-elif printf 'protocol=https\nhost=github.com\n\n' | git credential fill 2>/dev/null | grep -q '^password='; then
+elif GIT_TERMINAL_PROMPT=0 git credential fill 2>/dev/null <<'CRED' | grep -q '^password='
+protocol=https
+host=github.com
+
+CRED
+then
   AUTH_OK=1; AUTH_VIA="keychain-or-helper"
 fi
 
