@@ -4663,12 +4663,14 @@ function ltResPage(){
     ltRow2('予約票画像',proofLine)+
     `</div>`+ (r.memo?`<div class="ltMemoCard">メモ：${h(r.memo)}</div>`:'')
   const btn=(k,label,cls='')=>`<a class="ltGridBtn${act===k?' on':''}${cls?' '+cls:''}" href="${h(linkAct(k))}">${label}</a>`
+  const hasReceipts=Array.isArray(r.receipts)&&r.receipts.length>0
+  const delBtn=hasReceipts?'':btn('delete','この登録を削除','danger ltSpan2')
   let actions=''
   if(active&&r.status==='抽選待ち'){
     actions=`<div class="ltGridBtns">`+
       `<form class="flow ltMiniForm"><input type="hidden" name="action" value="当選"><button type="submit" class="ltGridBtn primary">当選にする</button></form>`+
       `<form class="flow ltMiniForm"><input type="hidden" name="action" value="落選"><button type="submit" class="ltGridBtn">落選にする</button></form>`+
-      btn('edit','予約内容編集')+btn('cancel','全キャンセル','danger')+`</div>`
+      btn('edit','予約内容編集')+btn('cancel','全キャンセル','danger')+delBtn+`</div>`
   }else if(active){
     actions=`<div class="ltGridBtns">`+
       btn('pay','＋ 追加支払い登録')+
@@ -4676,7 +4678,9 @@ function ltResPage(){
       (r.proof?`<button type="button" class="ltGridBtn" data-proof="${h(r.proof.key)}">予約票・原本閲覧</button>`:`<span class="ltGridBtn off">予約票 原本なし</span>`)+
       btn('edit','✎ 予約内容編集')+
       btn('resize','数量変更／一部キャンセル')+
-      btn('cancel','全キャンセル／返金登録','danger')+`</div>`
+      btn('cancel','全キャンセル／返金登録','danger')+delBtn+`</div>`
+  }else{
+    actions=`<div class="ltGridBtns">`+(hasReceipts?`<span class="ltGridBtn off ltSpan2">この登録を削除（在庫へ引き継ぎ済み）</span>`:btn('delete','この登録を削除','danger ltSpan2'))+`</div>`+(hasReceipts?`<p class="ltActHelp">在庫へ引き継ぎ済みの受取履歴があるため削除できません。</p>`:'')
   }
   let panel=''
   if(active&&act==='pay')panel=`<form class="flow ltActForm"><input type="hidden" name="action" value="pay"><label>追加支払額（残り ${money(ltBalance(r))}）<input name="value" type="number" min="1" max="${ltBalance(r)}" step="1" inputmode="numeric" value="${ltBalance(r)}" required></label><button type="submit">追加支払いを登録</button></form>`
@@ -4696,7 +4700,8 @@ function ltResPage(){
     `<label>内金の指定方法<select name="creditScope">${['予約全体の内金','商品単位の内金'].map(x=>`<option ${x===(r.creditScope||'予約全体の内金')?'selected':''}>${x}</option>`).join('')}</select></label>`+
     `<label>メモ<input name="memo" type="text" value="${h(r.memo||'')}"></label>`+
     `</div><button type="submit">予約内容を保存</button></form>`
-  if(r.refundDue>0)panel+=`<form class="flow ltActForm"><input type="hidden" name="action" value="refund"><label>返金予定 ${money(r.refundDue)} ／ 返金額<input name="value" type="number" min="1" max="${r.refundDue}" step="1" inputmode="numeric" value="${r.refundDue}" required></label><button type="submit">返金を記録（返金完了）</button></form>`
+  if(act==='delete'&&!hasReceipts)panel=`<form class="flow ltActForm ltDangerForm"><input type="hidden" name="action" value="delete"><p class="ltActHelp">「${h(ltName(r))}」（${h(r.store||'店舗未記入')}）の抽選・予約の登録を完全に削除しますか？（元に戻せません）</p>`+(r.refundDue>0?`<p class="ltActHelp">未記録の返金予定 ${money(r.refundDue)} もあわせて削除されます。</p>`:'')+`<button type="submit">完全に削除する</button></form>`
+  if(act!=='delete'&&r.refundDue>0)panel+=`<form class="flow ltActForm"><input type="hidden" name="action" value="refund"><label>返金予定 ${money(r.refundDue)} ／ 返金額<input name="value" type="number" min="1" max="${r.refundDue}" step="1" inputmode="numeric" value="${r.refundDue}" required></label><button type="submit">返金を記録（返金完了）</button></form>`
   const cta=active&&r.status!=='抽選待ち'?`<a class="sdCta" href="${h(route(39,{rid:r.key,flow:started()}))}">受取処理へ ›</a>`:`<a class="sdCta" href="${h(route(34))}">管理へ戻る ›</a>`
   return ltSec(1,'予約詳細','MY RESERVATION',ltIsLottery(r)?'抽選予約':'通常予約')+hero+
     ltSec(2,'金額・支払い','PAYMENT','進行と支払いは別管理')+black+detailCard+actions+panel+
@@ -7394,6 +7399,15 @@ async function shDeleteSale(){
        check(num(d.qty,1)<=current.qty&&num(d.credit)<=Math.min(d.unit*d.qty,current.paid)&&current.paid-d.credit<=(current.qty-d.qty)*current.unit,'数量または内金を確認してください')
        Object.assign(d,{src:current.store,date:todayISO(),receivedQty:d.qty,receivedUnit:d.unit,receiptKey:current.key,priorQty:current.qty,priorPaid:current.paid})
        step(52,{id:current.product});return
+     }
+     if(n===36&&d.action==='delete'&&get('rid')){
+       await save(db=>{
+         const r=db.reservations.find(x=>x.key===get('rid'))
+         check(r,'対象の登録が見つかりません')
+         check(!(r.receipts&&r.receipts.length),'在庫へ引き継ぎ済みの受取履歴があるため削除できません')
+         db.reservations=(db.reservations||[]).filter(x=>x.key!==r.key)
+       },34)
+       return
      }
      if(n===36||n===39||n===53&&get('rid'))await save(db=>{
        const r=db.reservations.find(r=>r.key===get('rid'))

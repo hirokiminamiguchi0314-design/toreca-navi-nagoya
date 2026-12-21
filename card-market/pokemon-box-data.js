@@ -51,7 +51,7 @@ window.buildPokemonBoxData = (dataset, feed) => {
     const verifiedCatalogName = catalogNames.get(normalize(product.c)) || catalogNames.get(normalize(product.s));
     const cleaned = identityName(rawName, verifiedCatalogName ? normalize(catalog[verifiedCatalogName].set) : "");
     const barePack = condition === "pack" ? cleaned.replace(/\s*(?:バラ)?パック$/,"") : cleaned;
-    const catalogName = [rawName,cleaned,barePack].find(name => Object.hasOwn(catalog,name));
+    let catalogName = [rawName,cleaned,barePack].find(name => Object.hasOwn(catalog,name));
     let name = catalogName || cleaned;
     if (/^(?:(?:ポケモンカードゲーム )?mega )?30th celebration futuristic(?: box(?:\(シール未開封\))?)?$/.test(name)) {
       name = "30th celebration futuristic box";
@@ -59,6 +59,7 @@ window.buildPokemonBoxData = (dataset, feed) => {
     if (/^30th celebration\s*カードセット[ (]*9種セット(?:\))?(?:\s*※輸送箱未開封|\(ポケセン輸送箱未開封のみ\))?$/.test(name)) {
       name = "30th celebration カードセット 9種セット";
     }
+    if (!catalogName && Object.hasOwn(catalog, name)) catalogName = name;
     const extra = specialCondition[product.cond] ||
       (/^開封済み/.test(product.cond) ? product.cond : "") ||
       (/シール未開封/.test(rawName) ? "シール未開封" : "") ||
