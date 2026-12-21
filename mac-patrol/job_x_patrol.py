@@ -650,9 +650,11 @@ def main():
                 if not media and post.get("url"):
                     media = fetch_fx_media(h, post["url"])
                     post["media"] = media
+                m_st = re.search(r'/status/(\d+)', post.get('url', ''))
+                st_id = m_st.group(1) if m_st else str(idx)
                 for j, url in enumerate(media[:8]):
                     tasks.append({"handle": h, "post": post, "url": url,
-                                  "cache_key": f"{h}_{re.search(r'/status/(\\d+)', post.get('url','')).group(1) if re.search(r'/status/(\\d+)', post.get('url','')) else idx}_{j}"})
+                                  "cache_key": f"{h}_{st_id}_{j}"})
         if tasks:
             def dl(tk):
                 p = img_dir / (tk["cache_key"] + ".jpg")
