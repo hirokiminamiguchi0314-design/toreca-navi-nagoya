@@ -38,7 +38,7 @@ say "CARD MARKET Mac patrol セットアップ開始"
 # ---------------------------------------------------------------- 1) OS・道具の確認
 OS="$(uname -s)"
 if [ "$OS" != "Darwin" ] && [ "$FORCE" != "1" ]; then
-  die "このセットアップは macOS 用です（いまのOS: ${OS}）。MacBookのターミナルで実行してください。"
+  die "このセットアップは macOS 用です (いまのOS: ${OS})。MacBookのターミナルで実行してください。"
 fi
 
 if ! xcode-select -p >/dev/null 2>&1 && [ "$FORCE" != "1" ]; then
@@ -52,7 +52,7 @@ fi
 command -v git >/dev/null 2>&1 || die "git が見つかりません。Xcodeのコマンドラインツールを入れてください（xcode-select --install）。"
 command -v python3 >/dev/null 2>&1 || die "python3 が見つかりません。Xcodeのコマンドラインツールを入れてください（xcode-select --install）。"
 PYV="$(python3 -c 'import sys;print("%d.%d"%sys.version_info[:2])')"
-python3 - <<'PYEOF' || die "Python 3.9 以上が必要です（いまのバージョン: ${PYV}）。"
+python3 - <<'PYEOF' || die "Python 3.9 以上が必要です (いまのバージョン: ${PYV})。"
 import sys
 sys.exit(0 if sys.version_info >= (3, 9) else 1)
 PYEOF
@@ -60,7 +60,7 @@ info "git: $(git --version)"
 info "python3: $PYV"
 
 # ---------------------------------------------------------------- 2) リポジトリ取得・最新化
-say "リポジトリを準備しています（${REPO_DIR}）"
+say "リポジトリを準備しています (${REPO_DIR})"
 mkdir -p "$APP_HOME" "$STATE" "$LOGS"
 if [ ! -d "$REPO_DIR/.git" ]; then
   info "初回クローン中です（数十秒かかることがあります）..."
@@ -126,7 +126,7 @@ fi
 
 if [ "$AUTH_OK" = "1" ]; then
   if GIT_TERMINAL_PROMPT=0 git -C "$REPO_DIR" push --dry-run origin main >/dev/null 2>&1; then
-    info "認証OK（${AUTH_VIA}）— 自動コミット＆pushできます"
+    info "認証OK (${AUTH_VIA}) — 自動コミット＆pushできます"
   else
     echo "  認証情報は見つかりましたが、push の確認に失敗しました。"
     echo "  ネットワーク接続とGitHub権限（Contents: Read and write）を確認し、setup を再実行してください。"
@@ -137,7 +137,7 @@ else
 fi
 
 # ---------------------------------------------------------------- 4) Python venv
-say "Python仮想環境を作成しています（${VENV}）"
+say "Python仮想環境を作成しています (${VENV})"
 if [ ! -x "$VENV/bin/python3" ]; then
   python3 -m venv "$VENV" || die "venv の作成に失敗しました。python3 -m venv が使えるか確認してください。"
 fi
@@ -148,7 +148,7 @@ PYEOF
 "$VENV/bin/python3" -m pip install --quiet --upgrade pip >/dev/null 2>&1 || true
 
 # ---------------------------------------------------------------- 5) ショートカット ~/bin/cm-patrol
-say "ショートカットを作成しています（${BIN_DIR}/cm-patrol）"
+say "ショートカットを作成しています (${BIN_DIR}/cm-patrol)"
 mkdir -p "$BIN_DIR"
 cat > "$BIN_DIR/cm-patrol" <<EOF
 #!/bin/bash
@@ -227,7 +227,7 @@ if command -v launchctl >/dev/null 2>&1 && [ "$OS" = "Darwin" ]; then
     info "登録: $label"
   done
 else
-  info "launchctl が無い環境のため、plist生成のみ行いました（${LAUNCH_AGENTS}）"
+  info "launchctl が無い環境のため、plist生成のみ行いました (${LAUNCH_AGENTS})"
 fi
 
 # ---------------------------------------------------------------- 7) テスト実行
