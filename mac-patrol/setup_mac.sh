@@ -191,7 +191,7 @@ write_plist() {
   <key>WorkingDirectory</key><string>$REPO_DIR/mac-patrol</string>
   <key>EnvironmentVariables</key>
   <dict>
-    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>PATH</key><string>$HOME/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
     <key>HOME</key><string>$HOME</string>
     <key>LANG</key><string>ja_JP.UTF-8</string>
     <key>CM_PATROL_HOME</key><string>$APP_HOME</string>
