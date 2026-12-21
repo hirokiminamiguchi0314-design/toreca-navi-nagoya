@@ -5,7 +5,7 @@
 window.pokemonBoxCatalog = {
   "ハドウシーカー": {"set":"M7","release":"2026-11-27","boxImage":"assets/pokemon-box/m7.jpg"},
   "30th celebration": {"set": "M6a", "release": "2026-09-16", "boxImage": "assets/pokemon-box/m6a.webp"},
-  "30th celebration futuristic box": {"set": "M6a", "release": "2026-09-16", "boxImage": "assets/pokemon-box/m6a.webp"},
+  "30th celebration futuristic box": {"set": "M6a", "release": "2026-09-16", "boxImage": "assets/pokemon-box/30th-futuristic.jpg"},
   "ストームエメラルダ": {"set": "M6", "release": "2026-07-31", "boxImage": "assets/pokemon-box/m6.webp"},
   "アビスアイ": {"set": "M5", "release": "2026-05-22", "boxImage": "assets/pokemon-box/m5.webp"},
   "ニンジャスピナー": {"set": "M4", "release": "2026-03-13", "boxImage": "assets/pokemon-box/m4.webp"},
