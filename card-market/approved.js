@@ -74,8 +74,8 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  const chips=(k,items)=>'<div class="chips">'+Object.entries(items).sort(([a],[b])=>Number(b===''||b==='all')-Number(a===''||a==='all')).map(([v,label])=>`<button type="button" data-key="${k}" data-value="${h(v)}" class="${get(k)===v?'active':''}">${h(label)}</button>`).join('')+'</div>'
  const select=(k,label,items)=>`<select aria-label="${label}" data-key="${k}"><option value="">${label}：すべて</option>${[...new Set(items.filter(Boolean))].sort().map(x=>`<option ${get(k)===x?'selected':''}>${h(x)}</option>`).join('')}</select>`
  const nav=[[1,'⌂','HOME'],[56,'⌕','検索'],[46,'▦','店舗'],[5,'↗','差益'],[7,'▤','在庫']]
- const side='<aside><b></b>'+titles.map((t,i)=>link(route([1,2,3,5,7,8,9,10,11,12,13,14,42,44,46,48,56,57].includes(page)?page:1,{t:title===t?'':t,id:'',set:'',shop:''},true),`<i>0${i+1}</i><span>${['ポケカ','ワンピース','遊戯王','ユニアリ','ＤＢ'][i]}</span>`,title===t?'on':'')).join('')+'</aside>'
- const bottom='<nav>'+nav.map(([n,i,label])=>link(route(n),`<b>${i}</b>${label}`,page===n||(n===7&&([8,9,10,11].includes(page)||(page>=15&&page<=17)||[26,27,28,50].includes(page)||(page>=32&&page<=40)||(page>=51&&page<=53)||[42,44,48].includes(page)))||(page===57||page===12||page===13||page===14)&&n===56||page===47&&n===46||(page>=18&&page<=19)&&n===5||(page>=20&&page<=25)&&n===1?'on':'')).join('')+'</nav>'
+ const side='<aside><b></b>'+titles.map((t,i)=>link(route([1,2,3,5,7,8,9,10,11,12,13,14,32,34,35,42,44,46,48,56,57].includes(page)?page:1,{t:title===t?'':t,id:'',set:'',shop:''},true),`<i>0${i+1}</i><span>${['ポケカ','ワンピース','遊戯王','ユニアリ','ＤＢ'][i]}</span>`,title===t?'on':'')).join('')+'</aside>'
+ const bottom='<nav>'+nav.map(([n,i,label])=>link(route(n),`<b>${i}</b>${label}`,page===n||(n===7&&([8,9,10,11].includes(page)||(page>=15&&page<=17)||[26,27,28,50].includes(page)||(page>=51&&page<=53)||[42,44,48].includes(page)))||(page===57||page===12||page===13||page===14)&&n===56||page===47&&n===46||(page>=18&&page<=19)&&n===5||(page>=20&&page<=25)&&n===1?'on':'')).join('')+'</nav>'
  const brand=`<div class="flex"><a class="brand" href="${route(1)}">CARD MARKET<sub>TRADING CARD PRICE & INVENTORY</sub></a>${link(route(56),'⌕')}　${link('market-alert.html','♧')}</div>`
  const menu=(n,label)=>link(typeof n==='number'?route(n):n,label,'row')
  function homePrices(){
@@ -4329,7 +4329,7 @@ function ltTopPage(){
 function ltDetailPage(){
   const f=ltFeed().find(x=>x.id===get('event'))
   if(!f)return ltNote('情報未取得')+ltDock(`<a class="sdGhostBtn" href="${h(route(32))}">‹ 一覧へ戻る</a>`,'')
-  const p=f.product?byId.get(f.product):null
+  const p=f.product?byId.get(f.product):ltFeedProduct(f)
   const off=ltFeedOfficial(f),st=ltFeedStatus(f),kind=ltFeedKind(f)
   const price=ltFeedPrice(f)
   const meta=f.category||TITLES[f.title]||''
@@ -4562,6 +4562,10 @@ function ltAutoRow(f,{mode='link'}={}){
 const ltSearchBox=ph=>`<form class="ltSearchForm" role="search"><span class="ltSIco" aria-hidden="true">${sdIco.search}</span><input type="search" name="q" aria-label="${h(ph)}" placeholder="${h(ph)}" value="${h(query)}" enterkeyhint="search" inputmode="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">${query?`<button type="button" class="ltSearchClear" data-ltclear aria-label="検索語をクリア">×</button>`:''}<button type="submit" class="ltSearchSubmit">検索</button></form>`
 function ltManualPage(){
   const evUrl=ltFeed().find(f=>f.id===get('event'))
+  if(!pick&&evUrl&&get('pick')!=='0'){
+    const ap=ltFeedProduct(evUrl)
+    if(ap&&!ap.masterOnly){location.replace(route(35,{id:ap.id},true));return ''}
+  }
   if(pick&&evUrl&&ltAutoGet()!==evUrl.id&&ltOverGet()!==evUrl.id)ltApplyFeedToDraft(evUrl)
   const sel=draft.method||(evUrl?ltFeedMethodOf(evUrl):'店頭予約')
   if(!pick){
@@ -5048,7 +5052,7 @@ app.addEventListener('click',e=>{
   const bk=e.target.closest('[data-ltback]')
   if(bk){
     e.preventDefault()
-    if(page===35&&get('id')){ltOverSet('');location.href=route(35,{id:null},true)}
+    if(page===35&&get('id')){ltOverSet('');location.href=route(35,{id:null,pick:'0'},true)}
     else if(history.length>1)history.back()
     else location.href=route(34)
     return
