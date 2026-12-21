@@ -4236,6 +4236,36 @@ const ltFeedBadge=f=>{
   return `<span class="ltBadge t-${tone}">${h(label)}</span>`
 }
 
+/* ---- lottery dismiss (受けない) & applied (応募済み) ---- */
+const ltDismissKey='cm-lt-dismissed-v1'
+let ltDisCache=null
+const ltDismissed=()=>{
+  if(ltDisCache)return ltDisCache
+  try{const a=JSON.parse(localStorage.getItem(ltDismissKey)||'[]');ltDisCache=new Set(Array.isArray(a)?a.filter(x=>typeof x==='string'):[])}catch{ltDisCache=new Set()}
+  return ltDisCache
+}
+const ltDismissSave=ids=>{ltDisCache=new Set(ids);try{localStorage.setItem(ltDismissKey,JSON.stringify([...ltDisCache]))}catch{}}
+const ltIsDismissed=f=>!!f&&ltDismissed().has(f.id)
+const ltAppliedLabel=f=>ltFeedKind(f)==='lottery'?'応募済み':'予約済み'
+function ltAppliedRes(f){
+  if(!f)return null
+  const active=ltResList().filter(ltIsActive)
+  if(!active.length)return null
+  const direct=active.find(r=>r.eventId&&r.eventId===f.id)
+  if(direct)return direct
+  const store=String(f.store||'').trim()
+  if(!store)return null
+  const same=active.filter(r=>String(r.store||'').trim()===store)
+  if(!same.length)return null
+  const pid=f.product||(ltFeedProductCached(f)?.id||'')
+  const fn=ltNoSpace(f.name||'')
+  return same.find(r=>{
+    if(pid&&r.product===pid)return true
+    const rn=ltNoSpace(r.name||ltName(r))
+    return !!(fn&&rn&&(fn===rn||fn.includes(rn)||rn.includes(fn)))
+  })||null
+}
+
 function ltHead(kind){
   const feed=ltFeed(),today=ltToday()
   const day=/^\d{4}-\d{2}-\d{2}$/.test(get('day'))?get('day'):today
@@ -4276,50 +4306,72 @@ const ltInp=(name,label,type,init,opts={})=>{
 const ltSelOpts=(name,label,options,val)=>`<select class="ltSel" name="${name}" aria-label="${h(label)}">${Object.entries(options).map(([k,v])=>`<option value="${h(k)}" ${k===val?'selected':''}>${h(v)}</option>`).join('')}</select>`
 
 /* ---------- cm=32 : LOTTERY & RESERVATION TOP ---------- */
-function ltFeedCard(f){
-  const p=f.product?byId.get(f.product):null
+function ltFeedCard(f,{dismissedView=false}={}){
+  const p=f.product?(byId.get(f.product)||ltFeedProductCached(f)):ltFeedProductCached(f)
   const soon=ltSoon(f)
+  const applied=ltAppliedRes(f),isDis=ltIsDismissed(f)
   const meta=f.category||TITLES[f.title]||f.title||''
   const store=`<span class="ltStoreChip">${h(f.store||'店舗未確認')}${ltFeedRegion(f)?'・'+h(ltFeedRegion(f)):''}${f.methodLabel?'／'+h(f.methodLabel):''}</span>`
   const period=f.start&&f.end?`受付 ${ltMD(f.start)}${ltTime(f.start)?' '+ltTime(f.start):''} 〜 ${ltMD(f.end)}${ltTime(f.end)?' '+ltTime(f.end):''}`:(f.published?`掲載 ${h(f.published)}`:'受付期間 未確認')
   let soonTxt=''
   if(soon){const sameDay=ltToday()===(f.end||'').slice(0,10);soonTxt=`<div class="ltSoonLine">⏰ ${sameDay?'本日':'まもなく'}${ltTime(f.end)||''}締切${sameDay?'':'（あと'+Math.max(1,Math.ceil((Date.parse(f.end)-Date.now())/86400000))+'日）'}</div>`}
   const off=ltFeedOfficial(f)?'<span class="ltOffBadge ok">公式</span>':'<span class="ltOffBadge">未確認</span>'
-  return `<a class="ltFeedCard" href="${h(route(33,{event:f.id}))}">`+
+  const disBtn=dismissedView
+    ?`<button type="button" class="ltDismissBtn undo" data-ltundismiss="${h(f.id)}">元に戻す（再表示）</button>`
+    :`<button type="button" class="ltDismissBtn" data-ltdismiss="${h(f.id)}" aria-label="この受付情報を一覧から除外">× 受けない</button>`
+  return `<div class="ltFeedCard${applied?' isApplied':''}${isDis?' isDismissed':''}" data-ltcard="${h(f.id)}">`+
+    `<a class="ltFeedLink" href="${h(route(33,{event:f.id}))}">`+
     (p?ltThumb(p,'ltFeedTh'):ltTile(f,'ltFeedTh'))+
-    `<span class="ltFeedMain"><span class="ltFeedBadgeRow">${ltFeedBadge(f)}${off}</span><b class="ltFeedName">${h(f.name||'名称未確認')}</b>`+
+    `<span class="ltFeedMain"><span class="ltFeedBadgeRow">${ltFeedBadge(f)}${applied?`<span class="ltBadge t-applied">✓ ${h(ltAppliedLabel(f))}</span>`:''}${isDis?'<span class="ltBadge t-off">除外中</span>':''}${off}</span><b class="ltFeedName">${h(f.name||'名称未確認')}</b>`+
     `<small class="ltFeedMeta">${h(meta)}</small>${store}<small class="ltFeedPeriod">${period}</small>${soonTxt}</span>`+
-    `<span class="ltFeedPrice"><b>${ltFeedPrice(f)}</b><small>販売価格</small><em class="ltChev" aria-hidden="true">›</em></span></a>`
+    `<span class="ltFeedPrice"><b>${ltFeedPrice(f)}</b><small>販売価格</small><em class="ltChev" aria-hidden="true">›</em></span></a>`+
+    `<span class="ltFeedFoot">${disBtn}</span></div>`
 }
 
 function ltTopPage(){
   const feed=ltFeed()
   const area=ltSettings().area||'愛知'
-  const base=feed.filter(f=>!title||f.title===title)
-  const hits=base.filter(f=>(!get('region')||(ltFeedRegion(f)||'')===get('region'))&&(!get('store')||f.store===get('store'))&&(!get('status')||ltFeedStatus(f)===get('status'))&&[f.name,f.store,f.product||''].join(' ').normalize('NFKC').toLowerCase().includes(query.normalize('NFKC').toLowerCase()))
+  const dis=ltDismissed()
+  const showDis=get('ltview')==='dismissed'
+  const hideAp=get('lthide')==='1'
+  const titleBase=feed.filter(f=>!title||f.title===title)
+  const disBase=titleBase.filter(f=>dis.has(f.id))
+  const liveBase=titleBase.filter(f=>!dis.has(f.id))
+  const appliedMap=new Map()
+  for(const f of liveBase){const r=ltAppliedRes(f);if(r)appliedMap.set(f.id,r)}
+  const isAp=f=>appliedMap.has(f.id)
+  const appliedCount=liveBase.filter(isAp).length
+  const source=showDis?disBase:liveBase
+  let hits=source.filter(f=>(!get('region')||(ltFeedRegion(f)||'')===get('region'))&&(!get('store')||f.store===get('store'))&&(!get('status')||ltFeedStatus(f)===get('status'))&&[f.name,f.store,f.product||''].join(' ').normalize('NFKC').toLowerCase().includes(query.normalize('NFKC').toLowerCase()))
+  if(!showDis&&hideAp)hits=hits.filter(f=>!isAp(f))
   const rank=f=>{const st=ltFeedStatus(f);return ltSoon(f)?0:st==='受付中'?1:st==='開始前'?2:3}
-  hits.sort((a,b)=>((ltFeedRegion(a)===area)?0:1)-((ltFeedRegion(b)===area)?0:1)||rank(a)-rank(b)||(Date.parse(a.end||a.start||a.published)||9e15)-(Date.parse(b.end||b.start||b.published)||9e15))
+  hits.sort((a,b)=>(showDis?0:(Number(isAp(a))-Number(isAp(b))))||((ltFeedRegion(a)===area)?0:1)-((ltFeedRegion(b)===area)?0:1)||rank(a)-rank(b)||(Date.parse(a.end||a.start||a.published)||9e15)-(Date.parse(b.end||b.start||b.published)||9e15))
   const cnt={
-    lottery:base.filter(f=>ltFeedStatus(f)==='受付中'&&ltFeedKind(f)==='lottery').length,
-    reserve:base.filter(f=>ltFeedStatus(f)==='受付中'&&ltFeedKind(f)!=='lottery').length,
-    before:base.filter(f=>ltFeedStatus(f)==='開始前').length,
-    soon:base.filter(ltSoon).length,
-    unknown:base.filter(f=>ltFeedStatus(f)==='未確認').length
+    lottery:liveBase.filter(f=>ltFeedStatus(f)==='受付中'&&ltFeedKind(f)==='lottery').length,
+    reserve:liveBase.filter(f=>ltFeedStatus(f)==='受付中'&&ltFeedKind(f)!=='lottery').length,
+    before:liveBase.filter(f=>ltFeedStatus(f)==='開始前').length,
+    soon:liveBase.filter(ltSoon).length,
+    unknown:liveBase.filter(f=>ltFeedStatus(f)==='未確認').length
   }
   const regions=[...new Set(feed.map(ltFeedRegion).filter(Boolean))]
   const search=ltSearchBox('商品名・店舗名で検索')
   const regionChips=regions.length?`<div class="ltChipsRow">${chips('region',{'':'地域：すべて',...Object.fromEntries(regions.map(x=>[x,x]))})}</div>`:''
   const storeSel=`<div class="ltSelectRow">${select('store','店舗',feed.map(f=>f.store).filter(Boolean))}</div>`
+  const toggleRow=`<div class="ltTogRow">`+
+    `<button type="button" class="ltTogBtn${hideAp?' on':''}" data-lthideap="${hideAp?'0':'1'}">${hideAp?`応募済みも表示（${appliedCount}件）`:`応募済みを隠す（${appliedCount}件）`}</button>`+
+    `<button type="button" class="ltTogBtn${showDis?' on':''}" data-ltshowdis="${showDis?'0':'1'}">除外済み（${disBase.length}件）</button>`+
+    `</div>`
   const band=`<div class="ltBand" data-bg="LOTTERY"><div class="ltBandGrid"><div><small>抽選受付中</small><b>${cnt.lottery}件</b></div><div><small>予約受付中</small><b>${cnt.reserve}件</b></div><div><small>開始前</small><b>${cnt.before}件</b></div><div><small>締切間近</small><b class="soon">${cnt.soon}件</b></div></div>${cnt.unknown?`<p class="ltBandSub">受付状況未確認 ${cnt.unknown}件を含みます</p>`:''}</div>`
-  const listHtml=hits.length?`<div class="ltCard ltFeedList">${hits.map(ltFeedCard).join('')}</div>`:`<div class="ltEmpty">該当する受付情報はありません</div>`
-  const officialTarget=base.find(f=>ltFeedOfficial(f))||feed.find(f=>f.verified&&/^https:\/\//.test(f.url||''))
+  const listHtml=hits.length?`<div class="ltCard ltFeedList">${hits.map(f=>ltFeedCard(f,{dismissedView:showDis})).join('')}</div>`:`<div class="ltEmpty">${showDis?'除外した受付情報はありません':'該当する受付情報はありません'}</div>`
+  const officialTarget=liveBase.find(f=>ltFeedOfficial(f))||feed.find(f=>f.verified&&/^https:\/\//.test(f.url||''))
   const officialHref=officialTarget?(officialTarget.url||officialTarget.index||route(32)):route(32)
   const grid=`<div class="ltLinkGrid"><a href="${h(officialHref)}"${officialTarget&&/^https:/.test(officialHref)?' target="_blank" rel="noopener"':''}>公式情報を見る</a><a href="${h(route(34))}">自分の応募・予約管理</a><a href="${h(go(40))}">お気に入り店舗・地域設定</a><a href="${h(go(40))}">抽選・予約設定</a></div>`
   return ltTabs(32)+search+
     `<div class="ltChipsRow">${chips('t',{'':'すべて',...TITLES})}</div>`+
     regionChips+`<div class="ltChipsRow">${chips('status',{'':'受付状況','受付中':'受付中','開始前':'開始前','受付終了':'受付終了','未確認':'未確認'})}</div>`+storeSel+
-    band+ltSec(1,'締切間近・受付中','NOW OPEN',h(area)+'店頭優先')+listHtml+
-    ltNote('締切間近は受付中件数の内数です。公式情報には「公式」、未確認情報には「未確認」を表示します。')+
+    toggleRow+
+    band+ltSec(1,showDis?'除外済みの受付情報':'締切間近・受付中',showDis?'DISMISSED':'NOW OPEN',h(area)+'店頭優先')+listHtml+
+    ltNote(showDis?'「元に戻す（再表示）」で一覧へ戻せます。除外した情報は件数（抽選受付中・締切間近など）に含めません。':'締切間近は受付中件数の内数です。公式情報には「公式」、未確認情報には「未確認」を表示します。応募済みの情報は一覧の下に表示します。')+
     grid+
     ltInfo('公式情報のみ「公式」として表示し、未確認情報は区別します。受付終了は受付中として表示しません。自動応募・自動購入は行いません。')+
     ltDock('',`<a class="sdCta" href="${h(route(34))}">自分の管理を見る ›</a>`)
@@ -4329,9 +4381,10 @@ function ltTopPage(){
 function ltDetailPage(){
   const f=ltFeed().find(x=>x.id===get('event'))
   if(!f)return ltNote('情報未取得')+ltDock(`<a class="sdGhostBtn" href="${h(route(32))}">‹ 一覧へ戻る</a>`,'')
-  const p=f.product?byId.get(f.product):ltFeedProduct(f)
+  const p=f.product?(byId.get(f.product)||ltFeedProduct(f)):ltFeedProduct(f)
   const off=ltFeedOfficial(f),st=ltFeedStatus(f),kind=ltFeedKind(f)
   const price=ltFeedPrice(f)
+  const applied=ltAppliedRes(f),dis=ltIsDismissed(f)
   const meta=f.category||TITLES[f.title]||''
   const statusLabel=st==='受付中'?(ltSoon(f)?(kind==='lottery'?'抽選受付中・本日締切':'予約受付中・本日締切'):(kind==='lottery'?'抽選受付中':'予約受付中')):st==='開始前'?'受付開始前':st==='受付終了'?'受付終了':'受付状況未確認'
   const tone=st==='受付中'?(ltSoon(f)?'soon':kind==='lottery'?'open':'res'):st==='開始前'?'before':'off'
@@ -4350,18 +4403,20 @@ function ltDetailPage(){
     `<small class="ltProdSub">発売日 ${h(f.release?ltMDay(f.release):'未確認')}</small>`+
     `<div class="ltRow2 ltRowTop"><span>販売価格</span><b>${price}</b></div>`+
     `<span class="ltStoreChip">${h(f.store||'店舗未確認')}${ltFeedRegion(f)?'・'+h(ltFeedRegion(f)):''}${f.methodLabel?'／'+h(f.methodLabel):''}</span>`+
-    `<div class="ltBadges"><span class="ltBadge t-${tone}">${h(statusLabel)}</span>${off?'<span class="ltOffBadge ok">公式</span>':'<span class="ltOffBadge">未確認</span>'}</div></div></div>`
+    `<div class="ltBadges"><span class="ltBadge t-${tone}">${h(statusLabel)}</span>${applied?`<span class="ltBadge t-applied">✓ ${h(ltAppliedLabel(f))}</span>`:''}${dis?'<span class="ltBadge t-off">除外中</span>':''}${off?'<span class="ltOffBadge ok">公式</span>':'<span class="ltOffBadge">未確認</span>'}</div></div></div>`
   const condCard=`<div class="ltCard ltPad">${cond.map(([k,v])=>ltRow2(k,v)).join('')}</div>`
   const srcCard=`<div class="ltCard ltPad">${ltRow2('情報取得日時',h(f.observed?ltDateTime(f.observed):(f.fetchedAt?ltDateTime(f.fetchedAt):'未確認')))}${ltRow2('取得元',off?'公式応募ページ':h(f.source||'未確認'))}</div>`
   const hasUrl=/^https:\/\//.test(f.url||'')
   const regHref=route(35,{flow:started(),id:p&&!p.masterOnly?p.id:null,event:f.id})
   const btnRow=`<div class="ltBtnRow">${hasUrl?`<a class="ltBtn primary" href="${h(f.url)}" target="_blank" rel="noopener">公式応募ページを開く</a>`:'<span class="ltBtn primary dis">公式応募ページを開く</span>'}<a class="ltBtn" href="${h(regHref)}">管理へ登録</a></div>`
+  const appliedNote=applied?`<div class="ltAppliedNote"><b>✓ ${h(ltAppliedLabel(f))}</b><span>「${h(ltName(applied))}」として管理に登録されています</span><a href="${h(route(36,{rid:applied.key,flow:started()}))}">登録内容を見る ›</a></div>`:''
+  const dismissBtn=`<button type="button" class="ltBtnDismissWide${dis?' on':''}" ${dis?`data-ltundismiss="${h(f.id)}"`:`data-ltdismiss="${h(f.id)}"`}>${dis?'除外を解除して一覧に戻す':'× 受けない（一覧から除外する）'}</button>`
   const bo=p&&!p.masterOnly&&offers(p).valid.length?offers(p).valid[0]:null
   const buy=`<div class="ltCard ltPad"><div class="ltRow2 ltRowTop"><span>買取価格</span><b>${bo?money(bo[2]):'未発表'}</b></div><p class="ltSmallNote">将来価格の予測・推定は行いません。発表済み価格も売却時の金額を保証しません。</p></div>`
   return ltSec(1,'商品情報','PRODUCT',off?'公式情報':'未確認情報')+hero+
-    ltSec(2,'応募・購入条件','CONDITIONS')+condCard+srcCard+btnRow+
+    ltSec(2,'応募・購入条件','CONDITIONS')+condCard+srcCard+appliedNote+btnRow+dismissBtn+
     ltSec(3,'買取価格','BUYBACK')+buy+
-    ltInfo('応募は公式ページで本人が行います。管理へ登録しても応募済みにはならず、在庫・会計も変動しません。応募は公式ページで完了してから「応募済み」に更新します。実際の購入登録時のみ在庫・会計へ連携します。締切はMARKET ALERTで通知できます。')+
+    ltInfo('応募は公式ページで本人が行います。管理へ登録すると、この受付情報は応募済みとして一覧の下に表示されます。登録だけでは在庫・会計は変動しません。実際の購入登録時のみ在庫・会計へ連携します。締切はMARKET ALERTで通知できます。')+
     ltDock(`<a class="sdGhostBtn" href="${h(route(32))}">‹ 一覧へ戻る</a>`,`<a class="sdCta" href="${h(regHref)}">管理へ登録 ›</a>`)
 }
 
@@ -4499,6 +4554,8 @@ const ltFeedProduct=f=>{
   }
   return bs>=12?best:null
 }
+const ltFeedProdCache=new Map()
+const ltFeedProductCached=f=>{if(!f)return null;if(!ltFeedProdCache.has(f.id))ltFeedProdCache.set(f.id,ltFeedProduct(f));return ltFeedProdCache.get(f.id)}
 const ltFeedQuery=f=>{
   const nm=String((f&&f.name)||'')
   const q=nm.match(/[「『]([^」』]{2,})[」』]/)
@@ -4533,6 +4590,7 @@ function ltApplyFeedToDraft(ev,{force=false}={}){
 function ltPickFeedCandidates(p){
   const now=Date.now()
   return ltFeed().filter(f=>{
+    if(ltIsDismissed(f)||ltAppliedRes(f))return false
     if(f.title&&f.title!==p.t)return false
     const st=ltFeedStatus(f)
     if(st==='未確認')return false
@@ -4572,7 +4630,7 @@ function ltManualPage(){
     const hits=P.filter(match)
     hits.sort(recentFirst)
     const rows=hits.slice(0,limit).map(p=>`<a class="ltMyRow ltPickRow" href="${h(route(35,{id:p.id},true))}">${ltThumb(p,'ltRowTh')}<span class="ltMyMain"><b class="ltMyName">${h(p.n)}</b><small class="ltMySub">${h(([p.c,p.r,p.cond].filter(Boolean).join(' / ')||'商品マスター')+(released(p)?' ／ 発売 '+released(p):''))}</small></span><span class="ltMyAmt"><em aria-hidden="true">›</em></span></a>`).join('')
-    const quick=ltFeed().filter(f=>!f.title||!title||f.title===title).map(f=>({f,st:ltFeedStatus(f),soon:ltSoon(f)}))
+    const quick=ltFeed().filter(f=>!ltIsDismissed(f)&&!ltAppliedRes(f)&&(!f.title||!title||f.title===title)).map(f=>({f,st:ltFeedStatus(f),soon:ltSoon(f)}))
       .filter(x=>x.st==='受付中'||x.st==='開始前')
       .map(x=>({...x,prod:!!ltFeedProduct(x.f)}))
       .sort((a,b)=>(Number(b.prod)-Number(a.prod))||(Number(b.soon)-Number(a.soon))||((a.st==='受付中'?0:1)-(b.st==='受付中'?0:1))||((Date.parse(a.f.end||a.f.start)||9e15)-(Date.parse(b.f.end||b.f.start)||9e15)))
@@ -5024,6 +5082,22 @@ app.addEventListener('input',e=>{if(page>=32&&page<=40)ltRecalc()})
 app.addEventListener('change',e=>{if(page>=32&&page<=40)ltRecalc()})
 app.addEventListener('click',e=>{
   if(page<32||page>40)return
+  const dm=e.target.closest('[data-ltdismiss]')
+  if(dm){
+    e.preventDefault();e.stopPropagation()
+    const s=ltDismissed();s.add(dm.dataset.ltdismiss);ltDismissSave(s)
+    const y=scrollY;render();scrollTo(0,y);return
+  }
+  const ud=e.target.closest('[data-ltundismiss]')
+  if(ud){
+    e.preventDefault();e.stopPropagation()
+    const s=ltDismissed();s.delete(ud.dataset.ltundismiss);ltDismissSave(s)
+    const y=scrollY;render();scrollTo(0,y);return
+  }
+  const ha=e.target.closest('[data-lthideap]')
+  if(ha){e.preventDefault();location.href=route(32,{lthide:ha.dataset.lthideap==='1'?'1':null},true);return}
+  const sd=e.target.closest('[data-ltshowdis]')
+  if(sd){e.preventDefault();location.href=route(32,{ltview:sd.dataset.ltshowdis==='1'?'dismissed':null},true);return}
   const cl=e.target.closest('[data-ltclear]')
   if(cl){e.preventDefault();location.href=route(page,{q:null},true);return}
   const ap=e.target.closest('[data-ltapply]')
@@ -7393,9 +7467,10 @@ async function shDeleteSale(){
        const qty=num(d.qty,1),unit=num(d.unit,1),paid=num(d.paid)
        check(paid<=num(qty*unit),'内金が総額を超えています')
        const paidTxt=paid?'内金 '+money(paid):'予約登録（内金なし）'
+       const eventId=String(get('event')||ltAutoGet()||d.eventId||'').trim()
        await save(db=>{
          check(!db.reservations.some(r=>r.store===d.store&&r.number===d.number&&r.product===product&&(d.number||r.date===d.date)),'同一予約の可能性があります')
-         db.reservations.push({...d,key:started(),product,name:pick.n,qty,unit,paid,receipts:[],refundDue:0,status:method==='抽選応募'?'抽選待ち':'予約済み',log:[{date:d.date,text:paidTxt}]})
+         db.reservations.push({...d,eventId:eventId||undefined,key:started(),product,name:pick.n,qty,unit,paid,receipts:[],refundDue:0,status:method==='抽選応募'?'抽選待ち':'予約済み',log:[{date:d.date,text:paidTxt}]})
        },34)
      }
      if(n===39&&d.mode==='stock'){
