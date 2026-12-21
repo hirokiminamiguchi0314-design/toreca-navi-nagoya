@@ -72,7 +72,7 @@ cm-patrol test               # ユニットテスト＋マスター件数確認
   - カード名・型番・レアリティ・シリーズから正規商品ID（`product_...`）へ突合。同名商品が複数あるときは
     既存 `prices-latest.js` での採用実績 → officialId → ID順で決め、レアリティや型番が食い違う場合は推測せず保留します。
   - 書き出し前に Web サイト側 `r3-prices.js` と同じ検証（`validate_row`）を全行に実行し、行数急減・重複・形式破れを検知したら書き込みを中止。
-  - `fcntl.flock` により3〜4本が同時に走っても衝突しないよう直列化。
+  - `fcntl.flock` により5本が同時に走っても衝突しないよう直列化。
   - 更新は必ず `git pull --rebase origin main` → 担当分だけマージ → `git add card-market/prices-latest.js` → `git commit` → `git push origin main`。
     失敗時はリモートに合わせて取り込み直し、最大3回まで自動再試行します（`--dry-run` は一切書き換えません）。
 - **① `job_web_box.py`**：BOX/PSA中心。買取EXPOは公式カタログAPI、トレカバンク・海峡通信は公式ページ、買取ホムラは公式BOX表、
