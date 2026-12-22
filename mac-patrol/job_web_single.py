@@ -46,7 +46,7 @@ SHINSOKU_API = "https://shinsoku-tcg.com/api/items"
 SHIN_T = {"ポケモン": "pokemon", "ワンピース": "one_piece", "DB": "dragon_ball", "遊戯王": "yu_gi_oh"}
 
 SHOP_HARE = "晴れる屋2 大須店"
-SHOP_AMTAF = "AMTAF(アムタフ)名古屋大須店"
+SHOP_AMTAF = "AMTAF(アムタフ)大阪日本橋店"
 SHOP_SHIN = "シンソク(トレカ買取・販売)"
 SHOP_YUYU = "遊々亭"
 
@@ -137,15 +137,15 @@ def collect_amtaf_single(master, now, state_dir, only_slug=None):
         if not obs:
             slug_info[slug] = {"error": "updated missing", "updated": got["updated"]}
             continue
-        terms = ("AMTAF公式サイト買取価格検索（最終更新" + got["updated"] + "）の掲載価格。"
-                 "状態・在庫で変動、名古屋大須店での適用・受付は店頭/X買取表で要確認。")
+        terms = ("AMTAF公式サイト買取価格検索（最終更新" + got["updated"] + "・大阪日本橋店基準）の掲載価格。"
+                 "状態・在庫で変動、数量限定は予定数終了次第変更。店頭適用・受付は公式/Xで要確認。")
         matched, st, amb = amtaf.match_singles(master, title, got["rows"])
         for o in matched:
             p, r = o["p"], o["r"]
             if master.image_blocked(p["id"]):
                 stats["skip_corp_blocked"] += 1
                 continue
-            row = master.make_row(p["id"], shop=SHOP_AMTAF, region="愛知", method="bring_in",
+            row = master.make_row(p["id"], shop=SHOP_AMTAF, region="大阪", method="bring_in",
                                   price=int(r["price"]), condition="通常", source="amtaf-official",
                                   url=f"{amtaf.AMTAF_BASE}{slug}/", terms=terms, observed=obs,
                                   checked_at=checked, posted=posted, unit="枚",

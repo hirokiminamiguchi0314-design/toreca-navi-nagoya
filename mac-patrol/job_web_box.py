@@ -57,7 +57,7 @@ SHIN_T = {"ポケモン": "pokemon", "ワンピース": "one_piece", "DB": "drag
 
 SHOP_EXPO = "買取EXPO 大須店"
 SHOP_BANK = "トレカバンク(PSA10・未開封BOX専門 郵送買取)"
-SHOP_AMTAF = "AMTAF(アムタフ)名古屋大須店"
+SHOP_AMTAF = "AMTAF(アムタフ)大阪日本橋店"
 SHOP_MOBILE = "海峡通信(モバイル一番)名古屋大須店"
 SHOP_HOMURA = "買取ホムラ 名古屋店"
 SHOP_SHIN = "シンソク(トレカ買取・販売)"
@@ -753,14 +753,14 @@ def collect_amtaf_box(master, now, state_dir, max_cache_hours=6.0):
         if not obs:
             slug_info[slug] = {"error": "updated missing", "updated": upd}
             continue
-        terms = ("AMTAF公式サイト買取価格検索（最終更新" + upd + "）の掲載価格。"
-                 "状態・在庫で変動、名古屋大須店での適用・受付は店頭/X買取表で要確認。")
+        terms = ("AMTAF公式サイト買取価格検索（最終更新" + upd + "・大阪日本橋店基準）の掲載価格。"
+                 "状態・在庫で変動、数量限定は予定数終了次第変更。店頭適用・受付は公式/Xで要確認。")
         matched, st = amtaf.match_boxes(master, title, got["rows"])
         for p, r, cond in matched:
             if master.image_blocked(p["id"]):
                 stats["skip_corp_blocked"] += 1
                 continue
-            row = master.make_row(p["id"], shop=SHOP_AMTAF, region="愛知", method="bring_in",
+            row = master.make_row(p["id"], shop=SHOP_AMTAF, region="大阪", method="bring_in",
                                   price=int(r["price"]), condition=cond, source="amtaf-official",
                                   url=f"{amtaf.AMTAF_BASE}{slug}/", terms=terms, observed=obs, checked_at=checked,
                                   posted=posted, unit="個", src_key="amtaf-official:" + slug,
