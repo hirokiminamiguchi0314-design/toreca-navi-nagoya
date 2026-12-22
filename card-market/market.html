@@ -523,6 +523,7 @@
 <script src="reservation-feed.js"></script>
 <script src="r3-prices.js"></script>
 <script src="prices-latest.js"></script>
+<script src="sale-latest.js"></script>
 <script>if(window.CM_PRICES_LATEST)window.R3Prices.replace(DATA,window.CM_PRICES_LATEST);</script>
 <script src="archive6.js"></script><script src="asset-history.js"></script><script src="approved.js"></script>
 <script>
@@ -1932,9 +1933,24 @@ function paths37(p){
  return {local,mail}
 }
 function exit36(p){const o=paths37(p);return o.local||o.mail}
+function saleNorm36(x){return String(x==null?'':x).normalize('NFKC').replace(/\s+/g,'').toLowerCase()}
+function saleRar36(x){return saleNorm36(String(x==null?'':x).replace(/[‐−—–－]/g,'-').replace(/☆/g,'★')).toUpperCase()}
+function saleHit36(x,r){
+ if(!x||!r||!x.productName||!x.code||!r.name||!r.code)return false;
+ if(saleNorm36(x.productName)!==saleNorm36(r.name))return false;
+ if(saleNorm36(x.code)!==saleNorm36(r.code))return false;
+ const xr=String(x.rarity==null?'':x.rarity).trim(),rr=String(r.rarity==null?'':r.rarity).trim();
+ if(xr&&!/^[-‐−—–－]$/.test(xr)&&rr&&saleRar36(xr)!==saleRar36(rr))return false;
+ const xs=String(x.series==null?'':x.series).trim(),rs=String(r.series==null?'':r.series).trim();
+ if(xs&&rs&&saleNorm36(xs)!==saleNorm36(rs))return false;
+ return true
+}
 function sale36(p,o){
  const r=meta36(o);if(!r||p.y!=='single'||p.t!=='pokemon')return;
- return checkedOffers.find(x=>x.productName===r.name&&x.code===r.code&&x.rarity===r.rarity&&norm36(x.series)===norm36(r.series)&&Date.now()-Date.parse(x.checkedAt)<259200000&&Date.parse(x.checkedAt)<=Date.now())
+ const now=Date.now(),all=[].concat(Array.isArray(window.checkedOffers)?window.checkedOffers:[],Array.isArray(window.CM_SALE_OFFERS)?window.CM_SALE_OFFERS:[]);
+ const live=all.filter(x=>{if(!saleHit36(x,r))return false;const t=Date.parse(x.checkedAt);return Number.isFinite(t)&&t<=now&&now-t<259200000});
+ live.sort((a,b)=>(Number(a.price)||0)-(Number(b.price)||0));
+ return live[0]
 }
 function fillCandidates(){
  const select=el36('buy-product'),old=select.value,q=el36('buy-query').value;

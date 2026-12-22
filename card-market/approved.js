@@ -208,6 +208,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
        `<small class="prCat">${h([p.c,setOf(p)].filter(Boolean).join(' ／ '))}</small>`+
        `<span class="prTags"><span class="prMeth ${r.method}">${mIco}<b>${methodLabel}</b></span><span class="prShop">${h(shopName)}・${h(shopArea)}</span></span>`+
        `<small class="prCost">原価 ${money(r.cost)} ／ ${r.lot?'手持ち '+r.qty+prUnitWord(p):'販売在庫'}</small>`+
+       (r.sale?`<span class="prSale"${/^https:\/\//.test(r.sale.saleUrl||'')?` role="link" tabindex="0" data-sale-url="${h(r.sale.saleUrl)}"`:''}>${h(r.sale.seller||'販売店')} ${h(r.sale.condition||'状態A')} ${h(fmtMDHM(Date.parse(r.sale.checkedAt)))}確認${/^https:\/\//.test(r.sale.saleUrl||'')?' <i aria-hidden="true">↗</i>':''}</span>`:'')+
      `</span>`+
      `<span class="prRight"><small class="prLab">${isRef?'参考価格':'最高確定買取'}</small>`+
        `<b class="prPrice">${money(o[2])}</b>`+
@@ -231,11 +232,12 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
      const inv=invPeek(p)
      const lot=inv&&sortedLots(inv).find(l=>lotAvail(inv,l)>0)
      if(lot&&!Number.isFinite(lot.unit))continue
-     const cost=lot?lotCost(lot)/lot.qty:sale36(p,best.o)?.price
+     const sale=lot?null:sale36(p,best.o)
+     const cost=lot?lotCost(lot)/lot.qty:sale?.price
      if(!Number.isFinite(cost)||cost<=0)continue
      const delta=Math.round(best.o[2]-cost)
      const qty=lot?Math.max(1,lotAvail(inv,lot)):1
-     rows.push({p,best,cost,delta,qty,lot:!!lot,state:best.state,method:best.method})
+     rows.push({p,best,cost,delta,qty,lot:!!lot,sale,state:best.state,method:best.method})
    }
    profitRadarState={latestT}
    const confirmed=rows.filter(r=>r.state==='確定')
@@ -438,7 +440,8 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
      `<a class="pdBtnGreen" href="${h(go(15,{id:p.id}))}">${prIco.cart}売却予定リストに追加</a>`+
      `<div class="pdQuick"><a href="${h(route(46))}">店舗比較</a><a href="${h(route(49,{id:null,product:p.id,tab:'registered'},false))}">アラート登録</a><a href="${h(go(52,{id:p.id}))}">在庫登録</a></div>`
    const noPrice=!m.topOffer?note('72時間以内の確定・参考買取価格がありません。取得元の買取表を確認してください。'):''
-   return `<div class="pdWrap">${noPrice}${hero}${stats}${tabsHtml}${tabHtml}${invCard}${simCard}${actions}${dspFoot()}</div>`
+   const saleSrc=(m.sale&&m.lotUnit==null)?`<div class="pdSaleSrc" id="pdSaleSrc"><span class="pdSaleTag">販売在庫</span>${/^https:\/\//.test(m.sale.saleUrl||'')?`<a href="${h(m.sale.saleUrl)}" target="_blank" rel="noopener">${h(m.sale.seller||'販売店')} ↗</a>`:h(m.sale.seller||'販売店')}<span class="pdSaleCond">${h(m.sale.condition||'状態A')}</span><b>${money(m.sale.price)}</b><small>${h(fmtMDHM(Date.parse(m.sale.checkedAt)))} 取得・72時間以内</small></div>`:''
+   return `<div class="pdWrap">${noPrice}${hero}${stats}${saleSrc}${tabsHtml}${tabHtml}${invCard}${simCard}${actions}${dspFoot()}</div>`
  }
  function pdVals(){
    const g=(sel,key)=>{const el=app.querySelector(sel);return el?el.value:(draft.product===pick?.id?String(draft[key]??''):'')}
@@ -1673,6 +1676,8 @@ function render(){
  }
  app.onsubmit=e=>{e.preventDefault();if(e.target.id==='shSearchForm'){const v=e.target.querySelector('input')?.value.trim()||'';location.href=route(page,{q:v||null},true);return}if(e.target.id==='shEditForm'){shSubmitEdit(e.target);return}if(e.target.id==='alertForm'){alertRegister(e.target);return}if(e.target.id==='alertSearch'){const aq=(e.target.querySelector('input')?.value||'').trim();location.href=route(49,{tab:'registered',alertq:aq||null,product:null},true);return}if(e.target.id==='archiveSearch'){location.href=route(page,Object.fromEntries(new FormData(e.target)),true);return}if(e.target.classList.contains("flow")){submitFlow(e.target);return}run(e.target.querySelector('input').value.trim())}
  app.onchange=e=>{if(e.target.dataset.key)change(e.target.dataset.key,e.target.value)}
+ app.addEventListener('click',e=>{const s=e.target.closest('[data-sale-url]');if(!s)return;e.preventDefault();e.stopPropagation();const u=s.dataset.saleUrl;if(/^https:\/\//.test(u))window.open(u,'_blank','noopener')},true)
+ app.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const s=e.target.closest('[data-sale-url]');if(!s)return;e.preventDefault();e.stopPropagation();const u=s.dataset.saleUrl;if(/^https:\/\//.test(u))window.open(u,'_blank','noopener')},true)
  app.onclick=e=>{
    const ak=e.target.closest('[data-akey]')
    if(ak){if(alertMarkRead([ak.dataset.akey]))alertCache=null;if(ak.tagName!=='A'){e.preventDefault();render()}return}

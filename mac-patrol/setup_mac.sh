@@ -10,12 +10,13 @@
 #   3) GitHubへの書き込み認証（gh auth / macOSキーチェーン）を確認。未認証なら日本語で案内
 #   4) Python仮想環境 ~/card-market-patrol/.venv を作成（追加ライブラリ不要・標準ライブラリのみ）
 #   5) ~/bin/cm-patrol ショートカットを作成
-#   6) launchd に5本の自動実行を登録
+#   6) launchd に6本の自動実行を登録
 #        ① com.cardmarket.patrol.box         10:00, 12:00, 13:05, 14:05, 15:00, 16:00, 18:00, 21:45
 #        ② com.cardmarket.patrol.single      10:05, 12:05, 15:05, 18:05
 #        ③ com.cardmarket.patrol.x.osu       12:15, 14:15, 16:15, 19:15   （大須・名駅など）
 #        ④ com.cardmarket.patrol.x.aichi     12:35, 14:35, 16:35, 19:35   （大須以外の愛知県内）
 #        ⑤ com.cardmarket.patrol.lottery     07:30, 12:30, 18:30, 22:00   （抽選・予約情報）
+#        ⑥ com.cardmarket.patrol.sale        07:50, 13:50, 19:50         （販売価格：晴れる屋2通販・トレカキャンプ通販 状態A）
 #   7) 動作テスト（Xテキスト抽出＋DB突合ユニットテスト）を実行
 set -euo pipefail
 
@@ -223,6 +224,7 @@ PLIST_LIST+=("$(write_plist com.cardmarket.patrol.single     single    '10:05 12
 PLIST_LIST+=("$(write_plist com.cardmarket.patrol.x.osu      x         '12:15 14:15 16:15 19:15')")
 PLIST_LIST+=("$(write_plist com.cardmarket.patrol.x.aichi   aichi     '12:35 14:35 16:35 19:35')")
 PLIST_LIST+=("$(write_plist com.cardmarket.patrol.lottery  lottery   '07:30 12:30 18:30 22:00')")
+PLIST_LIST+=("$(write_plist com.cardmarket.patrol.sale     sale      '07:50 13:50 19:50')")
 
 if command -v launchctl >/dev/null 2>&1 && [ "$OS" = "Darwin" ]; then
   UID_NUM="$(id -u)"
@@ -253,7 +255,8 @@ cat <<SUMMARY
    cm-patrol x                  ③ 大須・名駅などのX投稿（テキスト＋OCR）
    cm-patrol aichi              ④ 大須以外の愛知県内X投稿（テキスト＋OCR）
    cm-patrol lottery            ⑤ 抽選・予約情報（公式URLのみ・受付中/開始前を締切順）
-   cm-patrol all                ①〜⑤を順番に実行
+   cm-patrol sale               ⑥ 販売価格（晴れる屋2通販・トレカキャンプ通販の状態A在庫）
+   cm-patrol all                ①〜⑥を順番に実行
    cm-patrol status             最後の実行結果・launchd登録状況
    cm-patrol logs 50            ログ表示
 
@@ -263,6 +266,7 @@ cat <<SUMMARY
    ③ 大須X      12:15 / 14:15 / 16:15 / 19:15
    ④ 愛知X      12:35 / 14:35 / 16:35 / 19:35
    ⑤ 抽選・予約 07:30 / 12:30 / 18:30 / 22:00
+   ⑥ 販売価格   07:50 / 13:50 / 19:50
 
  メモ:
    ・Wi-Fiにつながっていて、フタを閉じていてもスリープしない設定（電源接続＋設定）だと安定します。

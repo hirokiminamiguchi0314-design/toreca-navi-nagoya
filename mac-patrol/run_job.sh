@@ -63,12 +63,16 @@ case "$cmd" in
   lottery)
     run_py lottery job_lottery.py "$@"
     ;;
+  sale)
+    run_py sale job_sale.py "$@"
+    ;;
   all)
     run_py box job_web_box.py "$@"
     run_py single job_web_single.py "$@"
     run_py x_osu job_x_patrol.py --targets x_targets.json "$@"
     run_py x_aichi job_x_patrol.py --targets x_targets_aichi.json "$@"
     run_py lottery job_lottery.py "$@"
+    run_py sale job_sale.py "$@"
     ;;
   test)
     ( cd "$SCRIPT_DIR" && "$PY" test_x_match.py && "$PY" common_sync.py info --repo "$REPO_DIR" )
@@ -83,7 +87,7 @@ case "$cmd" in
     "$PY" - "$STATE" <<'PYEOF'
 import json, sys, pathlib
 state = pathlib.Path(sys.argv[1])
-for name in ["last_box.json", "last_single.json", "last_x_osu.json", "last_x_aichi.json", "last_lottery.json"]:
+for name in ["last_box.json", "last_single.json", "last_x_osu.json", "last_x_aichi.json", "last_lottery.json", "last_sale.json"]:
     p = state / name
     if not p.exists():
         print(f"{name}: まだ実行なし")
@@ -126,7 +130,8 @@ CARD MARKET Mac patrol — 使い方
   cm-patrol x              ③ 大須組X投稿（テキスト＋OCR）
   cm-patrol aichi          ④ 大須以外の愛知X投稿（テキスト＋OCR）
   cm-patrol lottery        ⑤ 抽選・予約情報（公式URLのみ・受付中/開始前を締切順）
-  cm-patrol all            ①〜⑤を順番に実行
+  cm-patrol sale           ⑥ 販売価格（晴れる屋2通販・トレカキャンプ通販の状態A在庫）
+  cm-patrol all            ①〜⑥を順番に実行
   cm-patrol status         最後の実行結果とlaunchd登録状況
   cm-patrol logs [行数]     ログ表示
   cm-patrol test           ユニットテストとマスター確認

@@ -1,4 +1,4 @@
-# CARD MARKET Mac自動巡回パック（5本立て）
+# CARD MARKET Mac自動巡回パック（6本立て）
 
 MacBookで公式サイト・X投稿の買取価格と抽選・予約情報を取得し、CARD MARKET本番の
 `card-market/prices-latest.js` / `card-market/reservation-feed.js` を安全にマージ更新して GitHub（`main`）へ push する自動巡回パックです。
@@ -18,13 +18,13 @@ curl -fsSL https://raw.githubusercontent.com/hirokiminamiguchi0314-design/toreca
 - GitHubへの書き込み認証を確認（`gh auth` か macOSキーチェーン。未認証なら日本語で案内）
 - Python仮想環境 `~/card-market-patrol/.venv` を作成（追加パッケージなし）
 - `~/bin/cm-patrol` ショートカットを作成
-- `launchd` に5本の自動実行を登録（下記スケジュール）
+- `launchd` に6本の自動実行を登録（下記スケジュール）
 - 動作テスト（Xテキスト抽出＋DB突合のユニットテスト）を実行
 
 > このリポジトリは **public** です（`raw.githubusercontent.com` から直接ダウンロードできます）。
 > パスワード・トークンなどの秘密情報はこのパック内には保存しません。
 
-## 5本立て構成とスケジュール（日本時間）
+## 6本立て構成とスケジュール（日本時間）
 
 | # | ジョブ | コマンド | 内容 | 自動実行（毎日） |
 |---|---|---|---|---|
@@ -33,6 +33,7 @@ curl -fsSL https://raw.githubusercontent.com/hirokiminamiguchi0314-design/toreca
 | ③ | 大須X（テキスト＋OCR） | `cm-patrol x` | 大須・名駅など（買取サムライ、GIRAFULL、トレカキャンプ、トレカマスター、プレイズ、トップカード、Wonder Liz、らいおん、買取番長、トレカリミテッド、竜星の嵐、トレカチャンピオン、KoDuckYa、買取ひよこ 等） | 12:15, 14:15, 16:15, 19:15 |
 | ④ | 愛知その他X（テキスト＋OCR） | `cm-patrol aichi` | 大須以外の愛知県内（カードラボ名駅9F・豊橋、宝島師勝・長久手、バズーカ豊田・名古屋、プレイズ安城/ららぽーと安城、お宝創庫 大府/豊田/西尾/半田/安城/知立/刈谷/中村/鳴海/みなと/堀田、三洋堂トレカ館 新開橋/清洲/鳥居松/愛知東郷/梅坪/乙川 等） | 12:35, 14:35, 16:35, 19:35 |
 | ⑤ | 抽選・予約情報 | `cm-patrol lottery` | ポケカ（全国オンライン＋愛知/東海の店頭）、ワンピース（全国オンライン）の受付中・開始前を締切順で `card-market/reservation-feed.js` へ反映 | 07:30, 12:30, 18:30, 22:00 |
+| ⑥ | 販売価格 | `cm-patrol sale` | 晴れる屋2通販・トレカキャンプ通販の状態A在庫あり価格を取得し、買取DBに一致する販売レコードを `card-market/sale-latest.js`（`window.CM_SALE_OFFERS`）へ反映。差益レーダー（cm=5）・差益詳細（cm=6）の販売在庫価格に使用 | 07:50, 13:50, 19:50 |
 
 ③は大須の爆速反映を邪魔しないよう、①の直後ではなく少し後の時間帯に走ります。④は③のさらに後に追いかけます。
 
@@ -56,7 +57,8 @@ cm-patrol single             # ②
 cm-patrol x                  # ③ 大須
 cm-patrol aichi              # ④ 愛知その他
 cm-patrol lottery            # ⑤ 抽選・予約情報
-cm-patrol all                # ①〜⑤を順に実行
+cm-patrol sale               # ⑥ 販売価格（晴れる屋2通販・トレカキャンプ通販 状態A在庫）
+cm-patrol all                # ①〜⑥を順に実行
 cm-patrol status             # 最後の実行結果と launchd 登録状況
 cm-patrol logs 50            # ログ表示
 cm-patrol test               # ユニットテスト＋マスター件数確認
@@ -72,7 +74,7 @@ cm-patrol test               # ユニットテスト＋マスター件数確認
   - カード名・型番・レアリティ・シリーズから正規商品ID（`product_...`）へ突合。同名商品が複数あるときは
     既存 `prices-latest.js` での採用実績 → officialId → ID順で決め、レアリティや型番が食い違う場合は推測せず保留します。
   - 書き出し前に Web サイト側 `r3-prices.js` と同じ検証（`validate_row`）を全行に実行し、行数急減・重複・形式破れを検知したら書き込みを中止。
-  - `fcntl.flock` により5本が同時に走っても衝突しないよう直列化。
+  - `fcntl.flock` により6本が同時に走っても衝突しないよう直列化。
   - 更新は必ず `git pull --rebase origin main` → 担当分だけマージ → `git add card-market/prices-latest.js` → `git commit` → `git push origin main`。
     失敗時はリモートに合わせて取り込み直し、最大3回まで自動再試行します（`--dry-run` は一切書き換えません）。
 - **① `job_web_box.py`**：BOX/PSA中心。買取EXPOは公式カタログAPI、トレカバンク・海峡通信は公式ページ、買取ホムラは公式BOX表、
@@ -110,6 +112,7 @@ mac-patrol/
   job_web_box.py        ① BOX・PSA（公式Web）
   job_web_single.py     ② シングル（公式Web）
   job_lottery.py        ⑤ 抽選・予約情報（公式URLのみ）
+  job_sale.py           ⑥ 販売価格（晴れる屋2通販・トレカキャンプ通販 状態A在庫）
   job_x_patrol.py       ③④ X（テキスト＋OCR）
   ocr_vision.swift      macOS Vision OCRヘルパー
   x_targets.json        ③ 大須・名駅などのXアカウント
@@ -126,7 +129,7 @@ mac-patrol/
 - 仮想環境：`~/card-market-patrol/.venv`
 - 状態・キャッシュ：`~/card-market-patrol/state/`（`last_*.json`, `amtaf_cache.json`, `amtaf_pages/`, `x_img/`, `x_ocr/`）
 - ログ：`~/card-market-patrol/logs/`
-- launchd：`~/Library/LaunchAgents/com.cardmarket.patrol.{box,single,x.osu,x.aichi,lottery}.plist`
+- launchd：`~/Library/LaunchAgents/com.cardmarket.patrol.{box,single,x.osu,x.aichi,lottery,sale}.plist`
 
 ## 止め方・入れ直し方
 
