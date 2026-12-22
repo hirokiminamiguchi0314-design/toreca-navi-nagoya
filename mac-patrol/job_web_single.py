@@ -6,6 +6,7 @@
   * AMTAF 名古屋大須店     公式買取価格検索（全ページ。最終更新が変わったときだけ再取得）
   * シンソク               公式郵送API（/api/items type=NORMAL）
   * 遊々亭                 公式郵送買取表（環境により403。取得できたときだけ更新）
+  * おたちゅう秋葉原5号店  公式買取価格表（ポケカ各シリーズ・プロモ・ワンピ singles）
 
 AMTAF の取得結果は state/amtaf_cache.json に保存し、①BOXジョブが BOX 突合に再利用する。
 使い方:
@@ -31,6 +32,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import amtaf  # noqa: E402
 import common_sync as cs  # noqa: E402
+import extra_stores as ex  # noqa: E402
 
 JST = cs.JST
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
@@ -274,7 +276,7 @@ def owned_single_row(r):
     src = r.get("officialSource")
     if src in ("hareruya2", "yuyu-tei"):
         return r.get("type") == "single"
-    if src in ("amtaf-official", "shinsoku"):
+    if src in ("amtaf-official", "shinsoku", "otachu-akiba"):
         return r.get("type") == "single"
     return False
 
@@ -286,7 +288,7 @@ def main():
     ap.add_argument("--state", default=str(cs.DEFAULT_STATE))
     ap.add_argument("--now", default="")
     ap.add_argument("--out", default="")
-    ap.add_argument("--skip", default="", help="カンマ区切り除外: hareruya,amtaf,shinsoku,yuyu")
+    ap.add_argument("--skip", default="", help="カンマ区切り除外: hareruya,amtaf,shinsoku,yuyu,otachu")
     ap.add_argument("--amtaf-slug", default="", help="デバッグ用: AMTAFを1タイトルだけクロール (pokemon/onepiece/dragon_ball/yugioh)")
     args = ap.parse_args()
     now = cs.parse_now(args.now)
@@ -305,6 +307,7 @@ def main():
         ("amtaf", "amtaf-official", lambda: collect_amtaf_single(master, now, state_dir, args.amtaf_slug or None)),
         ("shinsoku", "shinsoku", lambda: collect_shinsoku_single(master, now)),
         ("yuyu", "yuyu-tei", lambda: collect_yuyu_tei(master, now)),
+        ("otachu", "otachu-akiba", lambda: ex.collect_otachu_single(master, now)),
     ]
     results = {}
     all_rows = []

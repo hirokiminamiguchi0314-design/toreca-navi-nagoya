@@ -1,0 +1,913 @@
+#!/usr/bin/env python3
+"""郵送・東京 Web 3店の取得 — CARD MARKET Mac patrol（①BOX/②シングル 追加分）
+
+  * ラントゥ買取           公式 WooCommerce Store API（BOX・パック・カートン区分）
+  * おたちゅう秋葉原5号店  公式買取価格表（ポケカ/ワンピ singles・PSA10・BOX）
+  * 買取ルデヤ             公式買取価格表（ポケカ/ワンピ/DB/遊戯王 BOX）
+
+方針:
+  - 商品名・型番・レアリティ・状態が確実に一致した行だけ採用する。
+    条件が分かれたり候補が複数で絞れない場合は推測せず held としてスキップ。
+  - 標準ライブラリのみ（urllib / re / html）。
+"""
+from __future__ import annotations
+
+import collections
+import gzip
+import html as H
+import json
+import re
+import time
+import unicodedata
+import urllib.request
+from datetime import datetime
+from pathlib import Path
+
+import common_sync as cs
+
+JST = cs.JST
+UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
+HDR = {"User-Agent": UA, "Accept-Language": "ja-JP,ja;q=0.9", "Accept-Encoding": "gzip"}
+TIMEOUT = 60
+
+SHOP_RUNTO = "ラントゥ買取"
+SHOP_OTACHU = "おたちゅう秋葉原5号店"
+SHOP_RUDEYA = "買取ルデヤ"
+REGION_TOKYO = "東京"
+
+RUNTO_API = "https://runto666.com/wp-json/wc/store/v1/products"
+RUNTO_URL = "https://runto666.com/"
+OTACHU_BASE = "https://otachu-akiba.com/1gocard/buying_price/"
+RUDEYA_BASE = "https://kaitori-rudeya.com/category/detail/"
+
+# --------------------------------------------------------------------------- http
+def http_get(url, *, retries=2, timeout=TIMEOUT, limit=40_000_000):
+    """(body_bytes, headers dict) を返す。失敗時は例外。"""
+    last = None
+    for i in range(retries + 1):
+        try:
+            req = urllib.request.Request(url, headers=HDR)
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                raw = r.read(limit + 1)
+                enc = r.headers.get("Content-Encoding", "")
+                headers = {k.lower(): v for k, v in r.headers.items()}
+            if len(raw) > limit:
+                raise ValueError("response too large")
+            if enc == "gzip" or raw[:2] == b"\x1f\x8b":
+                raw = gzip.decompress(raw)
+            return raw, headers
+        except Exception as e:  # noqa: BLE001
+            last = e
+            time.sleep(1.0 * (i + 1))
+    raise last
+
+
+# --------------------------------------------------------------------------- text / matching
+STOP_WORDS = [
+    "ポケモンカードゲーム", "ポケモンカード", "onepieceカードゲーム", "onepiece cardgame",
+    "one pieceカードゲーム", "one piece cardgame", "one piece", "onepiece", "カードゲーム",
+    "遊戯王ocgデュエルモンスターズ", "遊戯王ocg", "遊戯王", "ocg", "デュエルモンスターズ",
+    "ドラゴンボールスーパーカードゲーム", "ドラゴンボールスーパーダイバーズ", "フュージョンワールド",
+    "アドバンスパック", "アシストパック付き", "基本拡張パック",
+    "s&v", "s&s", "スカーレット&バイオレット", "スカーレット＆バイオレット",
+    "ソード&シールド", "ソード＆シールド",
+    "拡張パック", "強化拡張パック", "ハイクラスパック", "ブースターパック",
+    "エクストラブースター", "プレミアムブースター", "box", "ボックス", "card",
+]
+_CODE_TOKEN = re.compile(
+    r"^(?:op|eb|prb|st|fb|sb|sv\d+[a-z]*|[ms]\d+[a-z]?|ua\d*bt)[\-_]?\d*[a-z_]*$", re.I)
+
+
+def _tokens(s):
+    s = unicodedata.normalize("NFKC", str(s or "")).lower()
+
+    def _br(m):
+        inner = m.group(1).strip()
+        if re.fullmatch(r"[a-z0-9_.\-]+", inner.lower()):
+            return " "
+        return " " + inner + " "
+
+    s = re.sub(r"[\[【]([^\]】]*)[\]】]", _br, s)
+    s = re.sub(r"[（(]([^）)]*)[）)]", r" \1 ", s)
+    s = re.sub(r"[「」『』]", " ", s)
+
+    words = []
+    for w in s.split():
+        if _CODE_TOKEN.match(w):
+            continue
+        words.append(w)
+    s = " ".join(words)
+    for w in sorted(STOP_WORDS, key=len, reverse=True):
+        s = s.replace(w, " ")
+    s = re.sub(r"(?<=[a-z])(?=\d)", " ", s)
+    s = re.sub(r"(?<=\d)(?=[a-z])", " ", s)
+    s = re.sub(r"[&/／・\-–—,、]", " ", s)
+    return [x for x in s.split() if x]
+
+
+def _sealed_index(master):
+    """(title, トークン集合) と (title, 連結文字列) の2索引（masterにキャッシュ）。"""
+    idx = getattr(master, "_extra_sealed_idx", None)
+    if idx is not None:
+        return idx
+    k1 = collections.defaultdict(list)
+    k2 = collections.defaultdict(list)
+    for p in master.market_products:
+        if p.get("y") not in ("box", "pack") or not p.get("t"):
+            continue
+        t = _tokens(p.get("n") or "")
+        if not t:
+            continue
+        k1[(p["t"], tuple(sorted(set(t))))].append(p)
+        k2[(p["t"], "".join(t))].append(p)
+    idx = {"k1": k1, "k2": k2}
+    master._extra_sealed_idx = idx
+    return idx
+
+
+def _resolve_ranked(master, cands):
+    """候補が複数なら既存フィード採用実績で一意に絞る。絞れなければ None。"""
+    cands = list({p["id"]: p for p in cands}.values())
+    if not cands:
+        return None
+    if len(cands) == 1:
+        return cands[0]
+    mx = max(master.feed_counts.get(p["id"], 0) for p in cands)
+    top = [p for p in cands if master.feed_counts.get(p["id"], 0) == mx]
+    if mx > 0 and len(top) == 1:
+        return top[0]
+    return None
+
+
+_TITLE_ALIAS = {
+    ("one_piece", "romance dawn"): "ロマンスドーン",
+}
+_JAN_BOX_MAP = {
+    "4521329462448": "product_4b00eca06337d065e8ac",  # ハドウシーカー
+    "4521329462233": "product_b05079f0c583ae88ec81",  # ストームエメラルダ
+    "4521329431932": "product_2a54c7f20649624568b8",  # MEGAドリームex
+    "4521329346038": "product_2c33f2afc91d09a4b033",  # ポケモンカード151
+    "4521329361239": "product_4d36cbdb592d87334310",  # クリムゾンヘイズ
+    "4521329346182": "product_ac7e72621ef782a45959",  # クレイバースト
+}
+
+
+def match_sealed(master, title, name, kinds=("box",), extra=""):
+    """箱・パック商品を名前トークン一致で一意に引く。戻り値は (product or None, why)。"""
+    text = (cs.N(name) + (" " + cs.N(extra) if extra else "")).strip()
+    if not text:
+        return None, "empty"
+    low = text.lower()
+    for (t, alias), target in _TITLE_ALIAS.items():
+        if t == title and alias in low:
+            return match_sealed(master, title, target, kinds=kinds)
+    toks = _tokens(text)
+    if not toks:
+        return None, "empty"
+    idx = _sealed_index(master)
+
+    def lookup(ts):
+        out = {}
+        if not ts:
+            return []
+        for p in idx["k1"].get((title, tuple(sorted(set(ts)))), []):
+            out[p["id"]] = p
+        for p in idx["k2"].get((title, "".join(ts)), []):
+            out[p["id"]] = p
+        return [p for p in out.values() if p.get("y") in kinds]
+
+    out = lookup(toks)
+    if not out and "mega" in toks:
+        out = lookup([x for x in toks if x != "mega"])
+    if not out:
+        return None, "no_match"
+    if len(out) == 1:
+        return out[0], "unique"
+    if "mega" in toks and all(t != "mega" for t in toks):
+        pass
+    if "mega" in toks and len(out) > 1:
+        mm = [p for p in out if "mega" in cs.N(p["n"]).lower()]
+        if len(mm) == 1:
+            return mm[0], "unique_mega"
+    pick = _resolve_ranked(master, out)
+    if pick:
+        return pick, "ranked"
+    return None, "ambig"
+
+
+def _make_row(master, pid, **kw):
+    return master.make_row(pid, **kw)
+
+
+# --------------------------------------------------------------------------- ラントゥ（Runto）
+_RUNTO_CAT = {"ポケモンカード": "pokemon", "ONE PIECE": "one_piece",
+              "遊戯王": "yu_gi_oh", "ドラゴンボール": "dragon_ball"}
+_RUNTO_COND_MAP = {
+    "シュリンク有": "シュリンク有",
+    "シュリンク無": "シュリンク無",
+    "旧・シュリンク有": "シュリンク有",
+    "新:ペリペリ・シュリンク有": "シュリンク有",
+    "新:ペリペリ・シュリンク無": "シュリンク無",
+}
+
+
+def _runto_title(p):
+    for c in p.get("categories") or []:
+        n = H.unescape(c.get("name") or "")
+        if n in _RUNTO_CAT:
+            return _RUNTO_CAT[n]
+    nm = H.unescape(p.get("name") or "")
+    if "UNION ARENA" in nm.upper():
+        return "union_arena"
+    return None
+
+
+def _price_of(p):
+    try:
+        return int(str((p.get("prices") or {}).get("price") or "0").strip())
+    except Exception:  # noqa: BLE001
+        return 0
+
+
+def _parse_last_modified(headers):
+    lm = (headers or {}).get("last-modified", "").strip()
+    if not lm:
+        return None
+    try:
+        if lm.isdigit():
+            return datetime.fromtimestamp(int(lm), tz=JST).replace(microsecond=0)
+        from email.utils import parsedate_to_datetime
+        dt = parsedate_to_datetime(lm)
+        if dt.tzinfo is None:
+            return None
+        return dt.astimezone(JST).replace(microsecond=0)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _fetch_runto_pages(kind):
+    out = []
+    last_mod = None
+    for page in range(1, 11):
+        if kind == "variation":
+            url = f"{RUNTO_API}?type=variation&per_page=100&page={page}"
+        else:
+            url = f"{RUNTO_API}?per_page=100&page={page}"
+        raw, hdr = http_get(url, timeout=45)
+        arr = json.loads(raw.decode("utf-8", "replace"))
+        if not isinstance(arr, list) or not arr:
+            break
+        out.extend(arr)
+        if last_mod is None and kind == "product":
+            last_mod = _parse_last_modified(hdr)
+        if len(arr) < 100:
+            break
+    return out, last_mod
+
+
+def collect_runto(master, now):
+    checked = now.isoformat(timespec="seconds")
+    products, last_mod = _fetch_runto_pages("product")
+    variations, _ = _fetch_runto_pages("variation")
+    obs_dt = last_mod or now
+    obs = obs_dt.date().isoformat()
+    posted = obs_dt.isoformat(timespec="seconds")
+    base_terms = ("ラントゥ公式オンライン買取ストア（WooCommerce Store API "
+                  + now.strftime("%Y-%m-%d %H:%M")
+                  + " 取得）の出品価格。店頭・郵送の適用、在庫・事前予約の状況は公式で要確認。")
+
+    by_parent = collections.defaultdict(list)
+    for v in variations:
+        if isinstance(v, dict) and v.get("parent"):
+            by_parent[v["parent"]].append(v)
+
+    rows = []
+    stats = collections.Counter()
+    for p in products:
+        if not isinstance(p, dict):
+            continue
+        title = _runto_title(p)
+        if not title:
+            stats["skip_nocategory"] += 1
+            continue
+        name = H.unescape(p.get("name") or "").strip()
+        ptype = p.get("type")
+        if ptype == "variable":
+            vs = by_parent.get(p.get("id")) or []
+            if not vs:
+                stats["skip_var_no_children"] += 1
+                continue
+            for v in vs:
+                if v.get("is_in_stock") is False:
+                    stats["skip_out_of_stock"] += 1
+                    continue
+                price = _price_of(v)
+                if price <= 0:
+                    stats["skip_price0"] += 1
+                    continue
+                var = v.get("variation") or ""
+                attr, _, val = var.partition(": ")
+                val = val.strip()
+                extra = ""
+                if val in _RUNTO_COND_MAP:
+                    cond = _RUNTO_COND_MAP[val]
+                    kinds = ("box",)
+                elif val == "パック":
+                    cond, kinds, extra = "バラパック", ("pack",), "パック"
+                elif val == "カートン":
+                    stats["skip_carton"] += 1
+                    continue
+                elif "ペリペリ" in val or "ぺりぺり" in val:
+                    stats["skip_periperi"] += 1
+                    continue
+                elif attr == "デッキ" and val == "BOX":
+                    cond, kinds = "未開封", ("box",)
+                elif attr == "Box" and val in ("ロングパック", "ショートパック"):
+                    cond, kinds, extra = "バラパック", ("pack",), val
+                elif attr == "pa_３" or val in ("2セット", "3"):
+                    stats["skip_bundle"] += 1
+                    continue
+                else:
+                    stats["skip_variation_other"] += 1
+                    continue
+                cand, why = match_sealed(master, title, name, kinds=kinds, extra=extra)
+                if not cand:
+                    stats["held_variation_" + why] += 1
+                    continue
+                row = _make_row(
+                    master, cand["id"], shop=SHOP_RUNTO, region=REGION_TOKYO, method="mail_in",
+                    price=price, condition=cond, source="runto-official", url=RUNTO_URL,
+                    terms=base_terms + " 条件表記: " + var.strip(),
+                    observed=obs, checked_at=checked, posted=posted, unit="個",
+                    src_key="runto-official:" + str(v.get("id")),
+                    src_name=name + (" / " + var.strip() if var else ""))
+                if row:
+                    rows.append(row)
+                    stats["box_variation" if kinds == ("box",) else "pack_variation"] += 1
+        elif ptype == "simple":
+            if p.get("is_in_stock") is False:
+                stats["skip_out_of_stock"] += 1
+                continue
+            price = _price_of(p)
+            if price <= 0:
+                stats["skip_price0"] += 1
+                continue
+            cand, why = match_sealed(master, title, name, kinds=("box",))
+            if not cand:
+                stats["held_simple_" + why] += 1
+                continue
+            cond = "シュリンク有" if title == "pokemon" else "未開封"
+            row = _make_row(
+                master, cand["id"], shop=SHOP_RUNTO, region=REGION_TOKYO, method="mail_in",
+                price=price, condition=cond, source="runto-official", url=RUNTO_URL,
+                terms=base_terms + " 条件表記: 表示は新品・未開封の買取価格。",
+                observed=obs, checked_at=checked, posted=posted, unit="個",
+                src_key="runto-official:" + str(p.get("id")), src_name=name)
+            if row:
+                rows.append(row)
+                stats["box_simple"] += 1
+        else:
+            stats["skip_other_type"] += 1
+
+    # 同じ商品×条件で価格が割れたら推測せず両方保留（旧/新シュリンク等）
+    prices_by_key = collections.defaultdict(set)
+    for r in rows:
+        prices_by_key[(r["product"], r["condition"])].add(r["price"])
+    conflicts = {k for k, v in prices_by_key.items() if len(v) > 1}
+    if conflicts:
+        stats["conflict_dropped"] = sum(1 for r in rows if (r["product"], r["condition"]) in conflicts)
+        rows = [r for r in rows if (r["product"], r["condition"]) not in conflicts]
+
+    good, bad = cs.finalize_rows(master, rows)
+    return {"ok": True, "rows": good,
+            "stats": {"fetched_products": len(products), "fetched_variations": len(variations),
+                      "rows": len(good), "rejected": len(bad), "observed": obs,
+                      "detail": dict(stats)}, "rejected": bad}
+
+
+# --------------------------------------------------------------------------- おたちゅう
+def _plain(x):
+    x = re.sub(r"<br\s*/?>", " ", x or "", flags=re.I)
+    x = re.sub(r"<[^>]+>", "", x)
+    return re.sub(r"\s+", " ", H.unescape(x)).strip()
+
+
+def _split_small(cell_html):
+    m = re.search(r"<small[^>]*>(.*?)</small>", cell_html or "", re.S)
+    small = _plain(m.group(1)) if m else ""
+    name = _plain(re.sub(r"<small[^>]*>.*?</small>", "", cell_html or "", flags=re.S))
+    return name, small
+
+
+def _iter_tables(html):
+    for tm in re.finditer(r"<table[^>]*>", html):
+        end = html.find("</table>", tm.start())
+        if end < 0:
+            continue
+        tbl = html[tm.start():end]
+        trs = re.findall(r"<tr[^>]*>(.*?)</tr>", tbl, re.S)
+        if not trs:
+            continue
+        hdr = [_plain(x) for x in re.findall(r"<th[^>]*>(.*?)</th>", trs[0], re.S)]
+        rows = []
+        for tr in trs[1:]:
+            tds = re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)
+            if tds:
+                rows.append(tds)
+        yield hdr, rows
+
+
+def _parse_price_cell(cell_html):
+    t = _plain(cell_html).replace(",", "")
+    m = re.search(r"[¥￥]\s*(\d+)", t)
+    return int(m.group(1)) if m else 0
+
+
+def _md_to_dt(md, now):
+    m = re.fullmatch(r"(\d{1,2})/(\d{1,2})", (md or "").strip())
+    if not m:
+        return None
+    mo, d = int(m.group(1)), int(m.group(2))
+    y = now.year
+    try:
+        dt = datetime(y, mo, d, tzinfo=JST)
+    except ValueError:
+        return None
+    if dt.date() > now.date():
+        try:
+            dt = dt.replace(year=y - 1)
+        except ValueError:
+            return None
+    return dt
+
+
+def _resolve_single(master, title, name, rar, code):
+    """型番+カード名（+レアリティ）でマスター既存商品に一意突合。誤爆なら None。"""
+    cd = cs.code_norm(code)
+    cands = [p for p in (master.s_by_code.get(cd) or [])
+             if p.get("t") == title and p.get("y") == "single" and p["id"] in master.by_id]
+    if not cands:
+        return None
+    nm = cs.N(name)
+    key = cs.compact(nm)
+    pool = [p for p in cands if cs.compact(p["n"]) == key]
+    if not pool:
+        # (SA) 表記（別イラスト）: 名前末尾の (SA) をレアリティ指定として扱う
+        m = re.match(r"^(.*?)\s*[（(]\s*SA\s*[）)]\s*$", nm)
+        if m:
+            base = cs.compact(m.group(1))
+            pool = [p for p in cands
+                    if cs.compact(p["n"]) == base and cs.rarity_match(p.get("r"), "SA")]
+        if not pool:
+            # （マスターボール）/（モンスターボール）表記
+            m2 = re.match(r"^(.*?)\s*[（(]\s*(マスターボール|モンスターボール)\s*[）)]\s*$", nm)
+            if m2:
+                base = cs.compact(m2.group(1))
+                ball = m2.group(2)
+                pool = [p for p in cands
+                        if cs.compact(p["n"]).startswith(base) and ball in cs.N(p["n"])]
+        if not pool:
+            return None
+    if len(pool) == 1:
+        return pool[0]
+    return master.choose_single(pool, rarity=rar or None, title=title)
+
+
+def _resolve_psa(master, name, rar, code):
+    cd = cs.code_norm(code)
+    cands = [p for p in (master.g_by_code.get(cd) or [])
+             if p["id"] in master.by_id and p.get("y") == "psa" and cs.N(p.get("g")) == "10"]
+    if not cands:
+        return None
+
+    def base_name(x):
+        x = cs.N(x)
+        x = re.sub(r"\[[^\]]*\]", "", x)
+        x = re.sub(r"\([^)]*\)", "", x)
+        x = re.sub(r"（[^）]*）", "", x)
+        return cs.compact(x)
+
+    nm = cs.N(name)
+    cn = cs.compact(nm)
+    pn_ex_big = ("EX" in nm)
+    pn_ex_small = ("ex" in nm)
+
+    def ex_ok(p):
+        pn = cs.N(p.get("n") or "")
+        return ("EX" in pn) == pn_ex_big and ("ex" in pn) == pn_ex_small
+
+    pool = [p for p in cands if cs.compact(p.get("n") or "") == cn and ex_ok(p)]
+    if not pool:
+        pool = [p for p in cands if base_name(p.get("n") or "") == base_name(nm) and ex_ok(p)]
+    if not pool:
+        pool = [p for p in cands if cs.compact(p.get("n") or "") and cs.compact(p["n"]) in cn and ex_ok(p)]
+    if not pool:
+        return None
+    if rar:
+        f = [p for p in pool if p.get("r") and cs.rarity_match(p.get("r"), rar)]
+        if f:
+            pool = f
+        elif any(p.get("r") for p in pool):
+            return None
+    if len(pool) > 1:
+        mxlen = max(len(cs.compact(p.get("n") or "")) for p in pool)
+        pool = [p for p in pool if len(cs.compact(p.get("n") or "")) == mxlen]
+    if len(pool) == 1:
+        return pool[0]
+    return _resolve_ranked(master, pool)
+
+
+OTACHU_PAGES_SINGLE = [
+    ("mega", "pokemoncardgamemega/", "pokemon", "ポケカ MEGA"),
+    ("sv", "%e3%83%9d%e3%82%b1%e3%82%ab/", "pokemon", "ポケカ スカーレット＆バイオレット"),
+    ("swsh", "%e5%89%a3%e7%9b%be/", "pokemon", "ポケカ ソード＆シールド"),
+    ("sm", "sunmoon/", "pokemon", "ポケカ サン＆ムーン"),
+    ("promo", "promotional-card/", "pokemon", "ポケカ プロモーションカード"),
+    ("op-single", "onepiececard/", "one_piece", "ワンピース シングルカード"),
+]
+OTACHU_PAGES_BOX = [
+    ("poke-box", "pokemon-card-game/", "pokemon", "ポケカ BOX"),
+    ("op-box", "onepiecscardgame-box/", "one_piece", "ワンピース BOX"),
+    ("psa", "psa-pokemon-cards/", "pokemon", "ポケカ PSA"),
+]
+
+
+def _parse_otachu_single_page(master, html_text, page_url, page_label, title, now, checked):
+    rows = []
+    stats = collections.Counter()
+    for hdr, trows in _iter_tables(html_text):
+        price_idx = next((i for i, h in enumerate(hdr) if "金額" in h), None)
+        if price_idx is None or not any("カード名" in h for h in hdr):
+            continue
+        name_idx = next((i for i, h in enumerate(hdr) if "カード名" in h), None)
+        date_idx = next((i for i in range(len(hdr) - 1, -1, -1) if "更新" in hdr[i]), len(hdr) - 1)
+        code_idx = next((i for i, h in enumerate(hdr) if "型番" in h), None)
+        rar_idx = next((i for i, h in enumerate(hdr) if "レア" in h), None)
+        if code_idx is None and title == "one_piece":
+            continue  # 型番の無い表（ドンカード等）は突合不能
+        for td in trows:
+            if len(td) <= max(price_idx, name_idx):
+                continue
+            price = _parse_price_cell(td[price_idx])
+            if price <= 0:
+                stats["skip_price0"] += 1
+                continue
+            dt = _md_to_dt(_plain(td[date_idx]) if date_idx < len(td) else "", now)
+            if not dt:
+                stats["skip_nodate"] += 1
+                continue
+            if code_idx is not None:
+                # ワンピース singles: 型番・レア・カード名が別セル
+                code = _plain(td[code_idx])
+                rar = _plain(td[rar_idx]) if rar_idx is not None and rar_idx < len(td) else ""
+                name = _plain(td[name_idx])
+                # 型番が「–」等のプレースホルダの行は突合しない
+                if not re.fullmatch(r"[A-Za-z]{1,4}\d{1,3}-\d{2,3}", code or ""):
+                    stats["skip_nocode"] += 1
+                    continue
+            else:
+                name, small = _split_small(td[name_idx])
+                mm = re.match(r"^(\S+)\s+(\d{1,3}/[A-Za-z0-9\-]+)$", small)
+                if mm:
+                    rar, code = mm.group(1), mm.group(2)
+                elif re.fullmatch(r"\d{1,3}/[A-Za-z0-9\-]+", small):
+                    rar, code = "", small
+                else:
+                    stats["skip_nocode"] += 1
+                    continue
+            if not code or not name:
+                stats["skip_nocode"] += 1
+                continue
+            p = _resolve_single(master, title, name, rar, code)
+            if not p:
+                stats["held_single"] += 1
+                continue
+            obs = dt.date().isoformat()
+            posted = dt.isoformat(timespec="seconds")
+            terms = ("おたちゅう秋葉原5号店 公式買取価格表「" + page_label + "」（"
+                     + now.strftime("%Y-%m-%d %H:%M") + " 取得・更新日 " + dt.strftime("%Y-%m-%d")
+                     + "）の掲載価格。店頭・宅配共通表示。状態・在庫により変動、受付は公式で要確認。")
+            row = _make_row(
+                master, p["id"], shop=SHOP_OTACHU, region=REGION_TOKYO, method="both",
+                price=price, condition="通常", source="otachu-akiba", url=page_url, terms=terms,
+                observed=obs, checked_at=checked, posted=posted, unit="枚",
+                src_key="otachu-akiba:" + page_url + ":" + code + ":" + name,
+                src_name=(name + " " + rar + " " + code).strip())
+            if row:
+                rows.append(row)
+                stats["single"] += 1
+    return rows, stats
+
+
+def _parse_otachu_psa_page(master, html_text, page_url, page_label, now, checked):
+    rows = []
+    stats = collections.Counter()
+    for hdr, trows in _iter_tables(html_text):
+        price_idx = next((i for i, h in enumerate(hdr) if "金額" in h), None)
+        if price_idx is None or not any("カード名" in h for h in hdr):
+            continue
+        name_idx = next((i for i, h in enumerate(hdr) if "カード名" in h), None)
+        date_idx = next((i for i in range(len(hdr) - 1, -1, -1) if "更新" in hdr[i]), len(hdr) - 1)
+        for td in trows:
+            if len(td) <= max(price_idx, name_idx):
+                continue
+            price = _parse_price_cell(td[price_idx])
+            if price <= 0:
+                stats["skip_price0"] += 1
+                continue
+            dt = _md_to_dt(_plain(td[date_idx]) if date_idx < len(td) else "", now)
+            if not dt:
+                stats["skip_nodate"] += 1
+                continue
+            name, small = _split_small(td[name_idx])
+            mm = re.match(r"^(\S+)\s+(\d{1,3}/[A-Za-z0-9\-]+)$", small)
+            if mm:
+                rar, code = mm.group(1), mm.group(2)
+            elif re.fullmatch(r"\d{1,3}/[A-Za-z0-9\-]+", small):
+                rar, code = "", small
+            else:
+                stats["skip_nocode"] += 1
+                continue
+            if not code or not name:
+                stats["skip_nocode"] += 1
+                continue
+            p = _resolve_psa(master, name, rar, code)
+            if not p:
+                stats["held_psa"] += 1
+                continue
+            obs = dt.date().isoformat()
+            posted = dt.isoformat(timespec="seconds")
+            terms = ("おたちゅう秋葉原5号店 公式買取価格表「" + page_label + "」（"
+                     + now.strftime("%Y-%m-%d %H:%M") + " 取得・更新日 " + dt.strftime("%Y-%m-%d")
+                     + "）のPSA10掲載価格。店頭・宅配共通表示。状態・在庫・実査定は公式で要確認。")
+            row = _make_row(
+                master, p["id"], shop=SHOP_OTACHU, region=REGION_TOKYO, method="both",
+                price=price, condition="PSA10", source="otachu-akiba", url=page_url, terms=terms,
+                observed=obs, checked_at=checked, posted=posted, unit="枚", grade="10",
+                src_key="otachu-akiba:" + page_url + ":" + code + ":" + name,
+                src_name=(name + " " + rar + " " + code).strip())
+            if row:
+                rows.append(row)
+                stats["psa"] += 1
+    return rows, stats
+
+
+def _parse_otachu_box_page(master, html_text, page_url, page_label, title, now, checked):
+    rows = []
+    stats = collections.Counter()
+    for hdr, trows in _iter_tables(html_text):
+        # メインのBOX価格表（画像列＋商品名＋買取金額）だけを採用。デッキ・限定品表は対象外。
+        if not any("画像" in h for h in hdr):
+            continue
+        price_idx = next((i for i, h in enumerate(hdr) if "金額" in h), None)
+        name_idx = next((i for i, h in enumerate(hdr) if "商品名" in h), None)
+        date_idx = next((i for i in range(len(hdr) - 1, -1, -1) if "更新" in hdr[i]), len(hdr) - 1)
+        if price_idx is None or name_idx is None:
+            continue
+        for td in trows:
+            if len(td) <= max(price_idx, name_idx):
+                continue
+            price = _parse_price_cell(td[price_idx])
+            if price <= 0:
+                stats["skip_price0"] += 1
+                continue
+            dt = _md_to_dt(_plain(td[date_idx]) if date_idx < len(td) else "", now)
+            if not dt:
+                stats["skip_nodate"] += 1
+                continue
+            raw_name = _plain(td[name_idx])
+            jan = ""
+            mj = re.search(r"JAN\s*[:：]\s*(\d+)", raw_name)
+            if mj:
+                jan = mj.group(1)
+                raw_name = raw_name[:mj.start()].strip()
+            name = re.sub(r"\s+", " ", raw_name).strip()
+            if not name:
+                continue
+            cond = "未開封" if title == "one_piece" else "シュリンク有"
+            base = name
+            if "シュリンクなし" in name:
+                cond = "シュリンク無"
+                base = re.sub(r"[（(]?\s*シュリンクなし\s*[）)]?", "", name).strip()
+            p = None
+            if jan and jan in _JAN_BOX_MAP:
+                cand = master.by_id.get(_JAN_BOX_MAP[jan])
+                if cand and cand.get("t") == title and cand.get("y") == "box":
+                    p = cand
+            if p is None:
+                p, why = match_sealed(master, title, base, kinds=("box",))
+                if p is None:
+                    stats["held_box_" + why] += 1
+                    continue
+            obs = dt.date().isoformat()
+            posted = dt.isoformat(timespec="seconds")
+            terms = ("おたちゅう秋葉原5号店 公式買取価格表「" + page_label + "」（"
+                     + now.strftime("%Y-%m-%d %H:%M") + " 取得・更新日 " + dt.strftime("%Y-%m-%d")
+                     + "）の掲載価格。店頭・宅配共通表示。状態・在庫により変動、受付は公式で要確認。"
+                     + " 表記: " + name)
+            row = _make_row(
+                master, p["id"], shop=SHOP_OTACHU, region=REGION_TOKYO, method="both",
+                price=price, condition=cond, source="otachu-akiba", url=page_url, terms=terms,
+                observed=obs, checked_at=checked, posted=posted, unit="個",
+                src_key="otachu-akiba:" + page_url + ":" + name, src_name=name)
+            if row:
+                rows.append(row)
+                stats["box"] += 1
+    return rows, stats
+
+
+def collect_otachu_single(master, now):
+    checked = now.isoformat(timespec="seconds")
+    rows = []
+    stats = collections.Counter()
+    page_info = {}
+    ok_pages = 0
+    for key, path, title, label in OTACHU_PAGES_SINGLE:
+        url = OTACHU_BASE + path
+        try:
+            raw, _ = http_get(url, timeout=60)
+            html_text = raw.decode("utf-8", "replace")
+            prows, st = _parse_otachu_single_page(master, html_text, url, label, title, now, checked)
+            rows.extend(prows)
+            stats.update(st)
+            page_info[key] = {"rows": len(prows), "detail": dict(st)}
+            ok_pages += 1
+        except Exception as e:  # noqa: BLE001
+            page_info[key] = {"error": str(e)[:160]}
+    if ok_pages == 0:
+        raise RuntimeError("otachu single: all pages failed")
+    # 同一商品×条件で価格が割れたら保留
+    pairs = collections.defaultdict(set)
+    for r in rows:
+        pairs[(r["product"], r["condition"])].add(r["price"])
+    conflicts = {k for k, v in pairs.items() if len(v) > 1}
+    if conflicts:
+        stats["conflict_dropped"] = sum(1 for r in rows if (r["product"], r["condition"]) in conflicts)
+        rows = [r for r in rows if (r["product"], r["condition"]) not in conflicts]
+    good, bad = cs.finalize_rows(master, rows)
+    return {"ok": True, "rows": good,
+            "stats": {"rows": len(good), "rejected": len(bad), "pages": page_info,
+                      "detail": dict(stats)}, "rejected": bad}
+
+
+def collect_otachu_box(master, now):
+    checked = now.isoformat(timespec="seconds")
+    rows = []
+    stats = collections.Counter()
+    page_info = {}
+    ok_pages = 0
+    for key, path, title, label in OTACHU_PAGES_BOX:
+        url = OTACHU_BASE + path
+        try:
+            raw, _ = http_get(url, timeout=60)
+            html_text = raw.decode("utf-8", "replace")
+            if key == "psa":
+                prows, st = _parse_otachu_psa_page(master, html_text, url, label, now, checked)
+            else:
+                prows, st = _parse_otachu_box_page(master, html_text, url, label, title, now, checked)
+            rows.extend(prows)
+            stats.update(st)
+            page_info[key] = {"rows": len(prows), "detail": dict(st)}
+            ok_pages += 1
+        except Exception as e:  # noqa: BLE001
+            page_info[key] = {"error": str(e)[:160]}
+    if ok_pages == 0:
+        raise RuntimeError("otachu box: all pages failed")
+    pairs = collections.defaultdict(set)
+    for r in rows:
+        pairs[(r["product"], r["condition"])].add(r["price"])
+    conflicts = {k for k, v in pairs.items() if len(v) > 1}
+    if conflicts:
+        stats["conflict_dropped"] = sum(1 for r in rows if (r["product"], r["condition"]) in conflicts)
+        rows = [r for r in rows if (r["product"], r["condition"]) not in conflicts]
+    good, bad = cs.finalize_rows(master, rows)
+    return {"ok": True, "rows": good,
+            "stats": {"rows": len(good), "rejected": len(bad), "pages": page_info,
+                      "detail": dict(stats)}, "rejected": bad}
+
+
+# --------------------------------------------------------------------------- 買取ルデヤ
+RUDEYA_CATS = [
+    ("114", "pokemon", "ポケモンカード"),
+    ("224", "one_piece", "ONE PIECE"),
+    ("225", "dragon_ball", "ドラゴンボール"),
+    ("116", "yu_gi_oh", "遊戯王"),
+]
+
+
+def _parse_rudeya_ts(html_text):
+    m = re.search(r'<span class="cat-intro-time">\s*(\d{4})年(\d{1,2})月(\d{1,2})日\s*(\d{1,2})時(\d{1,2})分現在', html_text)
+    if not m:
+        return None
+    y, mo, d, hh, mm = map(int, m.groups())
+    return datetime(y, mo, d, hh, mm, tzinfo=JST)
+
+
+def _parse_rudeya_items(html_text):
+    out = []
+    for a in re.findall(r'<article class="pgrid-card[^"]*"[^>]*>(.*?)</article>', html_text, re.S):
+        nm = re.search(r'<a class="product-card-name-link"[^>]*>(.*?)</a>', a, re.S)
+        pr = re.search(r'<span class="product-card-price-value">\s*([\d,]+)', a)
+        memo = re.search(r'<span class="product-card-memo">(.*?)</span>', a, re.S)
+        jan = re.search(r'JAN:\s*(\d+)', a)
+        stopped = "お申込一時停止中" in a
+        if not nm or not pr:
+            continue
+        out.append({
+            "name": _plain(nm.group(1)),
+            "price": int(pr.group(1).replace(",", "")),
+            "memo": _plain(memo.group(1)) if memo else "",
+            "jan": jan.group(1) if jan else "",
+            "stopped": stopped,
+        })
+    return out
+
+
+def collect_rudeya(master, now):
+    checked = now.isoformat(timespec="seconds")
+    rows = []
+    stats = collections.Counter()
+    page_info = {}
+    ok_pages = 0
+    for cid, title, label in RUDEYA_CATS:
+        url = RUDEYA_BASE + cid
+        try:
+            raw, _ = http_get(url, timeout=60)
+            html_text = raw.decode("utf-8", "replace")
+            stamp = _parse_rudeya_ts(html_text)
+            if not stamp:
+                raise ValueError("timestamp missing")
+            obs = stamp.date().isoformat()
+            posted = stamp.isoformat(timespec="seconds")
+            items = _parse_rudeya_items(html_text)
+            seen = {}
+            for it in items:
+                if it["stopped"]:
+                    stats["skip_stopped"] += 1
+                    continue
+                if "[カートン]" in it["name"] or "カートン" in it["name"] and "[BOX]" not in it["name"]:
+                    stats["skip_carton"] += 1
+                    continue
+                key = it["name"]
+                if key in seen:
+                    if seen[key]["price"] != it["price"]:
+                        stats["duplicate_conflict"] += 1
+                    continue
+                seen[key] = it
+            n_rows = 0
+            for it in seen.values():
+                price = it["price"]
+                if price <= 0:
+                    stats["skip_price0"] += 1
+                    continue
+                memo = it["memo"]
+                if re.search(r"ダンボール|段ボール|輸送箱|茶箱", memo):
+                    if "未開封" in memo:
+                        cond = "段ボール未開封"
+                    else:
+                        stats["held_special_condition"] += 1
+                        continue
+                else:
+                    cond = "シュリンク有" if title == "pokemon" else "未開封"
+                base = it["name"]
+                p, why = match_sealed(master, title, base, kinds=("box",))
+                if p is None and it["jan"] in _JAN_BOX_MAP:
+                    cand = master.by_id.get(_JAN_BOX_MAP[it["jan"]])
+                    if cand and cand.get("t") == title and cand.get("y") == "box":
+                        p = cand
+                if p is None:
+                    stats["held_box_" + why] += 1
+                    continue
+                terms = ("買取ルデヤ公式買取価格表「" + label + "」（" + stamp.strftime("%Y-%m-%d %H:%M")
+                         + " 現在）の掲載価格。店頭（池袋・秋葉原等）および郵送買取の表示。"
+                         "状態・在庫で変動、受付は公式で要確認。 表記: " + it["name"])
+                if memo:
+                    terms += " 条件メモ: " + memo[:120]
+                row = _make_row(
+                    master, p["id"], shop=SHOP_RUDEYA, region=REGION_TOKYO, method="both",
+                    price=price, condition=cond, source="kaitori-rudeya", url=url, terms=terms,
+                    observed=obs, checked_at=checked, posted=posted, unit="個",
+                    src_key="kaitori-rudeya:" + cid + ":" + it["name"], src_name=it["name"])
+                if row:
+                    rows.append(row)
+                    n_rows += 1
+                    stats["box"] += 1
+            page_info[cid] = {"rows": n_rows, "items": len(items), "stamp": posted}
+            ok_pages += 1
+        except Exception as e:  # noqa: BLE001
+            page_info[cid] = {"error": str(e)[:160]}
+    if ok_pages == 0:
+        raise RuntimeError("rudeya: all pages failed")
+
+    pairs = collections.defaultdict(set)
+    for r in rows:
+        pairs[(r["product"], r["condition"])].add(r["price"])
+    conflicts = {k for k, v in pairs.items() if len(v) > 1}
+    if conflicts:
+        stats["conflict_dropped"] = sum(1 for r in rows if (r["product"], r["condition"]) in conflicts)
+        rows = [r for r in rows if (r["product"], r["condition"]) not in conflicts]
+    good, bad = cs.finalize_rows(master, rows)
+    return {"ok": True, "rows": good,
+            "stats": {"rows": len(good), "rejected": len(bad), "pages": page_info,
+                      "detail": dict(stats)}, "rejected": bad}

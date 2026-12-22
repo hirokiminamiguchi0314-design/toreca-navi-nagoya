@@ -8,6 +8,9 @@
   * 海峡通信(モバイル一番) 公式共通価格表（シュリンク付き新品未開封BOX）
   * 買取ホムラ 名古屋店   公式サイト BOX買取表（ポケカ/ワンピース）
   * シンソク             公式郵送API（BOX/PSA/未開封その他）
+  * ラントゥ買取         WooCommerce Store API（BOX/パック・シュリンク有無区分）
+  * おたちゅう秋葉原5号店 公式買取価格表（ポケカ/ワンピBOX・ポケカPSA10）
+  * 買取ルデヤ           公式買取価格表（ポケカ/ワンピ/DB/遊戯王BOX）
   * 買取ひよこ           X投稿の「本日の買取価格」画像のみ（公式Web価格表なし）→ ③X組がOCRで担当
 
 使い方:
@@ -32,6 +35,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import common_sync as cs  # noqa: E402
+import extra_stores as ex  # noqa: E402
 
 JST = cs.JST
 UA = ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
@@ -63,7 +67,8 @@ SHOP_HOMURA = "買取ホムラ 名古屋店"
 SHOP_SHIN = "シンソク(トレカ買取・販売)"
 
 # 担当行（置き換え対象）。②シングル組・③X組の行には触れない。
-BOX_OWNED_SOURCES = {"kaitori-expo", "torecabank", "mobile-ichiban", "homura-official", "shinsoku"}
+BOX_OWNED_SOURCES = {"kaitori-expo", "torecabank", "mobile-ichiban", "homura-official", "shinsoku",
+                     "runto-official", "otachu-akiba", "kaitori-rudeya"}
 
 
 def owned_box_row(r):
@@ -785,7 +790,7 @@ def main():
     ap.add_argument("--state", default=str(cs.DEFAULT_STATE))
     ap.add_argument("--now", default="")
     ap.add_argument("--out", default="", help="--dry-run 時のプレビューJSON出力先")
-    ap.add_argument("--skip", default="", help="カンマ区切りで除外する取得元 (expo,torecabank,amtaf,mobile,homura,shinsoku)")
+    ap.add_argument("--skip", default="", help="カンマ区切りで除外する取得元 (expo,torecabank,amtaf,mobile,homura,shinsoku,runto,otachu,rudeya)")
     args = ap.parse_args()
     now = cs.parse_now(args.now)
     checked = now.isoformat(timespec="seconds")
@@ -806,12 +811,16 @@ def main():
         ("mobile", lambda: collect_mobile(master, now)),
         ("homura", lambda: collect_homura(master, now)),
         ("shinsoku", lambda: collect_shinsoku(master, now)),
+        ("runto", lambda: ex.collect_runto(master, now)),
+        ("otachu", lambda: ex.collect_otachu_box(master, now)),
+        ("rudeya", lambda: ex.collect_rudeya(master, now)),
     ]
     results = {}
     all_rows = []
     succeeded = []
     source_of = {"expo": "kaitori-expo", "torecabank": "torecabank", "amtaf": "amtaf-official",
-                 "mobile": "mobile-ichiban", "homura": "homura-official", "shinsoku": "shinsoku"}
+                 "mobile": "mobile-ichiban", "homura": "homura-official", "shinsoku": "shinsoku",
+                 "runto": "runto-official", "otachu": "otachu-akiba", "rudeya": "kaitori-rudeya"}
     for key, fn in tasks:
         if key in skip:
             results[key] = {"ok": False, "skipped": True}
