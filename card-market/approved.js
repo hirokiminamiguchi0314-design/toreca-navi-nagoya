@@ -217,7 +217,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
      `</span><i class="prGo" aria-hidden="true">›</i></a>`
  }
  function profitRadar(){
-   const sm=get('sm')||'',pcond=get('pcond')||'',basis=get('basis')||'',sort=get('sort')||''
+   const sm=get('sm')||'',pcond=get('pcond')||'pos',basis=get('basis')||'',sort=get('sort')||'profit'
    const region=get('region')||''
    const rows=[];let latestT=0,analyzed=0
    for(const p of P.filter(match)){
@@ -267,14 +267,14 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
        `<div class="prStat hot"><small>${dico.crown}高利益（1枚あたり）</small><b>${maxDelta!=null?prSigned(maxDelta):'—'}</b></div>`+
        `<div class="prStat ${avgRate!=null&&avgRate<0?'loss':''}"><small>${dico.avg}平均利益率</small><b>${avgRate!=null?prRate(avgRate):'—'}</b></div>`+
      `</div></div>`
-   const sel=(key,label,opts)=>`<select class="fchipSel prSel" data-key="${key}" aria-label="${h(label)}">${opts.map(([v,l])=>`<option value="${h(v)}" ${get(key)===v?'selected':''}>${h(l)}</option>`).join('')}</select>`
+   const sel=(key,label,opts,cur=get(key))=>`<select class="fchipSel prSel" data-key="${key}" aria-label="${h(label)}">${opts.map(([v,l])=>`<option value="${h(v)}" ${cur===v?'selected':''}>${h(l)}</option>`).join('')}</select>`
    const filters=`<div class="prFilters">`+
      sel('type','種別',[['','種別 すべて'],['single','種別 シングル'],['box','種別 BOX'],['psa','種別 PSA'],['ars','種別 ARS'],['pack','種別 バラパック'],['carton','種別 カートン']])+
      sel('sm','売却方法',[['','売却方法 すべて'],['bring','売却方法 店頭持込'],['mail','売却方法 郵送買取']])+
-     sel('pcond','利益条件',[['','利益条件 すべて'],['pos','利益条件 黒字のみ'],['1000','利益条件 +¥1,000以上'],['5000','利益条件 +¥5,000以上'],['10000','利益条件 +¥10,000以上'],['rate50','利益条件 利益率+50%以上']])+
+     sel('pcond','利益条件',[['pos','利益条件 黒字のみ'],['all','利益条件 すべて'],['1000','利益条件 +¥1,000以上'],['5000','利益条件 +¥5,000以上'],['10000','利益条件 +¥10,000以上'],['rate50','利益条件 利益率+50%以上']],pcond)+
    `</div>`
-   const sortLabel=({profit:(basis==='total'?'想定総利益が高い順':'想定利益が高い順'),rate:'利益率が高い順',price:'最高買取が高い順',time:'更新日時が新しい順',name:'商品名順'})[sort]||'発売日が新しい順'
-   const sortSel=`<select class="prSortSel" data-key="sort" aria-label="並び順">${[['','発売日順'],['profit','想定利益順'],['rate','利益率順'],['price','最高買取順'],['time','更新順'],['name','商品名順']].map(([v,l])=>`<option value="${v}" ${sort===v?'selected':''}>${l}</option>`).join('')}</select>`
+   const sortLabel=({profit:(basis==='total'?'想定総利益が高い順':'想定利益が高い順'),new:'発売日が新しい順',rate:'利益率が高い順',price:'最高買取が高い順',time:'更新日時が新しい順',name:'商品名順'})[sort]||'想定利益が高い順'
+   const sortSel=`<select class="prSortSel" data-key="sort" aria-label="並び順">${[['profit','想定利益順'],['new','発売日順'],['rate','利益率順'],['price','最高買取順'],['time','更新順'],['name','商品名順']].map(([v,l])=>`<option value="${v}" ${sort===v?'selected':''}>${l}</option>`).join('')}</select>`
    const basisChips=chips('basis',{'':'1枚あたり',total:'総利益'})
    const rankHead=`<div class="prRankHead"><div class="prRankT"><h2>差益候補ランキング<small>（${h(sortLabel)}）</small></h2>`+
      `<div class="prRankSub"><span class="drEn">PROFIT RANKING <i aria-hidden="true"></i></span>${sortSel}</div></div>`+
