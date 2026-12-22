@@ -41,13 +41,14 @@
     if (!m) { showLock(); return; }
     digest(decodeURIComponent(m[1])).then(function(h){
       if (h === EXPECT) {
+        try { localStorage.setItem(SKEY, EXPECT); } catch (e) {}
         try { sessionStorage.setItem(SKEY, EXPECT); } catch (e) {}
         try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
         unlock();
       } else { showLock(); }
     }).catch(showLock);
   }
-  try { if (sessionStorage.getItem(SKEY) === EXPECT) { unlocked = true; html.classList.add('cm-unlocked'); return; } } catch (e) {}
+  try { if (localStorage.getItem(SKEY) === EXPECT || sessionStorage.getItem(SKEY) === EXPECT) { unlocked = true; html.classList.add('cm-unlocked'); return; } } catch (e) {}
   window.addEventListener('hashchange', check);
   check();
 })();
