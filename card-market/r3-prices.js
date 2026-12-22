@@ -17,6 +17,7 @@ window.R3Prices=(()=>{
    const parts=norm(p.c).split(' ')
    return parts.at(-1)===norm(r.code)&&(!r.series||parts.length===1||norm(r.series)===parts[0])
  }
+ const parseObserved=v=>{const s=String(v||'');return /^\d{4}-\d{2}-\d{2}$/.test(s)?Date.parse(s+'T00:00:00+09:00'):Date.parse(s)}
  function attach(data,rows){
    const byId=new Map(data.products.map(p=>[p.id,p]))
    for(const r of rows){
@@ -24,7 +25,7 @@ window.R3Prices=(()=>{
      if(!p||p.t!==r.title||p.y!==r.type||r.masterStatus!=='existing'||!matches(p,r)||!Number.isSafeInteger(r.price)||r.price<=0){
        held.push(r.product);continue
      }
-     const stamp=Date.parse(r.observed)
+     const stamp=parseObserved(r.observed)
      if(!Number.isFinite(stamp)||!/^https:\/\//.test(r.url))continue
      let sid=data.shops.findIndex(s=>s[0]===r.shop)
      if(sid<0)sid=data.shops.push([r.shop,r.region||'未確認',r.region||'未確認'])-1
@@ -39,7 +40,7 @@ window.R3Prices=(()=>{
  }
  function reference(o,r,now){
    if(!r)return false
-   const at=r.stamp||Date.parse(r.observed),checked=r.checked||Date.parse(r.checkedAt)
+   const at=r.stamp||parseObserved(r.observed),checked=r.checked||Date.parse(r.checkedAt)
    if(!(at<=now&&now-at<ttl&&checked<=now&&now-checked<ttl)||r.conflict||r.issue||r.superseded||r.expiry&&r.expiry<=now)return false
    if(['ended','paused','excluded','closed'].includes(r.acceptance||r.accept)||buybackAcceptance.state(r,now)!=='unknown')return false
    return r.homura===true&&r.accept==='accepting'&&r.url||r.state==='reference'&&o[3]===1&&!!r.url
@@ -58,7 +59,7 @@ window.R3Prices=(()=>{
  }
  // One authoritative view for listings, calculations, store comparison and alerts.
  const meta=o=>records.get(o)||window.priorityMarket?.offerInfo(o)||window.storeFeed?.meta.get(o)
- const stamp=o=>meta(o)?.stamp||Date.parse(meta(o)?.observed||window.packFeed?.offerInfo(o)?.entry?.seen||o[5]+'T00:00:00+09:00')
+ const stamp=o=>meta(o)?.stamp||parseObserved(meta(o)?.observed||window.packFeed?.offerInfo(o)?.entry?.seen||o[5]+'T00:00:00+09:00')
  const region=o=>{
    const r=meta(o),s=DATA.shops[o[0]]
    const raw=r?.region||s[2]||s[1]||''
