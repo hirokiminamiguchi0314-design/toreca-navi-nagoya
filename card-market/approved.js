@@ -79,7 +79,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  const brand=`<div class="flex"><a class="brand" href="${route(1)}">CARD MARKET<sub>TRADING CARD PRICE & INVENTORY</sub></a>${link(route(56),'⌕')}　${link('market-alert.html','♧')}</div>`
  const menu=(n,label)=>link(typeof n==='number'?route(n):n,label,'row')
  function homePrices(){
-   const groups=[['愛知・店頭',{region:'愛知',method:'bring'}],['郵送',{method:'mail',region:''}]]
+   const groups=[['愛知・店頭',{region:'愛知',method:'bring'}],['大阪・店頭',{region:'大阪',method:'bring'}],['東京・店頭',{region:'東京',method:'bring'}],['郵送',{method:'mail',region:''}]]
    return card(groups.map(([name,params])=>{
      let confirmed=0,refs=0
      for(const p of P){
