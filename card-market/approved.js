@@ -5732,7 +5732,8 @@ const F7_SHOP_FACTS=[
   {re:/^トレカキャンプ.*大須/,site:'https://torecacamp-pokemon.com/pages/osu-shop'},
   {re:/^買取EXPO\s*大須/,address:'名古屋市中区大須1-22-26 名古屋スカイビル 2F',site:'https://kaitori-expo.com/'},
   {re:/^Wonder\s*Liz\s*大須本店$/i,address:'名古屋市中区大須3-31-22 A C ForestⅡ 2F',hours:'平日 12:00-20:00 / 土日 10:00-20:00',x:'wonderliz_tcg',site:'https://wonderliz.theshop.jp/'},
-  {re:/^Wonder\s*Liz\s*大須2号店$/i,address:'名古屋市中区大須3-19-2',hours:'平日 12:00-21:00 / 土日 10:00-21:00',x:'wonderliz_2nd',site:'https://wonderliz.theshop.jp/'}
+  {re:/^Wonder\s*Liz\s*大須2号店$/i,address:'名古屋市中区大須3-19-2',hours:'平日 12:00-21:00 / 土日 10:00-21:00',x:'wonderliz_2nd',site:'https://wonderliz.theshop.jp/'},
+  {re:/^AMTAF.*大阪日本橋/i,address:'大阪府大阪市浪速区日本橋4-15-1（オタロード）',hours:'毎日 12:00-21:00',site:'https://kaitori-amtaf.com/'}
 ]
 function f7ShopFacts(name){const n=String(name||'').normalize('NFKC').trim();return F7_SHOP_FACTS.find(f=>f.re.test(n))||null}
 /* JST now & opening-hours status (cm=47 badge) */
