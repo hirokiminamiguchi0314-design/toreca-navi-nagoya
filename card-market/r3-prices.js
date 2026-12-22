@@ -98,9 +98,19 @@ window.R3Prices=(()=>{
    if(r.issue||r.conflict||r.masterStatus==='pending'||!Number.isSafeInteger(o[2])||o[2]<=0||![0,1,2].includes(o[1]))return false
    return (r.acceptance||r.accept)==='accepting'&&t<=checked&&checked<=Date.now()&&checked-t<ttl&&(!r.expiry||checked<r.expiry)
  }
+ // Hide AMTAF Nagoya Osu stale prices on Mon/Tue and on Wed until a Wed update arrives.
+ function hiddenByHoliday(shopName,day,now){
+   if(!/AMTAF.*名古屋大須/i.test(String(shopName||'')))return false
+   const j=new Date(now+32400000),wd=j.getUTCDay()
+   if(wd!==1&&wd!==2&&wd!==3)return false
+   const today=j.toISOString().slice(0,10)
+   if(wd===3)return String(day||'')<today
+   const mon=new Date(j.getTime()-(wd-1)*86400000).toISOString().slice(0,10)
+   return String(day||'')<mon
+ }
  function offers(p,{shop='',area='',method=''}={}){
    const now=Date.now()
-   const rows=p.o.filter(o=>!records.get(o)?.historyOnly&&DATA.shops[o[0]]&&(!shop||String(o[0])===shop)&&(!area||region(o)===area)&&(!method||(method==='unknown'?o[1]===3:[method==='mail'?1:0,2].includes(o[1]))))
+   const rows=p.o.filter(o=>!records.get(o)?.historyOnly&&DATA.shops[o[0]]&&!hiddenByHoliday(DATA.shops[o[0]][0],o[5],now)&&(!shop||String(o[0])===shop)&&(!area||region(o)===area)&&(!method||(method==='unknown'?o[1]===3:[method==='mail'?1:0,2].includes(o[1]))))
    const all=latest(rows,meta,stamp),valid=[],refs=[],other=[]
    for(const o of all){
      const state=classify(p,o,now)
