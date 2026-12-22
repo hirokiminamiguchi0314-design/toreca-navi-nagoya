@@ -562,8 +562,8 @@ def _parse_otachu_single_page(master, html_text, page_url, page_label, title, no
                 code = _plain(td[code_idx])
                 rar = _plain(td[rar_idx]) if rar_idx is not None and rar_idx < len(td) else ""
                 name = _plain(td[name_idx])
-                # 型番が「–」等のプレースホルダの行は突合しない
-                if not re.fullmatch(r"[A-Za-z]{1,4}\d{1,3}-\d{2,3}", code or ""):
+                # 型番が「–」等のプレースホルダの行は突合しない（例: OP18-031, P-001, EB05-034）
+                if not re.fullmatch(r"[A-Za-z]{1,4}\d{0,3}-\d{2,3}", code or ""):
                     stats["skip_nocode"] += 1
                     continue
             else:
