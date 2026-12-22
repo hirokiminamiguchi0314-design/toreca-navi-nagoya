@@ -797,6 +797,8 @@ def main():
     master.set_feed_counts(collections.Counter(r["product"] for r in feed["prices"]))
 
     skip = {s.strip() for s in args.skip.split(",") if s.strip()}
+    # 宅配サイト(kaitori-amtaf.com)は更新ズレがあるため停止。大須=@AMTAF_SHOP_2、日本橋=@AMTAF_SHOPのXから取得する。
+    skip.add("amtaf")
     tasks = [
         ("expo", lambda: collect_expo(master, now)),
         ("torecabank", lambda: collect_torecabank(master, now)),

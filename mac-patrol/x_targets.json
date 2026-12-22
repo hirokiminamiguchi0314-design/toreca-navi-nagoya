@@ -18,6 +18,8 @@
     {"handle": "card_arashi_n", "shop": "竜星の嵐 名古屋店", "region": "愛知", "method": "bring_in", "area": "名古屋", "note": "ポケカ高価買取表"},
     {"handle": "Champion_osu", "shop": "トレカチャンピオン大須店", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須。汎用カード買取表"},
     {"handle": "KoDuckYa", "shop": "KoDuckYa大須店", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須。PSA/シングル買取"},
+    {"handle": "AMTAF_SHOP_2", "shop": "AMTAF(アムタフ)名古屋大須店", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須店頭（水〜日 12:00-19:30・月火定休）。公式サイト(宅配)ではなく大須公式Xの買取表のみ取得"},
+    {"handle": "AMTAF_SHOP", "shop": "AMTAF(アムタフ)大阪日本橋店", "region": "大阪", "method": "bring_in", "area": "大阪日本橋", "note": "大阪日本橋店頭（12:00-21:00）。公式サイト(宅配)ではなく日本橋公式Xの買取表のみ取得"},
     {"handle": "kaitorihiyoko", "shop": "買取ひよこ", "region": "未確認", "method": "mail_in", "area": "郵送", "note": "郵送買取専門。公式Web価格表はなくXの「本日の買取価格」画像のみ"}
   ],
   "_notes": {
