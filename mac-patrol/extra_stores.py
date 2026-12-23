@@ -418,6 +418,45 @@ def _iter_tables(html):
         yield hdr, rows
 
 
+_OTACHU_HEAD_RE = re.compile(r"<h[1-4][^>]*>(.*?)</h[1-4]>", re.S)
+
+
+def _iter_tables_with_section(html):
+    """_iter_tables と同じ走査で、直前の見出しの区分（COMIPA/SP/None）も返す。"""
+    heads = []
+    for hm in _OTACHU_HEAD_RE.finditer(html):
+        text = _plain(hm.group(1))
+        if not text or len(text) > 60:
+            continue
+        if "コミパラ" in text:
+            kind = "COMIPA"
+        elif re.search(r"SP\s*[（(]", text) or "スペシャル" in text:
+            kind = "SP"
+        else:
+            kind = None
+        heads.append((hm.start(), kind))
+    hi = 0
+    cur = None
+    for tm in re.finditer(r"<table[^>]*>", html):
+        while hi < len(heads) and heads[hi][0] < tm.start():
+            cur = heads[hi][1]
+            hi += 1
+        end = html.find("</table>", tm.start())
+        if end < 0:
+            continue
+        tbl = html[tm.start():end]
+        trs = re.findall(r"<tr[^>]*>(.*?)</tr>", tbl, re.S)
+        if not trs:
+            continue
+        hdr = [_plain(x) for x in re.findall(r"<th[^>]*>(.*?)</th>", trs[0], re.S)]
+        rows = []
+        for tr in trs[1:]:
+            tds = re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)
+            if tds:
+                rows.append(tds)
+        yield hdr, rows, cur
+
+
 def _parse_price_cell(cell_html):
     t = _plain(cell_html).replace(",", "")
     m = re.search(r"[¥￥]\s*(\d+)", t)
@@ -440,6 +479,95 @@ def _md_to_dt(md, now):
         except ValueError:
             return None
     return dt
+
+
+# おたちゅう ワンピースのレアリティ表記 → 版区分（通常/パラレル/SP/コミパラ）
+_OP_PAR_SUFFIX_RAR = re.compile(r"^(?:UC|C|R|SR|SEC|L)P$")
+_OP_PAR_PREFIX_RAR = re.compile(r"^P-(?:UC|C|R|SR|SEC|L)$")
+_OP_PAR_HYPHEN_RAR = re.compile(r"^(?:UC|C|R|SR|SEC|L)-P$")
+_OP_NORM_RAR = re.compile(r"^(?:UC|C|R|SR|SEC|L|TR)$")
+
+
+def _op_rar_class_otachu(rar, section=None):
+    """おたちゅうのレアリティ表記・見出し区分 → 版区分（NORM/PAR/SP/COMIPA）。判別不能は None。"""
+    x = cs.N(rar or "").upper().replace(" ", "")
+    if x in ("", "–", "-"):
+        if section == "SP":
+            return "SP"
+        if section == "COMIPA":
+            return "COMIPA"
+        return None
+    if "コミパラ" in x or "コミック" in x:
+        return "COMIPA"
+    if "パラレル" in x:
+        return "PAR"
+    if "SP" in x:
+        return "SP"
+    if _OP_PAR_SUFFIX_RAR.match(x) or _OP_PAR_PREFIX_RAR.match(x) or _OP_PAR_HYPHEN_RAR.match(x):
+        return "PAR"
+    if _OP_NORM_RAR.match(x):
+        return "NORM"
+    return None
+
+
+def _op_rar_class_market(rar):
+    """マスター商品のレアリティ表記 → 版区分（NORM/PAR/SP/COMIPA）。判別不能は None。"""
+    x = cs.N(rar or "").upper().replace(" ", "")
+    if not x or x in ("–", "未記載"):
+        return None
+    if "コミパラ" in x or "コミック" in x or "漫画" in x:
+        return "COMIPA"
+    if "パラレル" in x:
+        return "PAR"
+    if "SP" in x:
+        return "SP"
+    if (_OP_PAR_SUFFIX_RAR.match(x) or _OP_PAR_PREFIX_RAR.match(x) or _OP_PAR_HYPHEN_RAR.match(x)
+            or re.fullmatch(r"[A-Z]+/P", x)):
+        return "PAR"
+    if _OP_NORM_RAR.match(x) or x == "P":
+        return "NORM"
+    return None
+
+
+def _op_base_name(nm):
+    """おたちゅう表記の末尾（イラストレーター等の括弧）を除いたカード名。"""
+    x = cs.N(nm)
+    mm = re.match(r"^(.*?)\s*[（(](.*)[）)]\s*$", x)
+    return mm.group(1).strip() if mm else x.strip()
+
+
+def _op_pair_otachu_onepiece(master, pending, used_ids):
+    """おたちゅう ワンピースの未確定行を「同一型番・同一カード名ベース・同一版区分」の
+    1 対 1 一致のときだけ確定する。曖昧・公式上パラレル複数・レアリティ不明は残す。"""
+    by_code = collections.defaultdict(list)
+    for it in pending:
+        by_code[cs.code_norm(it["code"])].append(it)
+    pairs = []
+    for cd, items in by_code.items():
+        cands = [p for p in (master.s_by_code.get(cd) or [])
+                 if p.get("t") == "one_piece" and p.get("y") == "single" and p["id"] in master.by_id]
+        if not cands:
+            continue
+        ext = [p for p in master.all_products
+               if p.get("t") == "one_piece" and p.get("y") == "single" and p["id"] not in master.by_id
+               and cs.code_norm(cs.split_code(p.get("c") or "")[0]) == cd]
+        for kind in ("NORM", "PAR", "SP", "COMIPA"):
+            op = [it for it in items if _op_rar_class_otachu(it.get("rar"), it.get("section")) == kind]
+            if len(op) != 1:
+                continue
+            mp = [p for p in cands if p["id"] not in used_ids and _op_rar_class_market(p.get("r")) == kind]
+            if len(mp) != 1:
+                continue
+            it, p = op[0], mp[0]
+            if cs.compact(_op_base_name(it["name"])) != cs.compact(_op_base_name(p["n"])):
+                continue
+            if kind == "PAR" and sum(1 for x in ext if x.get("cond") == "パラレル") > 1:
+                continue  # 公式上パラレルが複数 → どれか特定できない
+            if kind == "SP" and sum(1 for x in ext if x.get("cond") == "SP") > 1:
+                continue
+            used_ids.add(p["id"])
+            pairs.append((it, p))
+    return pairs
 
 
 def _resolve_single(master, title, name, rar, code):
@@ -471,6 +599,13 @@ def _resolve_single(master, title, name, rar, code):
             return None
     if len(pool) == 1:
         return pool[0]
+    if title == "one_piece" and rar:
+        # 同名の重複商品（通常版/パラレル等）は版区分で1件に絞れるときだけ確定
+        rc = _op_rar_class_otachu(rar)
+        if rc:
+            f = [p for p in pool if _op_rar_class_market(p.get("r")) == rc]
+            if len(f) == 1:
+                return f[0]
     return master.choose_single(pool, rarity=rar or None, title=title)
 
 
@@ -533,10 +668,26 @@ OTACHU_PAGES_BOX = [
 ]
 
 
+def _otachu_single_row(master, p, *, price, dt, page_url, page_label, now, checked, code, name, rar):
+    obs = dt.date().isoformat()
+    posted = dt.isoformat(timespec="seconds")
+    terms = ("おたちゅう秋葉原5号店 公式買取価格表「" + page_label + "」（"
+             + now.strftime("%Y-%m-%d %H:%M") + " 取得・更新日 " + dt.strftime("%Y-%m-%d")
+             + "）の掲載価格。店頭・宅配共通表示。状態・在庫により変動、受付は公式で要確認。")
+    return _make_row(
+        master, p["id"], shop=SHOP_OTACHU, region=REGION_TOKYO, method="both",
+        price=price, condition="通常", source="otachu-akiba", url=page_url, terms=terms,
+        observed=obs, checked_at=checked, posted=posted, unit="枚",
+        src_key="otachu-akiba:" + page_url + ":" + code + ":" + name,
+        src_name=(name + " " + rar + " " + code).strip())
+
+
 def _parse_otachu_single_page(master, html_text, page_url, page_label, title, now, checked):
     rows = []
     stats = collections.Counter()
-    for hdr, trows in _iter_tables(html_text):
+    pending = []  # ワンピース: 1回目突合で保留になった行（2回目の区分1対1突合へ）
+    used_ids = set()
+    for hdr, trows, section in _iter_tables_with_section(html_text):
         price_idx = next((i for i, h in enumerate(hdr) if "金額" in h), None)
         if price_idx is None or not any("カード名" in h for h in hdr):
             continue
@@ -581,22 +732,32 @@ def _parse_otachu_single_page(master, html_text, page_url, page_label, title, no
                 continue
             p = _resolve_single(master, title, name, rar, code)
             if not p:
-                stats["held_single"] += 1
+                if title == "one_piece":
+                    pending.append({"code": code, "rar": rar, "name": name, "price": price,
+                                    "dt": dt, "section": section})
+                else:
+                    stats["held_single"] += 1
                 continue
-            obs = dt.date().isoformat()
-            posted = dt.isoformat(timespec="seconds")
-            terms = ("おたちゅう秋葉原5号店 公式買取価格表「" + page_label + "」（"
-                     + now.strftime("%Y-%m-%d %H:%M") + " 取得・更新日 " + dt.strftime("%Y-%m-%d")
-                     + "）の掲載価格。店頭・宅配共通表示。状態・在庫により変動、受付は公式で要確認。")
-            row = _make_row(
-                master, p["id"], shop=SHOP_OTACHU, region=REGION_TOKYO, method="both",
-                price=price, condition="通常", source="otachu-akiba", url=page_url, terms=terms,
-                observed=obs, checked_at=checked, posted=posted, unit="枚",
-                src_key="otachu-akiba:" + page_url + ":" + code + ":" + name,
-                src_name=(name + " " + rar + " " + code).strip())
+            if title == "one_piece":
+                used_ids.add(p["id"])
+            row = _otachu_single_row(master, p, price=price, dt=dt, page_url=page_url,
+                                     page_label=page_label, now=now, checked=checked,
+                                     code=code, name=name, rar=rar)
             if row:
                 rows.append(row)
                 stats["single"] += 1
+    if pending:
+        pairs = _op_pair_otachu_onepiece(master, pending, used_ids)
+        paired = {id(it) for it, _ in pairs}
+        for it, p in pairs:
+            row = _otachu_single_row(master, p, price=it["price"], dt=it["dt"], page_url=page_url,
+                                     page_label=page_label, now=now, checked=checked,
+                                     code=it["code"], name=it["name"], rar=it["rar"])
+            if row:
+                rows.append(row)
+                stats["single"] += 1
+                stats["paired_class"] += 1
+        stats["held_single"] += sum(1 for it in pending if id(it) not in paired)
     return rows, stats
 
 

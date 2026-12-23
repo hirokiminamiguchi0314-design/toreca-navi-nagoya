@@ -17,7 +17,31 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import common_sync as cs  # noqa: E402
+import extra_stores as ex  # noqa: E402
 import job_x_patrol as jx  # noqa: E402
+
+
+def otachu_html(*tables):
+    """おたちゅう ワンピースの構造を模した最小HTML（見出し＋テーブル）。"""
+    out = []
+    for title, hdr, trows in tables:
+        out.append("<h2>%s</h2>" % title)
+        out.append("<table><tr>" + "".join("<th>%s</th>" % h for h in hdr) + "</tr>")
+        for r in trows:
+            out.append("<tr>" + "".join("<td>%s</td>" % c for c in r) + "</tr>")
+        out.append("</table>")
+    return "".join(out)
+
+
+def otachu_rows(master, html):
+    now = cs.parse_now("2026-12-23T09:00:00+09:00")
+    return ex._parse_otachu_single_page(
+        master, html, "https://otachu-akiba.com/1gocard/buying_price/onepiececard/",
+        "ワンピース シングルカード", "one_piece", now, now.isoformat(timespec="seconds"))
+
+
+OTACHU_HDR_R = ["型番", "レア", "カード名", "買取金額", "更新"]
+OTACHU_HDR_N = ["型番", "カード名", "買取金額", "更新"]
 
 
 def build_master(repo=None):
@@ -177,6 +201,53 @@ def main():
     check("upsert 新商品Eは追加", ("E", "未開封", 200) in gotx)
     check("upsert 新しい投稿に無いDは残す／古いCは掃除", ("D", "未開封", 300) in gotx and all(r["product"] != "C" for r in feed["prices"]) and st["pruned"] == 1, str(st))
     check("upsert 合計5行", len(feed["prices"]) == 5 and st["replaced"] == 2 and st["added"] == 3, str(st))
+
+    # 12) おたちゅう ワンピース: 同名重複（通常版/パラレル）は版区分で1件に絞れるときだけ確定
+    r12, _ = otachu_rows(m, otachu_html(
+        ("準新作(EB-05・OP-17)", OTACHU_HDR_R, [["EB05-034", "SRP", "シュガー", "¥600", "12/15"]])))
+    check("otachu 同名重複 SRP→SR-P に一意確定",
+          len(r12) == 1 and r12[0]["product"] == "product_c98068b733cfaa0042f7" and r12[0]["price"] == 600,
+          str([(r["product"], r["name"], r["rarity"]) for r in r12]))
+
+    # 13) 通常版/パラレルは区分を跨がない（SR の行を SR-P には付けない）
+    r13, _ = otachu_rows(m, otachu_html(
+        ("新弾(OP-18)", OTACHU_HDR_R, [["OP18-011", "SR", "ネフェルタリ・ビビ （SHIE NANAHARA）", "¥10", "12/15"]])))
+    check("otachu 通常版SRをパラレル(SR-P)に誤突合しない", len(r13) == 0, str([(r["name"], r["rarity"]) for r in r13]))
+
+    # 14) 版区分ごとの1対1一致（パラレル: RP→R-P、通常: SR→SR、SRP→SR-P）
+    r14, _ = otachu_rows(m, otachu_html(
+        ("準新作(EB-05・OP-17)", OTACHU_HDR_R, [
+            ["EB05-004", "RP", "ベビー５ （Ozu）", "¥500", "12/15"],
+            ["EB05-001", "SR", "ジュエリー・ボニー （Minato Sashima）", "¥100", "12/15"],
+            ["EB05-001", "SRP", "ジュエリー・ボニー （Tanaka）", "¥300", "12/15"]])))
+    got14 = {(r["product"], r["price"]) for r in r14}
+    check("otachu パラレル1対1 RP→R-P", ("product_8c135a2987642415f751", 500) in got14, str(got14))
+    check("otachu 通常1対1 SR→SR", ("product_c4a282e894405d3d8031", 100) in got14, str(got14))
+    check("otachu パラレル1対1 SRP→SR-P", ("product_36a4243a3d4b28974da5", 300) in got14, str(got14))
+    check("otachu 1対1 行数3", len(r14) == 3, str(len(r14)))
+
+    # 15) 公式上パラレルが複数ある型番は1対1でも確定しない（EB05-014 は p1/p2 の2種）
+    r15, _ = otachu_rows(m, otachu_html(
+        ("準新作(EB-05・OP-17)", OTACHU_HDR_R, [["EB05-014", "SRP", "しらほし （Nanami）", "¥400", "12/15"]])))
+    check("otachu パラレル複数型番は保留", len(r15) == 0, str([(r["product"], r["name"]) for r in r15]))
+
+    # 16) レアリティ不明の商品とはペアにしない（ST17-004 の空欄商品）／SP表は1対1で確定
+    r16, _ = otachu_rows(m, otachu_html(
+        ("新弾(OP-18)", OTACHU_HDR_R, [["ST17-004", "SR", "ボア・ハンコック", "¥50", "12/15"]]),
+        ("SP(スペシャル)", OTACHU_HDR_N, [["ST17-004", "ボア・ハンコック （Sunohara）", "¥40000", "12/15"]])))
+    got16 = {(r["product"], r["price"]) for r in r16}
+    check("otachu SP表1対1→SPC", ("product_b0a382277d936fb7b660", 40000) in got16, str(got16))
+    check("otachu レアリティ不明の空欄商品は採用しない", ("product_468bf4d02e64915ee98c", 50) not in got16, str(got16))
+    check("otachu SP＋通常で行数1", len(r16) == 1, str(len(r16)))
+
+    # 17) コミパラ表・SP表の見出しから区分を判定（SPC/SR-P と混同しない）
+    r17, _ = otachu_rows(m, otachu_html(
+        ("SP(スペシャル)", OTACHU_HDR_N, [["EB05-006", "ミス・バッキンガム・ステューシー（Sunohara）", "¥7000", "12/15"]]),
+        ("準新作(EB-05・OP-17)", OTACHU_HDR_R, [["EB05-006", "SRP", "ミス・バッキンガム・ステューシー（kunyamon）", "¥600", "12/15"]])))
+    got17 = {(r["product"], r["price"]) for r in r17}
+    check("otachu SP表→SPC", ("product_4876e4e9667f152e8f55", 7000) in got17, str(got17))
+    check("otachu SRP→SR-P", ("product_aa83079c72aeb36e3c1e", 600) in got17, str(got17))
+    check("otachu レアリティ空欄の商品は採用しない(EB05-006)", ("product_b310ca813b98e549a8f2", 600) not in got17, str(got17))
 
     print(f"\nRESULT: {passed} passed, {failed} failed")
     sys.exit(1 if failed else 0)
