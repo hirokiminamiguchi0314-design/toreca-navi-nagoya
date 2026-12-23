@@ -125,35 +125,71 @@ window.R3Prices=(()=>{
  const syncState={phase:'価格を取得中',received:0,latest:0,count:0,held:0}
  let previous=''
  const archiveKey='cm44-confirmed-history-v1'
+ const histMethods=['bring_in','mail_in','both','']
+ const histAccepts=['accepting','ended','closed','']
+ const histMaxChars=1200000
  function restoreHistory(data){
    try{
-     const rows=JSON.parse(localStorage.getItem(archiveKey)||'[]')
-     if(Array.isArray(rows))attach(data,rows.filter(r=>r.state==='confirmed'&&r.historyOnly))
-   }catch{syncState.history='履歴読込失敗'}
- }
- function slimHist(r){
-   const o={product:r.product,title:r.title,type:r.type,name:r.name,code:r.code,masterStatus:r.masterStatus,shop:r.shop,region:r.region,method:r.method,condition:r.condition,price:r.price,state:r.state,acceptance:r.acceptance,observed:r.observed,checkedAt:r.checkedAt,url:r.url,historyOnly:true}
-   if(r.series)o.series=r.series;if(r.rarity)o.rarity=r.rarity;if(r.unit)o.unit=r.unit;if(r.terms)o.terms=r.terms;if(r.limit)o.limit=r.limit;if(r.grade!=null&&r.grade!=='')o.grade=r.grade;if(r.foil)o.foil=r.foil;if(r.officialSource)o.officialSource=r.officialSource
-   return o
+     const stored=JSON.parse(localStorage.getItem(archiveKey)||'[]')
+     if(Array.isArray(stored)){
+       attach(data,stored.filter(r=>r&&r.state==='confirmed'&&r.historyOnly))
+     }else if(stored&&Array.isArray(stored.rows)){
+       const tab=s=>typeof s==='string'&&s?s.split('\n'):[]
+       const pids=tab(stored.products),shops=tab(stored.shops),urls=tab(stored.urls),conds=tab(stored.conditions)
+       const regions=stored.regions||[],times=stored.times||[]
+       const byId=new Map(data.products.map(p=>[p.id,p]))
+       const out=[]
+       for(const x of stored.rows){
+         if(!Array.isArray(x))continue
+         const [pi,si,ri,mi,ci,price,dayNum,ti,ui,ai]=x
+         const pid=pids[pi]
+         const p=byId.get(pid)
+         if(!p)continue
+         const parts=String(p.c||'').trim().split(/\s+/).filter(Boolean)
+         const ds=String(dayNum||'')
+         const observed=ds.length===8?ds.slice(0,4)+'-'+ds.slice(4,6)+'-'+ds.slice(6,8):''
+         out.push({product:pid,title:p.t,type:p.y,name:p.n,code:parts.length?parts[parts.length-1]:(['box','pack','carton'].includes(p.y)?p.id:''),series:parts.length>1?parts[0]:'',masterStatus:'existing',shop:shops[si]||'',region:regions[ri]||'',method:histMethods[mi]??'',condition:conds[ci]||'',price,state:'confirmed',acceptance:histAccepts[ai]??'',observed,checkedAt:new Date(Number(times[ti]||0)*1000).toISOString(),url:urls[ui]||'',historyOnly:true})
+       }
+       attach(data,out)
+     }
+   }catch{syncState.history=''}
  }
  function retain(data){
    const days=new Map()
    for(const p of data.products)for(const o of p.o){
      const r=records.get(o)
      if(!r||!historic(p,o)||(!r.historyOnly&&!offers(p).valid.includes(o)))continue
-     const key=JSON.stringify([p.id,r.shop,r.region,r.method,r.condition,r.unit,r.terms,r.limit,r.grade,r.foil,o[5]])
-     if(!days.has(key)||days.get(key).stamp<r.stamp)days.set(key,{...slimHist(r),stamp:r.stamp,day:o[5]})
+     const key=JSON.stringify([p.id,r.shop,r.region,r.method,r.condition,o[5]])
+     if(!days.has(key)||days.get(key).stamp<r.stamp)days.set(key,{product:r.product,shop:r.shop||'',region:r.region||'',method:r.method||'',condition:r.condition||'',price:r.price,observed:r.observed||(o[5]||''),checkedAt:r.checkedAt||'',url:r.url||'',acceptance:r.acceptance||'',stamp:r.stamp,day:o[5]})
    }
    if(!days.size)return
    const all=[...days.values()].sort((a,b)=>(b.day||'').localeCompare(a.day||'')||(b.stamp||0)-(a.stamp||0))
-   const dayList=[...new Set(all.map(x=>x.day))]
-   const clean=rows=>rows.map(({stamp,day,...rest})=>rest)
-   for(const keep of [dayList.length,14,7,3,2,1]){
-     const cutoff=dayList[Math.min(keep,dayList.length)-1]||''
-     const sub=keep>=dayList.length?all:all.filter(x=>(x.day||'')>=cutoff)
-     try{localStorage.setItem(archiveKey,JSON.stringify(clean(sub)));syncState.history='';return}catch{}
+   const prodList=[],prodIdx=new Map(),shopList=[],shopIdx=new Map(),urlList=[],urlIdx=new Map(),regList=[],regIdx=new Map(),condList=[],condIdx=new Map(),timeList=[],timeIdx=new Map()
+   const intern=(list,map,v)=>{let i=map.get(v);if(i===undefined){i=list.length;list.push(v);map.set(v,i)}return i}
+   const tuples=all.map(x=>{
+     const ts=Math.floor((Date.parse(x.checkedAt)||x.stamp||0)/1000)
+     const ds=String(x.observed||x.day||'').replace(/-/g,'')
+     const mi=histMethods.indexOf(x.method),ai=histAccepts.indexOf(x.acceptance)
+     return [intern(prodList,prodIdx,x.product||''),intern(shopList,shopIdx,x.shop||''),intern(regList,regIdx,x.region||''),mi>=0?mi:3,intern(condList,condIdx,x.condition||''),x.price,Number(ds)||0,intern(timeList,timeIdx,ts),intern(urlList,urlIdx,x.url||''),ai>=0?ai:3]
+   })
+   const head='{"v":2,"products":'+JSON.stringify(prodList.join('\n'))+',"shops":'+JSON.stringify(shopList.join('\n'))+',"urls":'+JSON.stringify(urlList.join('\n'))+',"regions":'+JSON.stringify(regList)+',"conditions":'+JSON.stringify(condList.join('\n'))+',"times":'+JSON.stringify(timeList)+',"rows":['
+   const tail=']}'
+   let total=head.length+tail.length,fit=0,boundary=0
+   for(let i=0;i<tuples.length;i++){
+     const len=JSON.stringify(tuples[i]).length+(i?1:0)
+     if(total+len>histMaxChars)break
+     total+=len;fit=i+1
+     if(i===tuples.length-1||tuples[i][6]!==tuples[i+1][6])boundary=fit
    }
-   syncState.history='履歴保存失敗'
+   const keepN=fit>=tuples.length?tuples.length:(boundary||fit)
+   const save=n=>{
+     if(n<=0)return false
+     const body=head+tuples.slice(0,n).map(t=>JSON.stringify(t)).join(',')+tail
+     try{localStorage.setItem(archiveKey,body);syncState.history='';return true}catch{return false}
+   }
+   if(save(keepN))return
+   for(const frac of [0.5,0.25,0.1])if(save(Math.max(1,Math.floor(keepN*frac))))return
+   syncState.history=''
  }
  function replace(data,feed){
    if(!Array.isArray(feed?.prices))return false
