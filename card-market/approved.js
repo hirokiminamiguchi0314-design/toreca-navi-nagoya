@@ -48,9 +48,10 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  const f7DefaultScope=[42,44,46,47,48,56,57].includes(page)
  if(archiveRequested&&!u.has('hmethod'))u.set('hmethod',u.get('method')||(f7DefaultScope?'':'bring'))
  if(scoped&&!f7DefaultScope){
-   if(!u.has('region'))u.set('region',u.get('method')==='mail'?'':'愛知')
-   if(!u.has('method'))u.set('method','bring')
-   if(page===2&&!u.has('cap')&&!u.get('q'))u.set('cap','1000')
+   const nonLocalSingle=page===2&&['one_piece','yu_gi_oh'].includes(u.get('t')||'')
+   if(!u.has('region'))u.set('region',nonLocalSingle||u.get('method')==='mail'?'':'愛知')
+   if(!u.has('method'))u.set('method',nonLocalSingle?'':'bring')
+   if(page===2&&!u.has('cap')&&!u.get('q')&&!nonLocalSingle)u.set('cap','1000')
  }
  const get=k=>archiveRequested&&k==='method'?u.get('hmethod')||'':k==='shop'&&u.has('shopName')?String(SHOPS.findIndex(s=>s[0]===u.get('shopName'))):u.get(k)||'', title=get('t'), query=get('q'), product=get('id')
  const types={box:'BOX',carton:'カートン',pack:'バラパック',single:'シングル',psa:'PSA',ars:'ARS'}
