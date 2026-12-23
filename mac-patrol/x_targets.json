@@ -1,7 +1,7 @@
 {
   "group": "osu",
   "label": "③ 大須・名駅など名古屋市中心（X投稿×テキスト/OCR）",
-  "updated": "2026-12-21",
+  "updated": "2026-12-23",
   "schedule_hint": "12:15, 14:15, 16:15, 19:15",
   "targets": [
     {"handle": "kaitori_samurai", "shop": "買取サムライ(トレカ専門買取店)", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須店頭。BOX/PSA/シングルの買取表を画像・本文で投稿"},
@@ -14,6 +14,8 @@
     {"handle": "wonderliz_tcg", "shop": "Wonder Liz 大須本店", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須。汎用買取表・高額カード募集"},
     {"handle": "wonderliz_2nd", "shop": "Wonder Liz 大須2号店", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須赤門通り。遊戯王・ワンピ・ポケカの買取表・募集を毎日投稿"},
     {"handle": "NextPro0001", "shop": "ネクストプロ名古屋大須店", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須3-11-19 5F。遊戯王・ワンピ・ポケカ・ユニアリの買取表・募集を毎日投稿"},
+    {"handle": "NextPro0002", "shop": "ネクストプロ大須2号店", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須。ネクストプロ大須2号店の公式X。遊戯王・ユニアリ等の買取表を投稿"},
+    {"handle": "torecatchi", "shop": "トレカっち名古屋店", "region": "愛知", "method": "bring_in", "area": "名駅", "note": "名古屋市中村区椿町19-13 カニエビル5F（名駅）。公式X @torecatchi"},
     {"handle": "raion_card", "shop": "カードショップらいおん", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須。ワンピBOX/SAカード等"},
     {"handle": "KaitoriBancho", "shop": "買取番長(名古屋トレカ買取)", "region": "愛知", "method": "bring_in", "area": "北区清水", "note": "名古屋市北区。BOX・PSAレアリティ保証"},
     {"handle": "torecalimited", "shop": "トレカリミテッド", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須。ポケカ/ワンピBOX・シングル"},
