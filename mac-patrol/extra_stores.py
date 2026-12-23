@@ -551,21 +551,210 @@ def _op_base_name(nm):
     return mm.group(1).strip() if mm else x.strip()
 
 
+# --------------------------------------------------------------------------- ワンピ公式カード（op:card:*）
+# common-master-extension.js の公式ワンピースシングル 5,335 件を market-data.js へ昇格した。
+# 昇格後は id が "op:card:" で始まる商品が公式カード（cond: 通常版/パラレル/SP/再録）、
+# "product_" で始まる既存 589 件が従来からの市場商品。
+_OP_OFFICIAL_PREFIX = "op:card:"
+_OP_OFFICIAL_COND_CLASS = {"通常版": "NORM", "パラレル": "PAR", "SP": "SP", "再録": "REC"}
+
+
+def _is_op_official(p):
+    return str(p.get("id") or "").startswith(_OP_OFFICIAL_PREFIX)
+
+
+def _op_official_class(p):
+    return _OP_OFFICIAL_COND_CLASS.get(cs.N(p.get("cond") or "").strip())
+
+
+def _op_official_index(master):
+    """公式ワンピ singles（op:card:*）を型番→{id: product} で索引化（昇格済み市場商品＋未昇格拡張）。"""
+    idx = getattr(master, "_op_official_idx", None)
+    if idx is not None:
+        return idx
+    idx = collections.defaultdict(dict)
+    for p in master.all_products:
+        if p.get("t") != "one_piece" or p.get("y") != "single" or not _is_op_official(p):
+            continue
+        cd = cs.code_norm(cs.split_code(p.get("c") or "")[0])
+        if cd:
+            idx[cd][p["id"]] = p
+    master._op_official_idx = idx
+    return idx
+
+
+def _op_legacy_index(master):
+    """市場既存のワンピ singles（product_* id）を型番→[product] で索引化。"""
+    idx = getattr(master, "_op_legacy_idx", None)
+    if idx is not None:
+        return idx
+    idx = collections.defaultdict(list)
+    for p in master.market_products:
+        if p.get("t") != "one_piece" or p.get("y") != "single" or _is_op_official(p):
+            continue
+        cd = cs.code_norm(cs.split_code(p.get("c") or "")[0])
+        if cd:
+            idx[cd].append(p)
+    master._op_legacy_idx = idx
+    return idx
+
+
+def _op_name_match(official_name, store_name):
+    """公式カード名と店舗表記の一致（イラストレーター等の末尾括弧を除いたベース名で比較）。"""
+    key = cs.compact(store_name)
+    bkey = cs.compact(_op_base_name(store_name))
+    on = cs.compact(official_name)
+    if on == key or on == bkey:
+        return True
+    return cs.sq(official_name) == cs.sq(store_name) or cs.sq(official_name) == cs.sq(_op_base_name(store_name))
+
+
+def _op_store_name_specific(name):
+    """店舗名が公式ベース名より具体的（イラストレーター等の末尾括弧付き）か。"""
+    return cs.compact(name) != cs.compact(_op_base_name(name))
+
+
+def _op_official_candidates(master, code, name, cls):
+    """公式カードの候補（型番一致・名前一致・版区分一致）。2件以上なら版が特定できない。"""
+    if cls not in ("NORM", "PAR", "SP"):
+        return []
+    cd = cs.code_norm(code)
+    return [p for p in _op_official_index(master).get(cd, {}).values()
+            if _op_official_class(p) == cls and _op_name_match(p.get("n") or "", name)]
+
+
+def _op_legacy_candidates(master, code, name, cls, exact=False):
+    """既存市場商品（product_*）の候補。exact=True は括弧付きの店舗名まで完全一致。"""
+    cd = cs.code_norm(code)
+    out = []
+    for p in _op_legacy_index(master).get(cd, []):
+        if _op_rar_class_market(p.get("r")) != cls:
+            continue
+        if exact:
+            if cs.compact(p.get("n") or "") == cs.compact(name):
+                out.append(p)
+        elif _op_name_match(p.get("n") or "", name):
+            out.append(p)
+    return out
+
+
+def _op_pick_aligned_legacy(legs, off):
+    """公式カードと同一画像（=同一絵柄）の既存市場商品が1件だけなら、その既存IDを維持する。"""
+    aligned = [p for p in legs
+               if p.get("priorityImage") and p.get("priorityImage") == off.get("priorityImage")]
+    return aligned[0] if len(aligned) == 1 else None
+
+
+def _resolve_single_op_legacy(master, name, rar, code):
+    """従来ロジックの後方互換（市場既存の product_* のみ対象）。"""
+    cd = cs.code_norm(code)
+    cands = _op_legacy_index(master).get(cd) or []
+    if not cands:
+        return None
+    nm = cs.N(name)
+    key = cs.compact(nm)
+    pool = [p for p in cands if cs.compact(p["n"]) == key]
+    if len(pool) == 1:
+        return pool[0]
+    if not pool:
+        return None
+    rc = _op_rar_class_otachu(rar)
+    if rc:
+        f = [p for p in pool if _op_rar_class_market(p.get("r")) == rc]
+        if len(f) == 1:
+            return f[0]
+    return master.choose_single(pool, rarity=rar or None, title="one_piece")
+
+
+def _resolve_single_op(master, name, rar, section, code, multi=False):
+    """おたちゅう ワンピース: 公式カード（op:card:*）の版区分一致で一意確定。戻り値 (product|None, reason)。
+    multi=True は同一ページ内に同一型番・同一区分で別名（別イラスト）が複数あることを示す。
+    reason=='ambiguous' は版を特定できないため保留確定。"""
+    rc = _op_rar_class_otachu(rar, section)
+    if rc == "COMIPA":
+        exact = _op_legacy_candidates(master, code, name, "COMIPA", exact=True)
+        if len(exact) == 1:
+            return exact[0], "legacy_comipa"
+        legs = _op_legacy_candidates(master, code, name, "COMIPA")
+        if len(legs) == 1:
+            return legs[0], "legacy_comipa"
+        return None, "unmatched"
+    if rc in ("NORM", "PAR", "SP"):
+        offs = _op_official_candidates(master, code, name, rc)
+        if offs and (multi or len(offs) > 1):
+            # 別イラスト複数で公式1件に絞れない場合、店舗名がイラスト名付きで既存商品に完全一致するときだけ採用
+            if _op_store_name_specific(name):
+                exact = _op_legacy_candidates(master, code, name, rc, exact=True)
+                if len(exact) == 1:
+                    return exact[0], "legacy_exact"
+            return None, "ambiguous"
+        if len(offs) == 1:
+            off = offs[0]
+            exact = _op_legacy_candidates(master, code, name, rc, exact=True)
+            if len(exact) == 1:
+                return exact[0], "legacy_exact"
+            legs = _op_legacy_candidates(master, code, name, rc)
+            al = _op_pick_aligned_legacy(legs, off)
+            if al:
+                return al, "legacy_aligned"
+            return off, "official"
+        p = _resolve_single_op_legacy(master, name, rar, code)
+        return (p, "legacy") if p else (None, "unmatched")
+    p = _resolve_single_op_legacy(master, name, rar, code)
+    return (p, "legacy") if p else (None, "unmatched")
+
+
+def _resolve_op_source(master, code, name, vc, multi=False):
+    """カードラッシュ / BIGWEB ワンピ: 公式カードを優先し、版区分一致で一意確定。曖昧は保留。
+    multi=True は同一取得内に同一型番・同一区分で別名（別イラスト）が複数あることを示す。"""
+    cd = cs.code_norm(code)
+    if not cd or vc not in ("NORM", "PAR", "SP"):
+        return None
+    nm = cs.N(name)
+    offs = _op_official_candidates(master, cd, nm, vc)
+    if offs and (multi or len(offs) > 1):
+        if _op_store_name_specific(nm):
+            exact = _op_legacy_candidates(master, cd, nm, vc, exact=True)
+            if len(exact) == 1:
+                return exact[0]
+        return None
+    if len(offs) == 1:
+        off = offs[0]
+        exact = _op_legacy_candidates(master, cd, nm, vc, exact=True)
+        if len(exact) == 1:
+            return exact[0]
+        legs = _op_legacy_candidates(master, cd, nm, vc)
+        al = _op_pick_aligned_legacy(legs, off)
+        return al or off
+    # 公式候補なし → 従来の市場既存（product_*）フォールバック
+    cands = _op_legacy_index(master).get(cd) or []
+    if not cands:
+        return None
+    pool = [p for p in cands if cs.compact(p["n"]) == cs.compact(nm)]
+    if not pool:
+        pool = [p for p in cands if cs.sq(p["n"]) == cs.sq(nm)]
+    if not pool:
+        return None
+    mp = [p for p in pool if _op_rar_class_market(p.get("r")) == vc]
+    if len(mp) != 1:
+        return None
+    if not _op_ext_variant_ok(master, cd, vc):
+        return None
+    return mp[0]
+
+
 def _op_pair_otachu_onepiece(master, pending, used_ids):
     """おたちゅう ワンピースの未確定行を「同一型番・同一カード名ベース・同一版区分」の
-    1 対 1 一致のときだけ確定する。曖昧・公式上パラレル複数・レアリティ不明は残す。"""
+    1 対 1 一致のときだけ確定する（市場既存 product_* のみ）。曖昧・公式上パラレル複数・レアリティ不明は残す。"""
     by_code = collections.defaultdict(list)
     for it in pending:
         by_code[cs.code_norm(it["code"])].append(it)
     pairs = []
     for cd, items in by_code.items():
-        cands = [p for p in (master.s_by_code.get(cd) or [])
-                 if p.get("t") == "one_piece" and p.get("y") == "single" and p["id"] in master.by_id]
+        cands = _op_legacy_index(master).get(cd) or []
         if not cands:
             continue
-        ext = [p for p in master.all_products
-               if p.get("t") == "one_piece" and p.get("y") == "single" and p["id"] not in master.by_id
-               and cs.code_norm(cs.split_code(p.get("c") or "")[0]) == cd]
+        ext = list(_op_official_index(master).get(cd, {}).values())
         for kind in ("NORM", "PAR", "SP", "COMIPA"):
             op = [it for it in items if _op_rar_class_otachu(it.get("rar"), it.get("section")) == kind]
             if len(op) != 1:
@@ -576,9 +765,9 @@ def _op_pair_otachu_onepiece(master, pending, used_ids):
             it, p = op[0], mp[0]
             if cs.compact(_op_base_name(it["name"])) != cs.compact(_op_base_name(p["n"])):
                 continue
-            if kind == "PAR" and sum(1 for x in ext if x.get("cond") == "パラレル") > 1:
+            if kind == "PAR" and sum(1 for x in ext if _op_official_class(x) == "PAR") > 1:
                 continue  # 公式上パラレルが複数 → どれか特定できない
-            if kind == "SP" and sum(1 for x in ext if x.get("cond") == "SP") > 1:
+            if kind == "SP" and sum(1 for x in ext if _op_official_class(x) == "SP") > 1:
                 continue
             used_ids.add(p["id"])
             pairs.append((it, p))
@@ -713,14 +902,14 @@ def _ext_single_index(master):
 
 
 def _op_ext_variant_ok(master, code, vc):
-    """ワンピース: 公式拡張で同じ版区分のバリエーションが2件以上ある型番は保留（別版混同の防止）。"""
-    ext = _ext_single_index(master).get(("one_piece", cs.code_norm(code)), [])
+    """ワンピース: 公式カードで同じ版区分のバリエーションが2件以上ある型番は保留（別版混同の防止）。"""
+    ext = list(_op_official_index(master).get(cs.code_norm(code), {}).values())
     if vc == "NORM":
-        return sum(1 for q in ext if q.get("cond") == "通常版") <= 1 and sum(1 for q in ext if q.get("cond") == "再録") == 0
+        return sum(1 for q in ext if _op_official_class(q) == "NORM") <= 1 and sum(1 for q in ext if _op_official_class(q) == "REC") == 0
     if vc == "PAR":
-        return sum(1 for q in ext if q.get("cond") == "パラレル") <= 1
+        return sum(1 for q in ext if _op_official_class(q) == "PAR") <= 1
     if vc == "SP":
-        return sum(1 for q in ext if q.get("cond") == "SP") <= 1
+        return sum(1 for q in ext if _op_official_class(q) == "SP") <= 1
     return False
 
 
@@ -785,6 +974,7 @@ def _parse_otachu_single_page(master, html_text, page_url, page_label, title, no
     stats = collections.Counter()
     pending = []  # ワンピース: 1回目突合で保留になった行（2回目の区分1対1突合へ）
     used_ids = set()
+    items = []  # ワンピースは同一型番・区分で別名が複数ないか先に確認するため2段階で処理
     for hdr, trows, section in _iter_tables_with_section(html_text):
         price_idx = next((i for i, h in enumerate(hdr) if "金額" in h), None)
         if price_idx is None or not any("カード名" in h for h in hdr):
@@ -848,22 +1038,44 @@ def _parse_otachu_single_page(master, html_text, page_url, page_label, title, no
             if not code or not name:
                 stats["skip_nocode"] += 1
                 continue
-            p = _resolve_single(master, title, name, rar, code)
-            if not p:
-                if title == "one_piece":
-                    pending.append({"code": code, "rar": rar, "name": name, "price": price,
-                                    "dt": dt, "section": section})
-                else:
-                    stats["held_single"] += 1
+            items.append({"code": code, "rar": rar, "name": name, "price": price, "dt": dt, "section": section})
+
+    # ワンピース: 同一型番・同一版区分で別名（イラストレーター等）が複数ある場合は
+    # 公式候補が1件でも絵柄を特定できないため保留する（公式DBのパラレル件数が実物より少ない型番があるため）
+    op_multi = set()
+    if title == "one_piece":
+        seen = collections.defaultdict(set)
+        for it in items:
+            rc = _op_rar_class_otachu(it["rar"], it["section"])
+            if rc in ("NORM", "PAR", "SP"):
+                seen[(cs.code_norm(it["code"]), rc)].add(cs.compact(it["name"]))
+        op_multi = {k for k, v in seen.items() if len(v) > 1}
+
+    for it in items:
+        code, rar, name, price, dt, section = it["code"], it["rar"], it["name"], it["price"], it["dt"], it["section"]
+        if title == "one_piece":
+            multi = (cs.code_norm(code), _op_rar_class_otachu(rar, section)) in op_multi
+            p, why = _resolve_single_op(master, name, rar, section, code, multi=multi)
+            if p is None and why == "ambiguous":
+                stats["held_single"] += 1
                 continue
+        else:
+            p = _resolve_single(master, title, name, rar, code)
+        if not p:
             if title == "one_piece":
-                used_ids.add(p["id"])
-            row = _otachu_single_row(master, p, price=price, dt=dt, page_url=page_url,
-                                     page_label=page_label, now=now, checked=checked,
-                                     code=code, name=name, rar=rar)
-            if row:
-                rows.append(row)
-                stats["single"] += 1
+                pending.append({"code": code, "rar": rar, "name": name, "price": price,
+                                "dt": dt, "section": section})
+            else:
+                stats["held_single"] += 1
+            continue
+        if title == "one_piece":
+            used_ids.add(p["id"])
+        row = _otachu_single_row(master, p, price=price, dt=dt, page_url=page_url,
+                                 page_label=page_label, now=now, checked=checked,
+                                 code=code, name=name, rar=rar)
+        if row:
+            rows.append(row)
+            stats["single"] += 1
     if pending:
         pairs = _op_pair_otachu_onepiece(master, pending, used_ids)
         paired = {id(it) for it, _ in pairs}
@@ -1281,27 +1493,10 @@ def _cardrush_op_class(x):
     return None
 
 
-def _resolve_cardrush_onepiece(master, x):
-    cd = cs.code_norm(str(x.get("model_number") or "").strip())
+def _resolve_cardrush_onepiece(master, x, multi=False):
+    cd = str(x.get("model_number") or "").strip()
     vc = _cardrush_op_class(x)
-    if not cd or vc not in ("NORM", "PAR", "SP"):
-        return None
-    cands = [p for p in (master.s_by_code.get(cd) or [])
-             if p.get("t") == "one_piece" and p.get("y") == "single" and p["id"] in master.by_id]
-    if not cands:
-        return None
-    nm = str(x.get("name") or "")
-    pool = [p for p in cands if cs.compact(p["n"]) == cs.compact(nm)]
-    if not pool:
-        pool = [p for p in cands if cs.sq(p["n"]) == cs.sq(nm)]
-    if not pool:
-        return None
-    mp = [p for p in pool if _op_rar_class_market(p.get("r")) == vc]
-    if len(mp) != 1:
-        return None
-    if not _op_ext_variant_ok(master, cd, vc):
-        return None
-    return mp[0]
+    return _resolve_op_source(master, cd, str(x.get("name") or ""), vc, multi=multi)
 
 
 def _resolve_cardrush_yugioh(master, x):
@@ -1334,6 +1529,15 @@ def _resolve_cardrush_yugioh(master, x):
 def _parse_cardrush_items(master, items, title, label, url, now, checked):
     rows = []
     stats = collections.Counter()
+    op_multi = set()
+    if title == "one_piece":
+        seen = collections.defaultdict(set)
+        for x in items:
+            vc = _cardrush_op_class(x)
+            mn = str(x.get("model_number") or "").strip()
+            if vc in ("NORM", "PAR", "SP") and mn and mn not in ("-", "–", "—") and not re.search(r"[\[\(（]", mn):
+                seen[(cs.code_norm(mn), vc)].add(cs.compact(str(x.get("name") or "")))
+        op_multi = {k for k, v in seen.items() if len(v) > 1}
     for x in items:
         try:
             amt = int(x.get("amount") or 0)
@@ -1357,7 +1561,9 @@ def _parse_cardrush_items(master, items, title, label, url, now, checked):
             stats["skip_annotated_model"] += 1
             continue  # [OP05]・(PRB01版) 等の再録・版注記付き型番は別版につき保留
         if title == "one_piece":
-            p = _resolve_cardrush_onepiece(master, x)
+            cd0 = cs.code_norm(mn)
+            multi = (cd0, _cardrush_op_class(x)) in op_multi
+            p = _resolve_cardrush_onepiece(master, x, multi=multi)
         else:
             p = _resolve_cardrush_yugioh(master, x)
         if not p:
@@ -1470,27 +1676,10 @@ def _bigweb_class(x):
     return None
 
 
-def _resolve_bigweb_onepiece(master, x):
+def _resolve_bigweb_onepiece(master, x, multi=False):
     cd = _bigweb_code(x)
     vc = _bigweb_class(x)
-    if not cd or vc not in ("NORM", "PAR", "SP"):
-        return None
-    cands = [p for p in (master.s_by_code.get(cd) or [])
-             if p.get("t") == "one_piece" and p.get("y") == "single" and p["id"] in master.by_id]
-    if not cands:
-        return None
-    nm = str(x.get("name") or "")
-    pool = [p for p in cands if cs.compact(p["n"]) == cs.compact(nm)]
-    if not pool:
-        pool = [p for p in cands if cs.sq(p["n"]) == cs.sq(nm)]
-    if not pool:
-        return None
-    mp = [p for p in pool if _op_rar_class_market(p.get("r")) == vc]
-    if len(mp) != 1:
-        return None
-    if not _op_ext_variant_ok(master, cd, vc):
-        return None
-    return mp[0]
+    return _resolve_op_source(master, cd, str(x.get("name") or ""), vc, multi=multi)
 
 
 def _parse_bigweb_items(master, items, now, checked):
@@ -1498,6 +1687,14 @@ def _parse_bigweb_items(master, items, now, checked):
     stats = collections.Counter()
     obs = now.date().isoformat()
     posted = checked
+    op_multi = set()
+    seen = collections.defaultdict(set)
+    for x in items:
+        vc0 = _bigweb_class(x)
+        cd0 = _bigweb_code(x)
+        if vc0 in ("NORM", "PAR", "SP") and cd0:
+            seen[(cd0, vc0)].add(cs.compact(str(x.get("name") or "")))
+    op_multi = {k for k, v in seen.items() if len(v) > 1}
     for x in items:
         try:
             amt = int(x.get("price") or 0)
@@ -1509,7 +1706,7 @@ def _parse_bigweb_items(master, items, now, checked):
         if x.get("is_sold_out"):
             stats["skip_sold_out"] += 1
             continue
-        p = _resolve_bigweb_onepiece(master, x)
+        p = _resolve_bigweb_onepiece(master, x, multi=(_bigweb_code(x), _bigweb_class(x)) in op_multi)
         if not p:
             stats["held_single"] += 1
             continue

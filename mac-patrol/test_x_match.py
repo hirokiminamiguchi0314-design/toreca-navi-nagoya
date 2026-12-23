@@ -246,10 +246,12 @@ def main():
           len(r12) == 1 and r12[0]["product"] == "product_c98068b733cfaa0042f7" and r12[0]["price"] == 600,
           str([(r["product"], r["name"], r["rarity"]) for r in r12]))
 
-    # 13) 通常版/パラレルは区分を跨がない（SR の行を SR-P には付けない）
+    # 13) 通常版/パラレルは区分を跨がない（SR の行は公式通常版に確定し、レガシーSR-Pには付けない）
     r13, _ = otachu_rows(m, otachu_html(
         ("新弾(OP-18)", OTACHU_HDR_R, [["OP18-011", "SR", "ネフェルタリ・ビビ （SHIE NANAHARA）", "¥10", "12/15"]])))
-    check("otachu 通常版SRをパラレル(SR-P)に誤突合しない", len(r13) == 0, str([(r["name"], r["rarity"]) for r in r13]))
+    got13 = {(r["product"], r["price"], r["rarity"]) for r in r13}
+    check("otachu 通常版SR→公式通常版OP18-011（パラレルSR-Pに誤突合しない）",
+          got13 == {("op:card:OP18-011", 10, "SR")}, str(got13))
 
     # 14) 版区分ごとの1対1一致（パラレル: RP→R-P、通常: SR→SR、SRP→SR-P）
     r14, _ = otachu_rows(m, otachu_html(
@@ -268,14 +270,15 @@ def main():
         ("準新作(EB-05・OP-17)", OTACHU_HDR_R, [["EB05-014", "SRP", "しらほし （Nanami）", "¥400", "12/15"]])))
     check("otachu パラレル複数型番は保留", len(r15) == 0, str([(r["product"], r["name"]) for r in r15]))
 
-    # 16) レアリティ不明の商品とはペアにしない（ST17-004 の空欄商品）／SP表は1対1で確定
+    # 16) 通常版は公式通常版へ／レアリティ不明の既存空欄商品は選ばない／SP表は1対1で確定
     r16, _ = otachu_rows(m, otachu_html(
         ("新弾(OP-18)", OTACHU_HDR_R, [["ST17-004", "SR", "ボア・ハンコック", "¥50", "12/15"]]),
         ("SP(スペシャル)", OTACHU_HDR_N, [["ST17-004", "ボア・ハンコック （Sunohara）", "¥40000", "12/15"]])))
     got16 = {(r["product"], r["price"]) for r in r16}
+    check("otachu 通常版SR→公式通常版ST17-004", ("op:card:ST17-004", 50) in got16, str(got16))
     check("otachu SP表1対1→SPC", ("product_b0a382277d936fb7b660", 40000) in got16, str(got16))
     check("otachu レアリティ不明の空欄商品は採用しない", ("product_468bf4d02e64915ee98c", 50) not in got16, str(got16))
-    check("otachu SP＋通常で行数1", len(r16) == 1, str(len(r16)))
+    check("otachu SP＋通常で行数2", len(r16) == 2, str(len(r16)))
 
     # 17) コミパラ表・SP表の見出しから区分を判定（SPC/SR-P と混同しない）
     r17, _ = otachu_rows(m, otachu_html(
@@ -283,8 +286,38 @@ def main():
         ("準新作(EB-05・OP-17)", OTACHU_HDR_R, [["EB05-006", "SRP", "ミス・バッキンガム・ステューシー（kunyamon）", "¥600", "12/15"]])))
     got17 = {(r["product"], r["price"]) for r in r17}
     check("otachu SP表→SPC", ("product_4876e4e9667f152e8f55", 7000) in got17, str(got17))
-    check("otachu SRP→SR-P", ("product_aa83079c72aeb36e3c1e", 600) in got17, str(got17))
+    check("otachu SRP→公式パラレルEB05-006_p1", ("op:card:EB05-006_p1", 600) in got17, str(got17))
     check("otachu レアリティ空欄の商品は採用しない(EB05-006)", ("product_b310ca813b98e549a8f2", 600) not in got17, str(got17))
+
+    # 17b) ワンピ公式 singles 5,335 件が market-data.js の市場商品へ昇格済み（安定ID op:card:*）
+    op_off = [p for p in m.by_id.values() if p.get("t") == "one_piece" and p.get("y") == "single"
+              and str(p.get("id", "")).startswith("op:card:")]
+    check("公式ワンピ singles 5,335件が市場商品へ昇格", len(op_off) == 5335, str(len(op_off)))
+    check("昇格商品は既存WebP画像・版区分(cond)・型番・名前を持つ",
+          all(p.get("priorityImage", "").startswith("assets/onepiece_card/")
+              and p.get("cond") in ("通常版", "パラレル", "SP", "再録")
+              and p.get("c") and p.get("n") and p.get("o") == [] for p in op_off))
+    ex_prod = m.by_id.get("op:card:EB05-001_p1") or {}
+    check("昇格商品の安定ID・属性(EB05-001_p1)",
+          ex_prod.get("c") == "EB05-001" and ex_prod.get("cond") == "パラレル"
+          and ex_prod.get("r") == "SR" and ex_prod.get("variant") == "p1")
+    check("既存589件のproduct_* IDは維持", sum(1 for p in m.by_id.values() if p.get("t") == "one_piece"
+          and p.get("y") == "single" and str(p.get("id", "")).startswith("product_")) == 589)
+
+    # 17c) 同一ページ内に同じ型番・区分で別イラスト名が複数 → 公式が1件でも絵柄特定不可として保留
+    r18, _ = otachu_rows(m, otachu_html(
+        ("準新作(OP-13)", OTACHU_HDR_R, [
+            ["OP13-002", "LP", "ポートガス・D・エース （原作絵）", "¥1000", "12/07"],
+            ["OP13-002", "LP", "ポートガス・D・エース （Hokuyuu）", "¥3000", "12/07"]])))
+    check("otachu 別イラスト複数(LP×2)→公式1件でも保留", len(r18) == 0,
+          str([(r["product"], r["price"]) for r in r18]))
+
+    # 17d) 通常版C→公式通常版（再録 r1 は混ぜない）
+    r19, _ = otachu_rows(m, otachu_html(
+        ("新弾(OP-18)", OTACHU_HDR_R, [["EB01-009", "C", "うるせェ!!!いこう!!!!", "¥50", "12/15"]])))
+    got19 = {(r["product"], r["price"]) for r in r19}
+    check("otachu 通常版C→公式通常版EB01-009（再録r1は選ばない）",
+          got19 == {("op:card:EB01-009", 50)}, str(got19))
 
     # 18) おたちゅう 遊戯王: ＮＯ．見出し＋型番・カード名・レアリティ一致で確定
     ry1, _ = otachu_ygo_rows(m, otachu_html(
@@ -374,7 +407,8 @@ def main():
     check("BIGWEB comment店頭注記付きでも確定", ("product_3378b76c18d619d89af3", 1050, "BIGWEB") in got6, str(got6))
     check("BIGWEB 曖昧/コミパラは保留 行数3", len(ry6) == 3, str([(r["product"], r["price"]) for r in ry6]))
 
-    bad_new = [m.validate_row(r) for r in ry1 + ry2 + ry4 + ry5 + ry6 if not m.validate_row(r)[0]]
+    bad_new = [m.validate_row(r) for r in ry1 + ry2 + ry4 + ry5 + ry6 + r12 + r13 + r14 + r16 + r17 + r19
+               if not m.validate_row(r)[0]]
     check("新ソース行も validate_row 全行通過", not bad_new, str(bad_new[:3]))
 
     print(f"\nRESULT: {passed} passed, {failed} failed")
