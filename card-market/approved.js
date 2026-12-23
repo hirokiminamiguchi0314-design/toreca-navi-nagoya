@@ -1669,6 +1669,7 @@ function render(){
    if((page===12||page===13)&&['q','rare','sort','view','t'].includes(k))changes.pg=null
    if(app.querySelector('input[type=search]'))changes.q=app.querySelector('input[type=search]').value.trim()
    if(k==='method'&&v==='mail'&&get('method')!=='mail'&&!u.has('chosenRegion')&&page!==47)changes.region=''
+   if(k==='region'&&v===''&&page!==47)changes.method=''
    if(k==='region')changes.chosenRegion='1'
    if(['region','method'].includes(k)&&page!==47)changes.shop=null
    if(k==='t')Object.assign(changes,{set:'',cond:'',grade:''})

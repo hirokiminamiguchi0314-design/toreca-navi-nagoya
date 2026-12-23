@@ -131,15 +131,29 @@ window.R3Prices=(()=>{
      if(Array.isArray(rows))attach(data,rows.filter(r=>r.state==='confirmed'&&r.historyOnly))
    }catch{syncState.history='履歴読込失敗'}
  }
+ function slimHist(r){
+   const o={product:r.product,title:r.title,type:r.type,name:r.name,code:r.code,masterStatus:r.masterStatus,shop:r.shop,region:r.region,method:r.method,condition:r.condition,price:r.price,state:r.state,acceptance:r.acceptance,observed:r.observed,checkedAt:r.checkedAt,url:r.url,historyOnly:true}
+   if(r.series)o.series=r.series;if(r.rarity)o.rarity=r.rarity;if(r.unit)o.unit=r.unit;if(r.terms)o.terms=r.terms;if(r.limit)o.limit=r.limit;if(r.grade!=null&&r.grade!=='')o.grade=r.grade;if(r.foil)o.foil=r.foil;if(r.officialSource)o.officialSource=r.officialSource
+   return o
+ }
  function retain(data){
    const days=new Map()
    for(const p of data.products)for(const o of p.o){
      const r=records.get(o)
      if(!r||!historic(p,o)||(!r.historyOnly&&!offers(p).valid.includes(o)))continue
      const key=JSON.stringify([p.id,r.shop,r.region,r.method,r.condition,r.unit,r.terms,r.limit,r.grade,r.foil,o[5]])
-     if(!days.has(key)||days.get(key).stamp<r.stamp)days.set(key,{...r,historyOnly:true})
+     if(!days.has(key)||days.get(key).stamp<r.stamp)days.set(key,{...slimHist(r),stamp:r.stamp,day:o[5]})
    }
-   if(days.size)try{localStorage.setItem(archiveKey,JSON.stringify([...days.values()]))}catch{syncState.history='履歴保存失敗'}
+   if(!days.size)return
+   const all=[...days.values()].sort((a,b)=>(b.day||'').localeCompare(a.day||'')||(b.stamp||0)-(a.stamp||0))
+   const dayList=[...new Set(all.map(x=>x.day))]
+   const clean=rows=>rows.map(({stamp,day,...rest})=>rest)
+   for(const keep of [dayList.length,14,7,3,2,1]){
+     const cutoff=dayList[Math.min(keep,dayList.length)-1]||''
+     const sub=keep>=dayList.length?all:all.filter(x=>(x.day||'')>=cutoff)
+     try{localStorage.setItem(archiveKey,JSON.stringify(clean(sub)));syncState.history='';return}catch{}
+   }
+   syncState.history='履歴保存失敗'
  }
  function replace(data,feed){
    if(!Array.isArray(feed?.prices))return false
