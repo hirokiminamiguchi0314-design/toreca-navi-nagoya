@@ -444,7 +444,206 @@ def main():
     check("BIGWEB comment店頭注記付きでも確定", ("product_3378b76c18d619d89af3", 1050, "BIGWEB") in got6, str(got6))
     check("BIGWEB 曖昧/コミパラは保留 行数3", len(ry6) == 3, str([(r["product"], r["price"]) for r in ry6]))
 
+
+    # 24) UNION ARENA 公式シングル（ua:card:*）: 通常/パラレル・UAPB,PR/ 正規化・AP/AP★・曖昧保留
+    def _ua(model, rar, par=False, name=""):
+        return ex.resolve_ua_single(m, model, rar, par, name)
+
+    pA, sA = _ua("UA01BT/CGH-1-017", "SR")
+    check("UA 通常 SR → base", pA and pA["id"] == "ua:card:UA01BT/CGH-1-017" and sA == "exact_cr", (pA and pA["id"], sA))
+    pB, sB = _ua("UA01BT/CGH-1-017", "SR★")
+    check("UA パラレル SR★ → p1", pB and pB["id"] == "ua:card:UA01BT/CGH-1-017_p1" and sB == "exact_cr", (pB and pB["id"], sB))
+    pC, sC = _ua("UA01BT/CGH-1-017", "SR★★★")
+    check("UA パラレル SR★★★ → p2", pC and pC["id"] == "ua:card:UA01BT/CGH-1-017_p2", (pC and pC["id"], sC))
+    pD, sD = _ua("UA01BT/CGH-1-017", "SR★★")
+    check("UA 存在しない★数は保留（通常へ誤フォールバックしない）", pD is None and sD == "no_rarity_match", (pD, sD))
+    # プロモ UAPR は通常版と _p1 が同レアリティ（OBC/UR）で (c,r) が割れる → パラレル明示が無ければ保留
+    pE, sE = _ua("UAPR/HTR-2-029", "OBC")
+    check("UA UAPR 通常/_p1 同レア OBC は曖昧保留", pE is None and sE == "ambig_cr", (pE, sE))
+    pF, sF = _ua("UAPR/HTR-2-029", "OBC", par=True)
+    check("UA UAPR パラレル明示 OBC → _p1", pF and pF["id"] == "ua:card:UAPR/HTR-2-029_p1", (pF and pF["id"], sF))
+    # ローリエの UAPB,PR/ は UAPR/ と UAPB/ の両候補で解決（ここは UAPR のみ存在し曖昧さは同じ）
+    pG, sG = ex.resolve_ua_models(m, ["UAPR/HTR-2-029", "UAPB/HTR-2-029"], "OBC", False, "キルア・ゾルディック")
+    check("UA UAPB,PR/ 正規化（UAPR/ と UAPB/ 両試行・曖昧は保留）", pG is None and sG == "ambig_cr", (pG, sG))
+    pH, sH = ex.resolve_ua_models(m, ["UAPR/BTR-P-003", "UAPB/BTR-P-003"], "PR", False, "ロボコ（昭和ギャグ漫画の世界線）")
+    check("UA UAPB,PR/ 正規化で UAPR/ の一意カードに確定", pH and pH["id"] == "ua:card:UAPR/BTR-P-003", (pH and pH["id"], sH))
+    # AP（レアリティ空欄）と AP★（限定AP★の★型番）
+    pI, sI = _ua("UA01ST/CGH-1-AP01", "AP")
+    check("UA AP（空欄レア）→ 通常AP", pI and pI["id"] == "ua:card:UA01ST/CGH-1-AP01" and pI["cond"] == "通常", (pI and pI["id"], sI))
+    pJ, sJ = _ua("UA01ST/CGH-1-AP01", "なし")
+    check("UA レア『なし』= AP として通常AP", pJ and pJ["id"] == "ua:card:UA01ST/CGH-1-AP01", (pJ and pJ["id"], sJ))
+    pK, sK = _ua("UA23BT/AOT-1-AP01★", "AP★")
+    check("UA AP★ → 限定AP★カード", pK and pK["id"] == "ua:card:UA23BT/AOT-1-AP01★" and pK["cond"] == "限定AP★", (pK and pK["id"], sK))
+    pL, sL = _ua("UA23BT/AOT-1-AP01", "AP★")
+    check("UA AP★ 型番に★が無くても公式★型番へ", pL and pL["id"] == "ua:card:UA23BT/AOT-1-AP01★", (pL and pL["id"], sL))
+    pM, sM = _ua("EX17BT/REZ-2-AP02★", "AP★")
+    check("UA AP★ 公式に★型番が無い直筆/シリアルは保留", pM is None and sM == "no_star_card", (pM, sM))
+    pN, sN = _ua("PC01BT/IMS-3-501", "AP")
+    check("UA 存在しない型番は保留", pN is None, (pN, sN))
+    pO, sO = _ua("PC01BT/IMS-3-AP05", "AP")
+    check("UA AP は base/_p1.. 複数で曖昧保留", pO is None and sO == "ambig_cr", (pO, sO))
+    # セットコード欠落は一意サフィックスのみ解決
+    pP, sP = _ua("BLC-4-053", "SR★")
+    check("UA セットコード無しは一意サフィックスで解決", pP and pP["id"] == "ua:card:EX15BT/BLC-4-053_p1" and sP == "suffix", (pP and pP["id"], sP))
+    pQ, sQ = _ua("UA48BT/KGD-1-055", "SR")
+    check("UA カード名不一致（李牧 vs 信）は _ua_name_ok で拒否", pQ and not ex._ua_name_ok(pQ, "李牧"), (pQ and pQ["n"],))
+
+    # 24b) フルアヘッド: kintone value形式のパース・【パラレル】/ -p・曖昧/名破綻/重複価格の保留
+    now_u = cs.parse_now("2026-12-23T16:00:00+09:00")
+    chk_u = now_u.isoformat(timespec="seconds")
+
+    def _fhr(name, price, origin="ua-x"):
+        return {"PRODUCT_NAME": {"value": name}, "PURCHASE_PRICE": {"value": str(price)},
+                "ORGIN_CODE": {"value": origin}}
+
+    fh_recs = [
+        _fhr("UA01BT/CGH-1-017 ルルーシュ・ランペルージ SR★", 55000),
+        _fhr("【パラレル】UA01BT/CGH-1-017 ルルーシュ・ランペルージ SR★", 55000, "ua-01bt-cgh-1-017-p"),
+        _fhr("UAPR/KMY-1-006 竈門 炭治郎 U", 5),
+        _fhr("UAPR/HTR-2-029 キルア・ゾルディック OBC", 330000),
+        _fhr("UA01BT/CGH-1-017 別人 SR★", 30),
+        _fhr("9ポケットバインダー【9ポケットバインダーセット】【宅配便のみ】", 100),
+        _fhr("UA01BT/CGH-1-007 C.C. SR", 1000),
+        _fhr("UA01BT/CGH-1-007 C.C. SR", 1200),
+    ]
+    fh_rows, fh_st = ex._parse_fullahead_ua(m, fh_recs, now_u, chk_u)
+    fh_ids = {(r["product"], r["price"], r["condition"], r["shop"], r["region"], r["method"]) for r in fh_rows}
+    check("FH パラレル SR★ 確定", ("ua:card:UA01BT/CGH-1-017_p1", 55000, "パラレル",
+                                 "フルアヘッド(郵送買取)", "全国", "mail_in") in fh_ids, str(fh_ids))
+    check("FH 通常 U 確定", ("ua:card:UAPR/KMY-1-006", 5, "通常",
+                           "フルアヘッド(郵送買取)", "全国", "mail_in") in fh_ids, str(fh_ids))
+    check("FH OBC曖昧/名不一致/型番なしは保留", fh_st.get("held_ambig_cr") == 1 and fh_st.get("held_name_mismatch") == 1
+          and fh_st.get("held_no_model") >= 1, dict(fh_st))
+    fh_rows2 = ex._ua_conflict_filter(fh_rows, fh_st)
+    check("FH 同商品で価格が割れた行は両方保留", all(r["product"] != "ua:card:UA01BT/CGH-1-007" for r in fh_rows2)
+          and fh_st.get("conflict_dropped") == 2, dict(fh_st))
+    fh_good, fh_bad = cs.finalize_rows(m, fh_rows2)
+    fg_ids = {r["product"] for r in fh_good}
+    check("FH 行 validate_row 全通過・重複は1件に", len(fh_good) == 2 and not fh_bad
+          and "ua:card:UA01BT/CGH-1-017_p1" in fg_ids and "ua:card:UAPR/KMY-1-006" in fg_ids, (len(fh_good), str(fh_bad[:2])))
+    check("FH パラレル行の condition/ rarity", all(r["rarity"] == "SR★" and r["code"] == "UA01BT/CGH-1-017"
+                                                for r in fh_good if r["product"].endswith("_p1")))
+
+    # 24c) ローリエ: UAPB,PR/→UAPR/・OBC曖昧保留・AP★保留・JST更新日
+    lau_data = {"updated": "2026-12-22T12:13:08.507Z", "cards": {"テスト": [
+        ["C.C.", "SR★★", "UA01BT/CGH-1-007", 10000, "img", 1],
+        ["キルア・ゾルディック", "OBC", "UAPB,PR/HTR-2-029", 330000, "img", 2],
+        ["アクションポイントカード", "AP★", "EX17BT/REZ-2-AP02★", 5000, "img", 3],
+        ["アクションポイントカード(To LOVEる-とらぶる-)", "OBC", "UAPB,PR/TLR-1-AP01", 700, "img", 4],
+    ]}}
+    lau_rows, lau_st = ex._parse_laurier_ua(m, lau_data, now_u, chk_u)
+    lk = {(r["product"], r["price"], r["condition"], r["shop"], r["region"], r["observed"]) for r in lau_rows}
+    check("LAU UAPB,PR/ 正規化で _p1 確定・東京店頭・更新日JST", ("ua:card:UA01BT/CGH-1-007_p1", 10000, "パラレル",
+          "ローリエ本舗 AKIHABARA本店", "東京", "2026-12-22") in lk, str(lk))
+    check("LAU OBC曖昧・公式★型番なし・レア不整合は保留 行数1", len(lau_rows) == 1 and lau_st.get("held_ambig_cr") == 1
+          and lau_st.get("held_no_star_card") == 1 and lau_st.get("held_no_rarity_match") == 1, (len(lau_rows), dict(lau_st)))
+    lau_good, lau_bad = cs.finalize_rows(m, lau_rows)
+    check("LAU 行 validate_row 全通過", len(lau_good) == 1 and not lau_bad, str(lau_bad[:2]))
+
+    # 24d) トレカライン: PSA10/BOX除外・未開封品の扱い・他タイトル無視・旧日付
+    tl_data = {"data": {"updated": "12/23 14:00", "cards": [
+        {"category": "ユニオンアリーナ", "name": "C.C.", "rarity": "SR★★", "model": "UA01BT/CGH-1-007",
+         "price": 10000, "grade": "", "updatedAtIso": "2026-12-23"},
+        {"category": "ユニオンアリーナ", "name": "時透 無一郎", "rarity": "SR", "model": "EX05BT/KMY-3-039",
+         "price": 65000, "grade": "未開封品", "updatedAtIso": "2026-12-20"},
+        {"category": "ユニオンアリーナ", "name": "C.C.", "rarity": "SR★★", "model": "UA01BT/CGH-1-007",
+         "price": 50000, "grade": "PSA10", "updatedAtIso": "2026-12-23"},
+        {"category": "ユニオンアリーナ", "name": "チェンソーマン", "rarity": "", "model": "",
+         "price": 7500, "grade": "BOX", "updatedAtIso": "2026-12-23"},
+        {"category": "遊戯王", "name": "x", "rarity": "", "model": "QCCU-JP001", "price": 100,
+         "grade": "", "updatedAtIso": "2026-12-23"},
+        {"category": "ユニオンアリーナ", "name": "ACTION POINT", "rarity": "なし", "model": "UA34BT/CGD-1-AP01★",
+         "price": 30000, "grade": "", "updatedAtIso": "2026-12-23"},
+    ]}}
+    tl_rows, tl_st = ex._parse_torecaline_ua(m, tl_data, now_u, chk_u)
+    tk = {(r["product"], r["price"], r["condition"], r["observed"], r["shop"]) for r in tl_rows}
+    check("TL パラレル p1 確定", ("ua:card:UA01BT/CGH-1-007_p1", 10000, "パラレル", "2026-12-23",
+                              "トレカライン オタロード店【総合フロア】") in tk, str(tk))
+    check("TL 未開封品は condition=未開封で採用", ("ua:card:EX05BT/KMY-3-039", 65000, "未開封", "2026-12-20",
+          "トレカライン オタロード店【総合フロア】") in tk, str(tk))
+    check("TL PSA10/BOX/他タイトル/公式に無い★APは保留", len(tl_rows) == 2 and tl_st.get("skip_grade_PSA10") == 1
+          and tl_st.get("skip_grade_BOX") == 1 and tl_st.get("held_no_model") >= 1, (len(tl_rows), dict(tl_st)))
+    tl_good, tl_bad = cs.finalize_rows(m, tl_rows)
+    check("TL 行 validate_row 全通過", len(tl_good) == 2 and not tl_bad, str(tl_bad[:2]))
+
+    # 24e) PRICE BASE: HTML断片パース（li単位の title/meta/price/date）・サフィックス・名前不一致保留
+    pb_html = ('<ul class="price-list price-list-all">'
+               '<li><p class="price-list-title">C.C.(パラレル)</p>'
+               '<p class="price-list-meta">SR★★ UA01BT/CGH-1-007</p><img alt="">'
+               '<p class="price-list-price">￥10,000</p><p class="price-list-date">2026年12月23日現在</p></li>'
+               '<li><p class="price-list-title">アクションポイントカード(ミカサ)</p>'
+               '<p class="price-list-meta">AP UA23BT/AOT-1-AP02★</p>'
+               '<p class="price-list-price">￥5,000</p><p class="price-list-date">2026年12月23日現在</p></li>'
+               '<li><p class="price-list-title">朽木 白哉</p>'
+               '<p class="price-list-meta">SR★ BLC-4-053</p>'
+               '<p class="price-list-price">￥3,000</p><p class="price-list-date">2026年12月23日現在</p></li>'
+               '<li><p class="price-list-title">李牧</p>'
+               '<p class="price-list-meta">SR UA48BT/KGD-1-055</p>'
+               '<p class="price-list-price">￥15,000</p><p class="price-list-date">2026年12月23日現在</p></li>'
+               '<li><p class="price-list-title">アクションポイントカード</p>'
+               '<p class="price-list-price">￥120,000</p><p class="price-list-date">2026年12月23日現在</p></li>'
+               '</ul>')
+    pb_items = ex._parse_pricebase_html("テストパック", pb_html)
+    check("PB HTMLパース 5行", len(pb_items) == 5 and pb_items[0]["price"] == 10000
+          and pb_items[0]["date"] == "2026-12-23" and pb_items[4]["meta"] == "", pb_items[:2])
+    pb_rows, pb_st = ex._parse_pricebase_ua(m, pb_items, now_u, chk_u)
+    pk = {(r["product"], r["price"], r["condition"], r["shop"], r["region"], r["method"]) for r in pb_rows}
+    check("PB パラレル p1 確定（全国・mail_in）", ("ua:card:UA01BT/CGH-1-007_p1", 10000, "パラレル",
+          "PRICE BASE", "全国", "mail_in") in pk, str(pk))
+    check("PB AP★ 公式カード確定", ("ua:card:UA23BT/AOT-1-AP02★", 5000, "限定AP★",
+                           "PRICE BASE", "全国", "mail_in") in pk, str(pk))
+    check("PB セットコード欠落を一意サフィックスで解決", any(r["product"] == "ua:card:EX15BT/BLC-4-053_p1" for r in pb_rows), str(pk))
+    check("PB カード名不一致（李牧/信）・meta無しは保留", pb_st.get("held_name_mismatch") == 1
+          and pb_st.get("held_no_model") == 1 and len(pb_rows) == 3, (len(pb_rows), dict(pb_st)))
+    pb_good, pb_bad = cs.finalize_rows(m, pb_rows)
+    check("PB 行 validate_row 全通過", len(pb_good) == 3 and not pb_bad, str(pb_bad[:2]))
+
+    # 24f) 買取ホムラ公式コラム UA BOX（カートン除外・初版/第2版の区別・曖昧保留）
+    import job_web_box as jb
+    hm_html = ('<p class="khc-price-updated"><span>価格最終更新</span>'
+               '<time datetime="2026-12-23T12:16:54+09:00">2026年12月23日 12:16</time></p>'
+               '<h3 id="cat-200">UNION ARENA（4件）</h3><table><tbody>'
+               '<tr><td><a href="#">【BOX】UNION ARENA コードギアス 反逆のルルーシュ【UA01BT】</a></td>'
+               '<td class="hmr-kt__jan">1</td><td class="hmr-kt__p" data-price="7000">7,000円</td><td></td></tr>'
+               '<tr><td><a href="#">【BOX】【初版】UNION ARENA Re:ゼロから始める異世界生活【UA40BT】</a></td>'
+               '<td class="hmr-kt__jan">2</td><td class="hmr-kt__p" data-price="6500">6,500円</td><td></td></tr>'
+               '<tr><td><a href="#">【BOX】【第2版】UNION ARENA Re:ゼロから始める異世界生活【UA40BT】</a></td>'
+               '<td class="hmr-kt__jan">3</td><td class="hmr-kt__p" data-price="6000">6,000円</td><td></td></tr>'
+               '<tr><td><a href="#">【BOX】UNION ARENA 魔都精兵のスレイブ【UA49BT】</a></td>'
+               '<td class="hmr-kt__jan">4</td><td class="hmr-kt__p" data-price="7500">7,500円</td><td></td></tr>'
+               '</tbody></table>'
+               '<h3 id="cat-205">UNION ARENA 未開封カートン（1件）</h3><table><tbody>'
+               '<tr><td>【カートン】UNION ARENA Re:ゼロから始める異世界生活【UA40BT】</td>'
+               '<td class="hmr-kt__jan">5</td><td class="hmr-kt__p" data-price="190000">190,000円</td></tr>'
+               '</tbody></table>')
+    hm_stamp, hm_items, hm_cartons = jb._parse_homura_ua_column(hm_html)
+    check("HOMURA UA表パース 4件・カートン1件別カウント",
+          hm_stamp is not None and len(hm_items) == 4 and hm_cartons == 1 and hm_items[0]["price"] == 7000,
+          (len(hm_items), hm_cartons))
+    hm_held = []
+    hm_st = collections.Counter()
+    hm_matched = jb._match_homura_ua_box(m, hm_items, hm_st, hm_held)
+    hm_ids = {(p["id"], it["price"]) for it, p, _how in hm_matched}
+    check("HOMURA UA BOX コード一致で確定", ("product_1e5643f66775b49d971a", 7000) in hm_ids, str(hm_ids))
+    check("HOMURA UA BOX 初版は第2版商品へ誤爆させず保留", all(p["id"] != "product_04157dfbfc6d2b9df8d2"
+          for _, p, _ in [x for x in hm_matched if "【初版】" in x[0]["name"]]), str(hm_ids))
+    check("HOMURA UA BOX 第2版は第2版商品へ確定", ("product_04157dfbfc6d2b9df8d2", 6000) in hm_ids, str(hm_ids))
+    check("HOMURA UA BOX 既存に無いUA49BTは保留", all("UA49BT" not in x["name"] for x in hm_held) is False
+          and any(x.get("code") == "UA49BT" for x in hm_held), str(hm_held))
+    hm_rows_syn = []
+    for it, pp, _how in hm_matched:
+        tt = "買取ホムラ公式コラム（価格最終更新 2026-12-23 12:16 JST）。"
+        rr = m.make_row(pp["id"], shop=jb.SHOP_HOMURA, region="愛知", method="bring_in", price=it["price"],
+                        condition="未開封", source="homura-official", url=jb.HOMURA_UA_COLUMN_URL,
+                        terms=tt, observed="2026-12-23", checked_at=chk_u, posted=hm_stamp.isoformat())
+        if rr:
+            hm_rows_syn.append(rr)
+    hm_good, hm_bad = cs.finalize_rows(m, hm_rows_syn)
+    check("HOMURA UA BOX 行 validate_row 全通過", len(hm_good) == 2 and not hm_bad, str(hm_bad[:2]))
+
+
     bad_new = [m.validate_row(r) for r in ry1 + ry2 + ry4 + ry5 + ry6 + ry7 + ry8 + r12 + r13 + r14 + r16 + r17 + r19
+               + fh_good + lau_good + tl_good + pb_good + hm_good
                if not m.validate_row(r)[0]]
     check("新ソース行も validate_row 全行通過", not bad_new, str(bad_new[:3]))
 

@@ -6,7 +6,7 @@
   * トレカバンク         公式郵送買取表（PSA10・未開封BOX）
   * AMTAF 名古屋大須店   公式買取価格検索（BOX。②シングル組のキャッシュが新しければ再利用）
   * 海峡通信(モバイル一番) 公式共通価格表（シュリンク付き新品未開封BOX）
-  * 買取ホムラ 名古屋店   公式サイト BOX買取表（ポケカ/ワンピース）
+  * 買取ホムラ 名古屋店   公式サイト BOX買取表（ポケカ/ワンピース）＋公式コラム UA BOX表（カートン除外）
   * シンソク             公式郵送API（BOX/PSA/未開封その他）
   * ラントゥ買取         WooCommerce Store API（BOX/パック・シュリンク有無区分）
   * おたちゅう秋葉原5号店 公式買取価格表（ポケカ/ワンピBOX・ポケカPSA10）
@@ -50,6 +50,7 @@ BANK_URL = "https://store.torecabank.com/mail_buy_list"
 MOBILE_URL = "https://www.mobile-ichiban.com/Prod/3/04"
 HOMURA_POKE_URL = "https://kaitori-homura.com/column/2026/10/21/pokemon-box-buyback-price-list/"
 HOMURA_OP_URL = "https://kaitori-homura.com/column/2026/10/21/onepiece-box-buyback-price-list/"
+HOMURA_UA_COLUMN_URL = "https://kaitori-homura.com/column/2026/10/21/trading-card-kaitori-price-table/"
 SHINSOKU_URL = "https://shinsoku-tcg.com/yuso-kaitori"
 SHINSOKU_API = "https://shinsoku-tcg.com/api/items"
 AMTAF_BASE = "https://kaitori-amtaf.com/price/"
@@ -470,6 +471,126 @@ def _parse_homura_html(html):
     return stamp, out
 
 
+def _homura_ua_sq(x):
+    x = cs.N(x or "")
+    x = re.sub(r"【(?:初版|第2版|BOX)】", "", x)
+    x = re.sub(r"[\(（](?:初版|第2版)[\)）]", "", x)
+    x = re.sub(r"【[A-Z0-9]+】", "", x)
+    x = x.replace("UNION ARENA", "")
+    x = re.sub(r"^[A-Z0-9]{2,8}\s+(?=\S)", "", x.strip())
+    return re.sub(r"[\s\u3000\-–—・「」『』（）()【】\[\]/／:：,、。!?！？〜~+]", "", x).lower()
+
+
+def _homura_version(name):
+    if "【初版】" in name:
+        return "初版"
+    if "【第2版】" in name:
+        return "第2版"
+    return ""
+
+
+def _parse_homura_ua_column(html):
+    """買取ホムラ公式コラム（全商品価格表）の UNION ARENA BOX 表（cat-200）を読む。
+
+    戻り値 (stamp, box_items, carton_count)。box_items は {name, jan, price} の list。
+    """
+    m = re.search(r'<p class="khc-price-updated"><span>価格最終更新</span>\s*<time datetime="([^"]+)"', html)
+    stamp = None
+    if m:
+        try:
+            stamp = datetime.fromisoformat(m.group(1)).astimezone(JST)
+        except Exception:  # noqa: BLE001
+            stamp = None
+    box_items = []
+    i = html.find('id="cat-200"')
+    if i >= 0:
+        j = html.find("<h3", i + 10)
+        seg = html[i:j if j > i else len(html)]
+        for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", seg, re.S):
+            tds = re.findall(r"<td[^>]*>(.*?)</td>", tr, re.S)
+            if len(tds) < 3:
+                continue
+            name = H.unescape(re.sub(r"<[^>]+>", "", tds[0])).strip()
+            jan = H.unescape(re.sub(r"<[^>]+>", "", tds[1])).strip()
+            pm = re.search(r'data-price="(\d+)"', tds[2])
+            if pm:
+                price = int(pm.group(1))
+            else:
+                pp = re.search(r"([\d,]+)円", H.unescape(re.sub(r"<[^>]+>", "", tds[2])))
+                price = int(pp.group(1).replace(",", "")) if pp else 0
+            if name and price > 0:
+                box_items.append({"name": name, "jan": jan, "price": price})
+    carton_count = 0
+    k = html.find('id="cat-205"')
+    if k >= 0:
+        l = html.find("<h3", k + 10)
+        seg2 = html[k:l if l > k else len(html)]
+        carton_count = sum(1 for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", seg2, re.S)
+                           if len(re.findall(r"<td[^>]*>", tr)) >= 3)
+    return stamp, box_items, carton_count
+
+
+def _match_homura_ua_box(master, items, stats, held):
+    """ホムラ UA BOX 46行を既存 market-data の UA BOX 商品へ突合（カートン除外・初版/第2版を区別）。"""
+    boxes = [p for p in master.market_products if p.get("t") == "union_arena" and p.get("y") == "box"]
+    bycode_count = collections.Counter()
+    codes_by_name = {}
+    for it in items:
+        m = re.search(r"【([A-Z0-9]+)】\s*$", it["name"])
+        if m:
+            bycode_count[m.group(1)] += 1
+
+    def pversion(p):
+        n = p.get("n") or ""
+        if "初版" in n:
+            return "初版"
+        if "第2版" in n:
+            return "第2版"
+        return ""
+
+    out = []
+    for it in items:
+        name = it["name"]
+        if not name.startswith("【BOX】"):
+            stats["ua_box_skip_not_box"] += 1
+            continue
+        cm = re.search(r"【([A-Z0-9]+)】\s*$", name)
+        code = cm.group(1) if cm else ""
+        ver = _homura_version(name)
+        core = _homura_ua_sq(name)
+        cands = [p for p in boxes if code and str(p.get("c") or "").upper() == code]
+        how = "code"
+        if not cands:
+            cands = [p for p in boxes if core and _homura_ua_sq(p.get("n")) == core]
+            how = "name"
+        if len(cands) > 1:
+            vc = [p for p in cands if ver and pversion(p) == ver]
+            if len(vc) == 1:
+                cands = vc
+            else:
+                stats["ua_box_held_ambig_multi"] += 1
+                held.append({"name": name, "reason": "multi_candidate", "code": code})
+                continue
+        if len(cands) == 1:
+            p = cands[0]
+            pv = pversion(p)
+            if ver and pv and ver != pv:
+                stats["ua_box_held_ver_mismatch"] += 1
+                held.append({"name": name, "reason": "version_mismatch", "code": code, "product": p.get("n")})
+                continue
+            if not pv and bycode_count.get(code, 0) > 1:
+                stats["ua_box_held_ambig_version"] += 1
+                held.append({"name": name, "reason": "unmarked_product_multiple_versions", "code": code,
+                             "product": p.get("n")})
+                continue
+            out.append((it, p, how))
+            stats["ua_box_matched_" + how] += 1
+        else:
+            stats["ua_box_held_no_candidate"] += 1
+            held.append({"name": name, "reason": "no_candidate", "code": code})
+    return out
+
+
 def collect_homura(master, now):
     checked = now.isoformat(timespec="seconds")
     rows = []
@@ -556,6 +677,38 @@ def collect_homura(master, now):
                     if r:
                         rows.append(r)
                         stats["box"] += 1
+    # ---- UNION ARENA BOX（公式コラム全商品価格表 cat-200。カートン13件は別扱い・除外）
+    ua_held = []
+    try:
+        ua_html = http_get(HOMURA_UA_COLUMN_URL, timeout=45, limit=8_000_000).decode("utf-8", "replace")
+        ua_stamp, ua_items, carton_n = _parse_homura_ua_column(ua_html)
+        if not ua_stamp:
+            raise ValueError("homura ua: timestamp missing")
+        ua_obs = ua_stamp.date().isoformat()
+        ua_posted = ua_stamp.isoformat(timespec="seconds")
+        ua_terms = ("買取ホムラ公式コラム「トレカ買取価格表 全商品」（価格最終更新 " +
+                    ua_stamp.strftime("%Y-%m-%d %H:%M") + " JST）の UNION ARENA BOX 欄の掲載価格。"
+                    "名古屋店（栄）·秋葉原·なんば·福岡の共通表示。受付·在庫は店舗で要確認。")
+        matched = _match_homura_ua_box(master, ua_items, stats, ua_held)
+        ua_pairs = collections.Counter()
+        for it, p, _how in matched:
+            ua_pairs[(p["id"], "未開封")] += 1
+        for it, p, _how in matched:
+            r = master.make_row(p["id"], shop=SHOP_HOMURA, region="愛知", method="bring_in",
+                                price=it["price"], condition="未開封",
+                                source="homura-official", url=HOMURA_UA_COLUMN_URL,
+                                terms=ua_terms + " 表記: " + it["name"],
+                                observed=ua_obs, checked_at=checked, posted=ua_posted, unit="個")
+            if r:
+                rows.append(r)
+                stats["ua_box_rows"] += 1
+        infos["union_arena"] = {"updated": ua_posted, "items": len(ua_items), "carton_excluded": carton_n,
+                                "matched": stats["ua_box_rows"], "held": len(ua_held)}
+        if ua_held:
+            stats["ua_box_held"] += len(ua_held)
+    except Exception as e:  # noqa: BLE001
+        infos["union_arena"] = {"error": str(e)[:200]}
+
     good, bad = cs.finalize_rows(master, rows)
     return {"ok": True, "rows": good, "stats": {"rows": len(good), "rejected": len(bad), "titles": infos,
                                                 "detail": dict(stats)}, "rejected": bad}

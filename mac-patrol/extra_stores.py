@@ -19,6 +19,7 @@ import json
 import re
 import time
 import unicodedata
+import urllib.parse
 import urllib.request
 from datetime import datetime
 from pathlib import Path
@@ -1864,3 +1865,636 @@ def collect_bigweb(master, now):
     return {"ok": True, "rows": good,
             "stats": {"rows": len(good), "rejected": len(bad),
                       "pages": page_count, "detail": dict(stats)}, "rejected": bad}
+
+
+# =========================================================================== UNION ARENA 公式シングル（ua:card:*）
+# 2026-12-23 追加: market-data.js に昇格した UA 公式カード 11,652件（id: ua:card:<公式型番>）へ、
+# フルアヘッド / ローリエ本舗 AKIHABARA本店 / トレカライン / PRICE BASE の UA 買取表を突合する。
+#
+# 誤爆ゼロ方針:
+#   * (c, r) で variant が一意に決まる行だけ採用する。
+#   * ★付きレアリティ（SR★ 等）はパラレル版のレアリティなので、通常版へフォールバックしない。
+#   * UAPR プロモの通常版・_p1 は同じレアリティ（OBC/UR/C/U、APは空欄）で (c,r) が割れるため、
+#     パラレル明示（【パラレル】/-p）が無い限り保留する。
+#   * AP★（直筆・シリアル系の★型番）は公式マスターに★型番があるもの（限定AP★54件）だけ一致させる。
+#   * カード名がマスターと明確に食い違う行は保留（誤った行の取り込み防止）。
+UA_OFFICIAL_PREFIX = "ua:card:"
+_UA_VS_RE = re.compile("[\ufe00-\ufe0f\U000E0100-\U000E01EF]")
+_UA_OK = {"exact_cr", "parallel_cr", "star_card", "suffix", "parallel_by_base_rarity"}
+
+SHOP_FULLAHEAD = "フルアヘッド(郵送買取)"
+SHOP_LAURIER = "ローリエ本舗 AKIHABARA本店"
+SHOP_TORECALINE = "トレカライン オタロード店【総合フロア】"
+SHOP_PRICEBASE = "PRICE BASE"
+SHOP_PRICEBASE_ALT = "PRICE BASE"  # market-data.js shops 既存表記
+
+FULLAHEAD_PAGE = "https://fullahead-buy.com/shopbrand/ua/"
+FULLAHEAD_RECORDS = ("https://fullahead-buy.com/wp-content/themes/fullahead_purchasing/"
+                     "include/system/fetchRecords.php")
+# フルアヘッド公式サイトの公開JS（getProductRecords.js）に埋め込まれた読取専用トークン。
+_FULLAHEAD_APP = "38"
+_FULLAHEAD_TOKEN = "xqpvNRbbpEDRl3F6XroxSvXrYJS9SRnmm7bsJ8Ad"
+_FULLAHEAD_QUERY = '(CATEGORY_PATH_1 = "ユニオンアリーナ") and PURCHASE_PRICE > 0 and VALID_INVALID in ("有効")'
+_FULLAHEAD_FIELDS = [
+    "ORGIN_CODE", "CATEGORY_CODE_MAKESHOP", "CATEGORY_PATH_MAKESHOP", "CATEGORY_CODE_KINTONE",
+    "CATEGORY_PATH_KINTONE", "PRODUCT_NAME", "PURCHASE_PRICE", "VALID_INVALID",
+    "PURCHASE_STRONG_PRODUCT", "IMAGE_PATH", "PRICE_CHANGE_EXAGGRATION_DATE", "MEMO",
+    "CATEGORY_PATH_1", "CATEGORY_PATH_2", "CATEGORY_PATH_3", "ORDER", "$id",
+]
+FULLAHEAD_CONFLICT_RE = re.compile(r"買取停止")
+
+LAURIER_PAGE = "https://laurier-shop.com/honten/ua/"
+LAURIER_API_PARAM = "uahonten"
+
+TORECALINE_API = "https://torecaline.com/api/apps/dete/card-buyback-state"
+TORECALINE_PAGE = "https://torecaline.com/apps/dete/public.html"
+
+PRICEBASE_PAGE = "https://price-base.com/useful/unionarena-kaitorilist"
+PRICEBASE_AJAX = "https://price-base.com/useful/wp-admin/admin-ajax.php"
+PRICEBASE_FIELD = "12"
+
+
+def _ua_sq(x):
+    x = _UA_VS_RE.sub("", cs.N(x or ""))
+    return re.sub(r"[\s\u3000・「」『』（）()【】\[\]/／\-–—’'!！?？：:・,、。.〜~]", "", x).lower()
+
+
+def _ua_rar_norm(r):
+    r = cs.N(r or "").replace("☆", "★").replace(" ", "")
+    if r in ("なし", "－", "-", "AP", "アクションポイント", "アクションポイントカード"):
+        return ""
+    return r
+
+
+def _ua_index(master):
+    idx = getattr(master, "_ua_idx", None)
+    if idx:
+        return idx
+    by_c = collections.defaultdict(list)
+    by_suffix = collections.defaultdict(set)
+    by_cardno = {}
+    for p in master.market_products:
+        if p.get("t") != "union_arena" or p.get("y") != "single":
+            continue
+        if not str(p.get("id", "")).startswith(UA_OFFICIAL_PREFIX):
+            continue
+        c = cs.N(p.get("c") or "").upper().replace(" ", "")
+        by_c[c].append(p)
+        if "/" in c:
+            by_suffix[c.split("/", 1)[1]].add(c)
+        by_cardno[cs.N(str(p["id"])[len(UA_OFFICIAL_PREFIX):]).upper()] = p
+    idx = {"by_c": dict(by_c), "by_suffix": {k: sorted(v) for k, v in by_suffix.items()},
+           "by_cardno": by_cardno}
+    master._ua_idx = idx
+    return idx
+
+
+def _ua_name_ok(p, src_name):
+    """カード名の確認。レアリティなし（AP等）は店舗側の呼び方が揺れるためスキップ。"""
+    if cs.N(p.get("r")) == "" or not src_name:
+        return True
+    a = _ua_sq(p.get("n"))
+    b = _ua_sq(src_name)
+    if not a or not b:
+        return True
+    return a == b or a in b or b in a
+
+
+def resolve_ua_single(master, model, rarity, par_flag=False, src_name=""):
+    """UA公式シングル1件へ厳密に解決する。戻り値 (product or None, status)。"""
+    idx = _ua_index(master)
+    by_c, by_suffix, by_cardno = idx["by_c"], idx["by_suffix"], idx["by_cardno"]
+    model = cs.N(model or "").replace(" ", "").upper().rstrip(".")
+    if not model:
+        return None, "no_model"
+    rar = _ua_rar_norm(rarity)
+
+    def suffix_cands(model_):
+        if "/" in model_:
+            return None, "no_model"
+        cs_ = by_suffix.get(model_, [])
+        if len(cs_) == 1:
+            return by_c[cs_[0]], "suffix"
+        return None, ("suffix_ambig" if cs_ else "no_model")
+
+    if rar == "AP★":
+        cand = None
+        if "★" in model and model in by_cardno:
+            cand = by_cardno[model]
+        elif model + "★" in by_cardno:
+            cand = by_cardno[model + "★"]
+        elif model in by_c:
+            stars = [p for p in by_c[model] if "★" in str(p.get("id"))]
+            if len(stars) == 1:
+                cand = stars[0]
+        if cand:
+            return cand, "star_card"
+        return None, "no_star_card"
+
+    if rar.endswith("★"):
+        cands = by_c.get(model)
+        src = "c"
+        if cands is None:
+            cands, src = suffix_cands(model)
+            if cands is None:
+                return None, src
+        f = [p for p in cands if cs.N(p.get("r")).upper() == rar]
+        if len(f) == 1:
+            return f[0], ("suffix" if src == "suffix" else "exact_cr")
+        if len(f) > 1:
+            return None, "ambig_cr"
+        return None, "no_rarity_match"
+
+    if rar == "":
+        if model.endswith("★") and model in by_cardno:
+            return by_cardno[model], "star_card"
+        cands = by_c.get(model)
+        src = "c"
+        if cands is None:
+            cands, src = suffix_cands(model)
+            if cands is None:
+                return None, src
+        f = [p for p in cands if cs.N(p.get("r")) == ""]
+        if len(f) == 1:
+            p = f[0]
+            if par_flag and p.get("variant") == "base":
+                pc = [x for x in cands if x.get("variant") != "base"]
+                if len(pc) == 1:
+                    return pc[0], "parallel_cr"
+                return None, "parallel_unresolved"
+            return p, ("suffix" if src == "suffix" else "exact_cr")
+        if len(f) > 1:
+            if par_flag:
+                pc = [p for p in f if p.get("variant") != "base"]
+                if len(pc) == 1:
+                    return pc[0], "parallel_cr"
+            return None, "ambig_cr"
+        return None, "no_rarity_match"
+
+    # 通常レアリティ（★なし）
+    cands = by_c.get(model)
+    src = "c"
+    if cands is None:
+        cands, src = suffix_cands(model)
+        if cands is None:
+            return None, src
+    exact = [p for p in cands if cs.N(p.get("r")).upper() == rar]
+    if len(exact) == 1:
+        p = exact[0]
+        if par_flag and p.get("variant") == "base":
+            pc = [x for x in cands if x.get("variant") != "base"]
+            if len(pc) == 1:
+                return pc[0], "parallel_cr"
+            return None, "parallel_unresolved"
+        return p, ("suffix" if src == "suffix" else "exact_cr")
+    if len(exact) > 1:
+        if par_flag:
+            pc = [p for p in exact if p.get("variant") != "base"]
+            if len(pc) == 1:
+                return pc[0], "parallel_cr"
+            return None, "ambig_cr"
+        return None, "ambig_cr"
+    if par_flag:
+        pc = [p for p in cands if p.get("variant") != "base" and cs.N(p.get("r")).rstrip("★") == rar]
+        if len(pc) == 1:
+            return pc[0], "parallel_by_base_rarity"
+        return None, ("parallel_ambig" if len(pc) > 1 else "parallel_no_rarity")
+    return None, "no_rarity_match"
+
+
+def resolve_ua_models(master, models, rarity, par_flag=False, src_name=""):
+    """複数候補の型番表記（ローリエの UAPB,PR/ → UAPR/ と UAPB/）を試し、1商品に確定したときだけ返す。"""
+    hits = {}
+    statuses = []
+    for mv in models:
+        p, code = resolve_ua_single(master, mv, rarity, par_flag, src_name)
+        statuses.append(code)
+        if p:
+            hits[p["id"]] = p
+    if len(hits) == 1:
+        p = next(iter(hits.values()))
+        if not _ua_name_ok(p, src_name):
+            return None, "name_mismatch"
+        return p, ("multi_model_ok" if len(models) > 1 else statuses[0])
+    if len(hits) > 1:
+        return None, "multi_model_ambig"
+    for s in statuses:
+        if s not in ("none", "no_model"):
+            return None, s
+    return None, (statuses[0] if statuses else "none")
+
+
+def _ua_make_row(master, p, *, shop, region, method, price, source, url, terms, observed, checked_at,
+                 posted=None, condition=None):
+    cond = condition or cs.N(p.get("cond") or "通常") or "通常"
+    return _make_row(
+        master, p["id"], shop=shop, region=region, method=method, price=int(price), condition=cond,
+        source=source, url=url, terms=terms, observed=observed, checked_at=checked_at,
+        posted=posted, unit="枚")
+
+
+def _ua_conflict_filter(rows, stats):
+    """同一 (product, shop, condition) で価格が割れた行は両方保留（誤った方を選ばない）。"""
+    pairs = collections.defaultdict(set)
+    for r in rows:
+        pairs[(r["product"], r["shop"], r["condition"])].add(r["price"])
+    conflicts = {k for k, v in pairs.items() if len(v) > 1}
+    if conflicts:
+        stats["conflict_dropped"] += sum(1 for r in rows if (r["product"], r["shop"], r["condition"]) in conflicts)
+        rows = [r for r in rows if (r["product"], r["shop"], r["condition"]) not in conflicts]
+    return rows
+
+
+# --------------------------------------------------------------------------- ① フルアヘッド（UAシングル・郵送）
+def _fh_val(rec, key):
+    v = rec.get(key)
+    if isinstance(v, dict) and "value" in v:
+        return v.get("value")
+    return v
+
+
+def _fullahead_fetch():
+    recs = []
+    last = -1
+    pages = 0
+    while pages < 60:
+        params = [("app", _FULLAHEAD_APP), ("query", _FULLAHEAD_QUERY),
+                  ("apiToken", _FULLAHEAD_TOKEN), ("lastRecId", str(last))]
+        params += [("fields[]", f) for f in _FULLAHEAD_FIELDS]
+        qs = urllib.parse.urlencode(params)
+        raw, _hd = http_get(FULLAHEAD_RECORDS + "?" + qs, limit=24_000_000, timeout=45)
+        d = json.loads(raw.decode("utf-8", "replace"))
+        batch = ((d.get("json") or {}).get("records")) or []
+        pages += 1
+        if not batch:
+            break
+        recs.extend(batch)
+        ids = []
+        for x in batch:
+            try:
+                ids.append(int(str(_fh_val(x, "$id") or "-1")))
+            except Exception:  # noqa: BLE001
+                pass
+        if ids:
+            last = max(ids)
+        if len(batch) < 500:
+            break
+    return recs, pages
+
+
+_FH_TOKEN_RE = re.compile(r"[A-Z0-9]{2,10}/[A-Z0-9_]+(?:-[A-Z0-9]+)+★?(?:_p\d)?|[A-Z0-9]{2,10}/[A-Z0-9]+_[A-Z0-9]+")
+_FH_RARE_RE = re.compile(r"(Pc(?:C|R|SR|U)★*|OBC|UR|SR★*|R★*|U★*|C★*|AP★?|SP|PR)\s*$")
+
+
+def _parse_fullahead_ua(master, recs, now, checked):
+    rows = []
+    stats = collections.Counter()
+    obs = now.date().isoformat()
+    terms_base = ("フルアヘッド公式UA買取価格表（郵送・全国・" + obs +
+                  "取得）。12/25 14:00〜1/4は買取申込停止の告知あり。状態・枚数で減額あり。")
+    for rec in recs:
+        nm = cs.N(_fh_val(rec, "PRODUCT_NAME") or "")
+        try:
+            price = int(str(_fh_val(rec, "PURCHASE_PRICE") or "0").replace(",", ""))
+        except Exception:  # noqa: BLE001
+            price = 0
+        if price <= 0:
+            stats["skip_price0"] += 1
+            continue
+        stats["fetched"] += 1
+        par_flag = ("【パラレル】" in nm) or str(_fh_val(rec, "ORGIN_CODE") or "").endswith("-p")
+        m = _FH_TOKEN_RE.search(nm)
+        if not m:
+            stats["held_no_model"] += 1
+            continue
+        model = m.group(0)
+        tail = nm[m.end():].strip()
+        tail_clean = re.sub(r"【[^】]*】", " ", tail).strip()
+        rm = _FH_RARE_RE.search(tail_clean)
+        if rm:
+            rarity = rm.group(1)
+            cname = tail_clean[:rm.start()].strip()
+        else:
+            rarity = "AP" if "アクションポイント" in nm else ""
+            cname = tail_clean
+        p, code = resolve_ua_single(master, model, rarity, par_flag, cname)
+        if p and not _ua_name_ok(p, cname):
+            p, code = None, "name_mismatch"
+        if not p:
+            stats["held_" + code] += 1
+            continue
+        row = _ua_make_row(
+            master, p, shop=SHOP_FULLAHEAD, region="全国", method="mail_in", price=price,
+            source="fullahead-web", url=FULLAHEAD_PAGE, terms=terms_base,
+            observed=obs, checked_at=checked)
+        if row:
+            rows.append(row)
+            stats["matched"] += 1
+    return rows, stats
+
+
+def collect_fullahead(master, now):
+    checked = now.isoformat(timespec="seconds")
+    recs, pages = _fullahead_fetch()
+    if not recs:
+        # 年末年始の買取停止等で0件のときは既存行を消さず安全スキップ
+        return {"ok": False, "skipped": True, "reason": "fullahead: 0 records (safe skip)",
+                "rows": [], "stats": {"rows": 0, "pages": pages}, "rejected": []}
+    rows, stats = _parse_fullahead_ua(master, recs, now, checked)
+    rows = _ua_conflict_filter(rows, stats)
+    good, bad = cs.finalize_rows(master, rows)
+    stats["rejected"] = len(bad)
+    return {"ok": True, "rows": good,
+            "stats": {"rows": len(good), "rejected": len(bad), "pages": pages, "detail": dict(stats)},
+            "rejected": bad}
+
+
+# --------------------------------------------------------------------------- ② ローリエ本舗 AKIHABARA本店（UAシングル）
+def _laurier_fetch():
+    html_text = http_get(LAURIER_PAGE, timeout=40)[0].decode("utf-8", "replace")
+    m = re.search(r"API_URL\s*=\s*['\"]([^'\"]+)['\"]", html_text)
+    if not m:
+        raise RuntimeError("laurier: API_URL not found")
+    api_url = m.group(1)
+    sep = "&" if "?" in api_url else "?"
+    raw, _hd = http_get(api_url + sep + "api=" + LAURIER_API_PARAM, timeout=45)
+    return json.loads(raw.decode("utf-8", "replace"))
+
+
+def _parse_laurier_ua(master, data, now, checked):
+    rows = []
+    stats = collections.Counter()
+    up = str(data.get("updated") or "").strip()
+    stamp = None
+    if up:
+        try:
+            stamp = datetime.fromisoformat(up.replace("Z", "+00:00")).astimezone(JST)
+        except Exception:  # noqa: BLE001
+            stamp = None
+    obs = stamp.date().isoformat() if stamp else now.date().isoformat()
+    posted = stamp.isoformat(timespec="seconds") if stamp else checked
+    terms_base = ("ローリエ本舗 AKIHABARA本店 公式UA買取表（更新 " +
+                  (stamp.strftime("%Y-%m-%d %H:%M") + " JST" if stamp else obs) +
+                  "）。店頭・秋葉原。状態・在庫で変動あり。")
+    cards = data.get("cards") or {}
+    for _title, items in cards.items():
+        for r in (items or []):
+            if not isinstance(r, (list, tuple)) or len(r) < 4:
+                stats["skip_row"] += 1
+                continue
+            name, rarity, model, price = (list(r) + ["", "", "", 0])[:4]
+            try:
+                amt = int(price or 0)
+            except Exception:  # noqa: BLE001
+                amt = 0
+            if amt <= 0:
+                stats["skip_price0"] += 1
+                continue
+            stats["fetched"] += 1
+            models = []
+            mdel = str(model or "").strip()
+            if mdel.startswith("UAPB,PR/"):
+                rest = mdel[len("UAPB,PR/"):]
+                models = ["UAPR/" + rest, "UAPB/" + rest]
+            else:
+                models = [mdel.replace(",", "")]
+            p, code = resolve_ua_models(master, models, rarity, False, str(name or ""))
+            if not p:
+                stats["held_" + code] += 1
+                continue
+            row = _ua_make_row(
+                master, p, shop=SHOP_LAURIER, region=REGION_TOKYO, method="bring_in", price=amt,
+                source="laurier-honten", url=LAURIER_PAGE,
+                terms=terms_base,
+                observed=obs, checked_at=checked)
+            if row:
+                rows.append(row)
+                stats["matched"] += 1
+    return rows, stats
+
+
+def collect_laurier(master, now):
+    checked = now.isoformat(timespec="seconds")
+    data = _laurier_fetch()
+    if not (data.get("cards") or {}):
+        return {"ok": False, "skipped": True, "reason": "laurier: empty cards (safe skip)",
+                "rows": [], "stats": {"rows": 0}, "rejected": []}
+    rows, stats = _parse_laurier_ua(master, data, now, checked)
+    rows = _ua_conflict_filter(rows, stats)
+    good, bad = cs.finalize_rows(master, rows)
+    stats["rejected"] = len(bad)
+    return {"ok": True, "rows": good,
+            "stats": {"rows": len(good), "rejected": len(bad), "updated": data.get("updated"),
+                      "titles": len(data.get("cards") or {}), "detail": dict(stats)},
+            "rejected": bad}
+
+
+# --------------------------------------------------------------------------- ③ トレカライン（UAシングル）
+def _torecaline_fetch():
+    raw, _hd = http_get(TORECALINE_API, timeout=80, limit=40_000_000)
+    return json.loads(raw.decode("utf-8", "replace"))
+
+
+def _parse_torecaline_ua(master, data, now, checked):
+    rows = []
+    stats = collections.Counter()
+    cards = ((data.get("data") or {}).get("cards")) or []
+    terms_base = ("トレカライン公式UA買取表（ベータ版・大阪オタロード店・" + now.date().isoformat() +
+                  "取得）。状態・在庫で変動あり。")
+    for x in cards:
+        if x.get("category") != "ユニオンアリーナ":
+            continue
+        stats["ua_rows"] += 1
+        gr = cs.N(x.get("grade") or "")
+        if gr in ("PSA10", "BOX"):
+            stats["skip_grade_" + gr] += 1
+            continue
+        try:
+            amt = int(x.get("price") or 0)
+        except Exception:  # noqa: BLE001
+            amt = 0
+        if amt <= 0:
+            stats["skip_price0"] += 1
+            continue
+        stats["fetched"] += 1
+        model = cs.N(x.get("model") or "")
+        rar = x.get("rarity") or ""
+        name = str(x.get("name") or "")
+        p, code = resolve_ua_single(master, model, rar, False, name)
+        if p and not _ua_name_ok(p, name):
+            p, code = None, "name_mismatch"
+        if not p:
+            stats["held_" + code] += 1
+            continue
+        cond = "未開封" if gr == "未開封品" else None
+        up = str(x.get("updatedAtIso") or "")
+        obs = up if re.match(r"^\d{4}-\d{2}-\d{2}$", up) else now.date().isoformat()
+        term = terms_base + ("（表記: 未開封品）" if cond else "")
+        row = _ua_make_row(
+            master, p, shop=SHOP_TORECALINE, region="大阪", method="bring_in", price=amt,
+            source="torecaline-web", url=TORECALINE_PAGE, terms=term,
+            observed=obs, checked_at=checked, condition=cond)
+        if row:
+            rows.append(row)
+            stats["matched"] += 1
+    return rows, stats
+
+
+def collect_torecaline(master, now):
+    checked = now.isoformat(timespec="seconds")
+    data = _torecaline_fetch()
+    if not ((data.get("data") or {}).get("cards")):
+        return {"ok": False, "skipped": True, "reason": "torecaline: empty cards (safe skip)",
+                "rows": [], "stats": {"rows": 0}, "rejected": []}
+    rows, stats = _parse_torecaline_ua(master, data, now, checked)
+    rows = _ua_conflict_filter(rows, stats)
+    good, bad = cs.finalize_rows(master, rows)
+    stats["rejected"] = len(bad)
+    return {"ok": True, "rows": good,
+            "stats": {"rows": len(good), "rejected": len(bad),
+                      "updated": (data.get("data") or {}).get("updated"), "detail": dict(stats)},
+            "rejected": bad}
+
+
+# --------------------------------------------------------------------------- ④ PRICE BASE（UAシングル・宅配買取）
+def _http_post(url, form, *, timeout=TIMEOUT, limit=8_000_000, retries=2):
+    last = None
+    body = urllib.parse.urlencode(form).encode("utf-8")
+    headers = dict(HDR)
+    headers.update({"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+                    "X-Requested-With": "XMLHttpRequest", "Accept": "*/*"})
+    for i in range(retries + 1):
+        try:
+            req = urllib.request.Request(url, data=body, headers=headers, method="POST")
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                raw = r.read(limit + 1)
+                enc = r.headers.get("Content-Encoding", "")
+            if len(raw) > limit:
+                raise ValueError("response too large")
+            if enc == "gzip" or raw[:2] == b"\x1f\x8b":
+                raw = gzip.decompress(raw)
+            return raw
+        except Exception as e:  # noqa: BLE001
+            last = e
+            time.sleep(1.0 * (i + 1))
+    raise last
+
+
+def _pricebase_packs():
+    html_text = http_get(PRICEBASE_PAGE, timeout=50, limit=8_000_000)[0].decode("utf-8", "replace")
+    packs = []
+    seen = set()
+    for m in re.finditer(r'class="pack-section[^"]*"\s+data-pack="([^"]+)"\s+data-field="(\d+)"', html_text):
+        pack, field = m.group(1), m.group(2)
+        if pack not in seen:
+            seen.add(pack)
+            packs.append((pack, field))
+    return packs
+
+
+def _pricebase_fetch_pack(pack, field):
+    raw = _http_post(PRICEBASE_AJAX, {"action": "pb_card_all_v2_load_pack", "field_number": field,
+                                      "pack": pack}, timeout=45)
+    return raw.decode("utf-8", "replace")
+
+
+def _parse_pricebase_html(pack, html_frag):
+    out = []
+    for li in re.findall(r"<li[^>]*>(.*?)</li>", html_frag, re.S):
+        mt = re.search(r'class="price-list-title">(.*?)</p>', li, re.S)
+        if not mt:
+            continue
+        name = H.unescape(re.sub(r"<[^>]+>", "", mt.group(1))).strip()
+        mm = re.search(r'class="price-list-meta"[^>]*>(.*?)</p>', li, re.S)
+        meta = H.unescape(re.sub(r"<[^>]+>", "", mm.group(1))).strip() if mm else ""
+        mp = re.search(r'class="price-list-price"[^>]*>(.*?)</p>', li, re.S)
+        price_raw = H.unescape(re.sub(r"<[^>]+>", "", mp.group(1))).strip() if mp else ""
+        pd = re.search(r'class="price-list-date"[^>]*>(.*?)</p>', li, re.S)
+        date_raw = H.unescape(re.sub(r"<[^>]+>", "", pd.group(1))).strip() if pd else ""
+        pm = re.search(r"([0-9,]+)", price_raw.replace("￥", "").replace("¥", ""))
+        price = int(pm.group(1).replace(",", "")) if pm else 0
+        dm = re.search(r"(\d{4})年(\d{1,2})月(\d{1,2})日", date_raw)
+        obs = ("%s-%02d-%02d" % (dm.group(1), int(dm.group(2)), int(dm.group(3)))) if dm else ""
+        out.append({"pack": pack, "name": name, "meta": meta, "price": price, "date": obs})
+    return out
+
+
+def _parse_pricebase_ua(master, items, now, checked):
+    rows = []
+    stats = collections.Counter()
+    terms_base = ("PRICE BASE公式UA宅配買取表（" + now.date().isoformat() +
+                  "現在・郵送/全国）。")
+    for x in items:
+        stats["fetched"] += 1
+        if x["price"] <= 0:
+            stats["skip_price0"] += 1
+            continue
+        meta = cs.N(x.get("meta") or "").strip()
+        toks = meta.split()
+        if not toks:
+            stats["held_no_model"] += 1
+            continue
+        if len(toks) >= 2 and "/" in toks[-1]:
+            model = toks[-1]
+            rarity = " ".join(toks[:-1])
+        elif len(toks) == 1:
+            model, rarity = toks[0], ""
+        else:
+            model, rarity = toks[-1], " ".join(toks[:-1])
+        if rarity in ("-", "－"):
+            rarity = ""
+        par_flag = "パラレル" in (x.get("name") or "")
+        p, code = resolve_ua_single(master, model, rarity, par_flag, x.get("name") or "")
+        if p and not _ua_name_ok(p, x.get("name") or ""):
+            p, code = None, "name_mismatch"
+        if not p:
+            stats["held_" + code] += 1
+            continue
+        obs = x.get("date") or now.date().isoformat()
+        row = _ua_make_row(
+            master, p, shop=SHOP_PRICEBASE, region="全国", method="mail_in", price=x["price"],
+            source="pricebase-web", url=PRICEBASE_PAGE,
+            terms=terms_base + "パック: " + x["pack"] + "。状態により変動あり。",
+            observed=obs, checked_at=checked)
+        if row:
+            rows.append(row)
+            stats["matched"] += 1
+    return rows, stats
+
+
+def collect_pricebase(master, now):
+    from concurrent.futures import ThreadPoolExecutor
+    checked = now.isoformat(timespec="seconds")
+    packs = _pricebase_packs()
+    if not packs:
+        return {"ok": False, "skipped": True, "reason": "pricebase: no packs (safe skip)",
+                "rows": [], "stats": {"rows": 0}, "rejected": []}
+    # 高額カード枠は他パックと重複するため除外（指示どおり）
+    fetch_packs = [(p, f) for p, f in packs if p != "高額カード"]
+    htmls = {}
+    errors = collections.Counter()
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        futs = {ex.submit(_pricebase_fetch_pack, p, f): p for p, f in fetch_packs}
+        for fut, p in futs.items():
+            try:
+                htmls[p] = fut.result()
+            except Exception:  # noqa: BLE001
+                errors[p] += 1
+    items = []
+    for p, _f in fetch_packs:
+        if p in htmls:
+            items.extend(_parse_pricebase_html(p, htmls[p]))
+    stats0 = collections.Counter({"skipped_high_pack": 1, "pack_errors": len(errors)})
+    if not items:
+        return {"ok": False, "skipped": True, "reason": "pricebase: 0 items (safe skip)",
+                "rows": [], "stats": {"rows": 0, "packs": len(packs), "pack_errors": len(errors)},
+                "rejected": []}
+    rows, stats = _parse_pricebase_ua(master, items, now, checked)
+    stats.update(stats0)
+    rows = _ua_conflict_filter(rows, stats)
+    good, bad = cs.finalize_rows(master, rows)
+    stats["rejected"] = len(bad)
+    return {"ok": True, "rows": good,
+            "stats": {"rows": len(good), "rejected": len(bad), "packs": len(fetch_packs),
+                      "pack_errors": dict(errors), "detail": dict(stats)},
+            "rejected": bad}

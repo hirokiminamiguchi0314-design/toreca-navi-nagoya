@@ -9,6 +9,10 @@
   * おたちゅう秋葉原5号店  公式買取価格表（ポケカ各シリーズ・プロモ・ワンピ・遊戯王 singles）
   * カードラッシュ         公式買取価格一覧 JSON（ワンピース・遊戯王 singles）
   * BIGWEB                公式通販 買取API（ワンピース singles）
+  * フルアヘッド          公式UNION ARENA買取価格表（kintoneプロキシJSON・UA singles・0件時は安全スキップ）
+  * ローリエ本舗 AKIHABARA本店 公式UNION ARENA買取表（GAS API JSON・UA singles）
+  * トレカライン          公式UNION ARENA買取表 ベータ版 JSON（UA singles）
+  * PRICE BASE            公式UNION ARENA宅配買取価格表（admin-ajax・高額カード枠除外・UA singles）
 
 AMTAF の取得結果は state/amtaf_cache.json に保存し、①BOXジョブが BOX 突合に再利用する。
 使い方:
@@ -278,7 +282,8 @@ def owned_single_row(r):
     src = r.get("officialSource")
     if src in ("hareruya2", "yuyu-tei"):
         return r.get("type") == "single"
-    if src in ("amtaf-official", "shinsoku", "otachu-akiba", "cardrush-media", "bigweb-api"):
+    if src in ("amtaf-official", "shinsoku", "otachu-akiba", "cardrush-media", "bigweb-api",
+               "fullahead-web", "laurier-honten", "torecaline-web", "pricebase-web"):
         return r.get("type") == "single"
     return False
 
@@ -290,7 +295,7 @@ def main():
     ap.add_argument("--state", default=str(cs.DEFAULT_STATE))
     ap.add_argument("--now", default="")
     ap.add_argument("--out", default="")
-    ap.add_argument("--skip", default="", help="カンマ区切り除外: hareruya,amtaf,shinsoku,yuyu,otachu,cardrush,bigweb")
+    ap.add_argument("--skip", default="", help="カンマ区切り除外: hareruya,amtaf,shinsoku,yuyu,otachu,cardrush,bigweb,fullahead,laurier,torecaline,pricebase")
     ap.add_argument("--amtaf-slug", default="", help="デバッグ用: AMTAFを1タイトルだけクロール (pokemon/onepiece/dragon_ball/yugioh)")
     args = ap.parse_args()
     now = cs.parse_now(args.now)
@@ -312,6 +317,10 @@ def main():
         ("otachu", "otachu-akiba", lambda: ex.collect_otachu_single(master, now)),
         ("cardrush", "cardrush-media", lambda: ex.collect_cardrush(master, now)),
         ("bigweb", "bigweb-api", lambda: ex.collect_bigweb(master, now)),
+        ("fullahead", "fullahead-web", lambda: ex.collect_fullahead(master, now)),
+        ("laurier", "laurier-honten", lambda: ex.collect_laurier(master, now)),
+        ("torecaline", "torecaline-web", lambda: ex.collect_torecaline(master, now)),
+        ("pricebase", "pricebase-web", lambda: ex.collect_pricebase(master, now)),
     ]
     results = {}
     all_rows = []
@@ -325,8 +334,10 @@ def main():
             res = fn()
             res["sec"] = round(time.time() - t0, 1)
             results[key] = res
-            all_rows.extend(res["rows"])
-            succeeded.append(src)
+            all_rows.extend(res.get("rows") or [])
+            # 0件・安全スキップのソースは「成功」にしない（既存行を空で消さない）
+            if res.get("ok") and len(res.get("rows") or []) > 0:
+                succeeded.append(src)
         except Exception as e:  # noqa: BLE001
             results[key] = {"ok": False, "error": str(e)[:250], "sec": round(time.time() - t0, 1)}
 

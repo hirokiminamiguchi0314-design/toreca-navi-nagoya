@@ -28,8 +28,8 @@ curl -fsSL https://raw.githubusercontent.com/hirokiminamiguchi0314-design/toreca
 
 | # | ジョブ | コマンド | 内容 | 自動実行（毎日） |
 |---|---|---|---|---|
-| ① | BOX・PSA（爆速） | `cm-patrol box` | 買取EXPO 大須店（BOX/PSA）、トレカバンク（BOX/PSA）、AMTAF（BOX）、海峡通信/モバイル一番（BOX）、買取ホムラ（BOX）、シンソク（BOX/PSA）、ラントゥ買取（BOX/パック）、おたちゅう秋葉原5号店（BOX/PSA）、買取ルデヤ（BOX） | 10:00, 12:00, 13:05, 14:05, 15:00, 16:00, 18:00, 21:45 |
-| ② | シングルWeb（重め） | `cm-patrol single` | 晴れる屋2 大須店（シングル）、AMTAF（シングル全ページ）、シンソク（シングルAPI）、遊々亭（取得できる環境のみ）、おたちゅう秋葉原5号店（ポケカ/ワンピ/遊戯王 singles）、カードラッシュ（ワンピ/遊戯王 singles）、BIGWEB（ワンピ singles） | 10:05, 12:05, 15:05, 18:05 |
+| ① | BOX・PSA（爆速） | `cm-patrol box` | 買取EXPO 大須店（BOX/PSA）、トレカバンク（BOX/PSA）、AMTAF（BOX）、海峡通信/モバイル一番（BOX）、買取ホムラ（BOX＋公式コラム UNION ARENA BOX※カートン除外）、シンソク（BOX/PSA）、ラントゥ買取（BOX/パック）、おたちゅう秋葉原5号店（BOX/PSA）、買取ルデヤ（BOX） | 10:00, 12:00, 13:05, 14:05, 15:00, 16:00, 18:00, 21:45 |
+| ② | シングルWeb（重め） | `cm-patrol single` | 晴れる屋2 大須店（シングル）、AMTAF（シングル全ページ）、シンソク（シングルAPI）、遊々亭（取得できる環境のみ）、おたちゅう秋葉原5号店（ポケカ/ワンピ/遊戯王 singles）、カードラッシュ（ワンピ/遊戯王 singles）、BIGWEB（ワンピ singles）、フルアヘッド（UNION ARENA singles・郵送／0件時は安全スキップ）、ローリエ本舗 AKIHABARA本店（UA singles）、トレカライン（UA singles）、PRICE BASE（UA singles・高額カード枠除外） | 10:05, 12:05, 15:05, 18:05 |
 | ③ | 大須X（テキスト＋OCR） | `cm-patrol x` | 大須・名駅・大阪など（買取サムライ、GIRAFULL、トレカキャンプ、トレカマスター、プレイズ、トップカード、Wonder Liz、らいおん、買取番長、トレカリミテッド、竜星の嵐、トレカチャンピオン、KoDuckYa、AMTAF、ドラゴンスター オタロード中央店、カードラボ 大阪日本橋店、GIRAFULLなんば店、買取ひよこ 等） | 12:15, 14:15, 16:15, 19:15 |
 | ④ | 愛知その他X（テキスト＋OCR） | `cm-patrol aichi` | 大須以外の愛知県内（カードラボ名駅9F・豊橋、宝島師勝・長久手、バズーカ豊田・名古屋、プレイズ安城/ららぽーと安城、お宝創庫 大府/豊田/西尾/半田/安城/知立/刈谷/中村/鳴海/みなと/堀田、三洋堂トレカ館 新開橋/清洲/鳥居松/愛知東郷/梅坪/乙川 等） | 12:35, 14:35, 16:35, 19:35 |
 | ⑤ | 抽選・予約情報 | `cm-patrol lottery` | ポケカ（全国オンライン＋愛知/東海の店頭）、ワンピース（全国オンライン）の受付中・開始前を締切順で `card-market/reservation-feed.js` へ反映 | 07:30, 12:30, 18:30, 22:00 |
@@ -69,13 +69,18 @@ cm-patrol test               # ユニットテスト＋マスター件数確認
 ## 仕組み（安全マージ）
 
 - **共通コア `common_sync.py`**
-  - `card-market/market-data.js`（商品 21,478件）と `card-market/common-master-extension.js`（拡張 31,705件）を読み込み、
+  - `card-market/market-data.js`（商品 33,130件）と `card-market/common-master-extension.js`（拡張 31,705件）を読み込み、
     全5タイトル（ポケカ・ワンピース・遊戯王・ドラゴンボール・ユニオンアリーナ）の商品マスターを構築。
     ワンピース公式シングル 5,335件は `market-data.js` へ昇格済み（ID: `op:card:*`、`cond`: 通常版/パラレル/SP/再録、
     `variant`: base/p1…/r1…、画像は `assets/onepiece_card/*.webp` を再利用。ID・画像・セット情報は拡張と同一で重複しない）。
     遊戯王公式シングル 4,432件（Drive の v41 マスターから既存 market 商品と重複する333行を除いたもの）も `market-data.js` へ昇格済み
     （ID: `yugioh:*`、`cond`: 通常/オーバーフレーム/CLASSIC-STYLE/MANGA-STYLE…、`variant`: UR/SE/UR-OF…、`aliases`/`setCode`/`rel`/`officialId`）。
     既存の遊戯王シングル 1,664件（`product_*`）は変更せず、同レアリティ意味の重複は昇格せずに既存商品を正としています。
+    UNION ARENA 公式シングル 11,652件（`ua:card:<公式型番>`、公式DB v1 由来）も `market-data.js` へ昇格済みです
+    （`cond`: 通常/パラレル/限定AP★、`variant`: base/p1/p2/p3/star/star_p1、`r`: 公式レアリティ★付き・APは空欄）。
+    既存の UA 585件（`product_*`）は変更せず、`priorityImage` は空欄（公式画像URLは CORP: same-site のため GitHub Pages から表示不可）。
+    UA シングルの突合は `(c, r)` で版が一意に決まる行のみ採用し、UAPR の通常版/_p1 同レアや AP の複数版は保留、
+    `AP★` は公式に★型番があるカード（限定AP★54件）だけ一致させます。
   - カード名・型番・レアリティ・シリーズから正規商品ID（`product_...`）へ突合。同名商品が複数あるときは
     既存 `prices-latest.js` での採用実績 → officialId → ID順で決め、レアリティや型番が食い違う場合は推測せず保留します。
   - 書き出し前に Web サイト側 `r3-prices.js` と同じ検証（`validate_row`）を全行に実行し、行数急減・重複・形式破れを検知したら書き込みを中止。
@@ -97,6 +102,14 @@ cm-patrol test               # ユニットテスト＋マスター件数確認
   型番+カード名+レアリティ（日本語表記と v41 略号 SE/UR/SR/R/N/PSE/QCSE/UL/CR/GMR/NR/EXSE/HR 等は同一意味に正規化）に
   版区分（オーバーフレーム等）を加えて `market-data.js` の既存商品・昇格済み v41 商品（`yugioh:*`）へ突合し、
   1件に確定した行のみ採用します（別レア・空欄レア・同レア複数版で絞れない行・v41 に無い旧レアは保留）。
+  UNION ARENA シングルは、公式マスターの `(c, r)` で variant が一意に決まる行のみ採用します:
+  フルアヘッド（公式kintoneプロキシJSON）は `【パラレル】` 接頭辞と `ORGIN_CODE` 末尾 `-p` で版を判定し、0件時は安全スキップ。
+  ローリエ本舗 AKIHABARA本店（GAS API JSON）は `UAPB,PR/` を `UAPR/` と `UAPB/` の両候補へ正規化して解決。
+  トレカライン（公開JSON）は PSA10・BOX 区分を除外し「未開封品」は condition=未開封として採用（型番空欄80行は保留）。
+  PRICE BASE（admin-ajax POST・79パック）は高額カード枠を除外し、同商品で価格が割れた重複行は両方保留します。
+  カード名が公式と明確に食い違う行（読み仮名・表記揺れを含む）も誤爆防止のため保留します。
+  買取ホムラは公式コラム「トレカ買取価格表 全商品」の UNION ARENA BOX 欄（46件）を既存 UA BOX 商品へ突合し、
+  【初版】/【第2版】の版が確定しない行・既存に無い商品は保留、カートン13件は除外します。
   カードラッシュ（ラッシュメディア）は `cardrush.media/<title>/buying_prices` の Next.js JSON を `limit=1000` で全ページ取得し、
   ワンピースは `extra_difference`（パラレル/SP/illust 等）とレアリティから版区分（通常/パラレル/SP）を判定し、
   昇格済み公式カード（`op:card:*`）の版区分一致を優先（同一取得内で同型番同区分の別名が複数・公式で複数版ある型番は保留）します。
@@ -132,7 +145,7 @@ cm-patrol test               # ユニットテスト＋マスター件数確認
 mac-patrol/
   common_sync.py        共通コア（マスター読込・突合・検証・flock・git同期）
   amtaf.py              AMTAF取得・解析・突合の共通部品
-  extra_stores.py       ラントゥ / おたちゅう秋葉原5号店 / 買取ルデヤ / カードラッシュ / BIGWEB の取得・解析・突合
+  extra_stores.py       ラントゥ / おたちゅう秋葉原5号店 / 買取ルデヤ / カードラッシュ / BIGWEB / UA4ソース（フルアヘッド・ローリエ本舗・トレカライン・PRICE BASE）の取得・解析・突合
   job_web_box.py        ① BOX・PSA（公式Web）
   job_web_single.py     ② シングル（公式Web）
   job_lottery.py        ⑤ 抽選・予約情報（公式URLのみ）
@@ -171,7 +184,7 @@ launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.cardmarket.patrol.lott
 ## 検証（開発・確認用）
 
 ```bash
-python3 test_x_match.py        # 88項目のユニットテスト（ネットワーク不要）
+python3 test_x_match.py        # 130項目のユニットテスト（ネットワーク不要）
 python3 common_sync.py info    # マスター読込件数
 python3 job_web_box.py --dry-run
 python3 job_web_single.py --dry-run
