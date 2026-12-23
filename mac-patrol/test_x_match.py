@@ -350,7 +350,8 @@ def main():
     check("ygo rar_info ホログラフィック=HR", ex._ygo_rar_info("ホログラフィック") == ("HR", None))
     check("ygo rar_info エクストラシークレット=EXSE", ex._ygo_rar_info("エクストラシークレット") == ("EXSE", None))
     check("ygo rar_info OFシークレット=SE+OF", ex._ygo_rar_info("OFシークレット") == ("SE", "OF"))
-    check("ygo rar_info ウルトラパラレルは未対応", ex._ygo_rar_info("ウルトラパラレル") == (None, None))
+    check("ygo rar_info ウルトラパラレル=P+UR", ex._ygo_rar_info("ウルトラパラレル") == ("P+UR", None))
+    check("ygo rar ノーマルパラレル≠ノーマル", ex._ygo_rar_key("ノーマルパラレル") != ex._ygo_rar_key("ノーマル"))
 
     # 21) カードラッシュ ワンピース: 版区分（通常/パラレル/SP）で一意確定・別版/曖昧は保留
     ry4 = cardrush_rows(m, [
@@ -423,6 +424,84 @@ def main():
     check("otachu v41 CR 確定", ("yugioh:LOCH:039:cr", 1200) in got8, str(got8))
     check("otachu v41 OFシークレット→OF版", ("yugioh:RV01:008:se-of", 3000) in got8, str(got8))
     check("otachu v41 テスト行数2", len(ry8) == 2, str([(r["product"], r["price"]) for r in ry8]))
+
+    # 22d) Phase1（旧世代6,386行）取り込み: レアリティ別名（パラレル系/EXシークレット/ミレニアム/プレミアムゴールド/10000SE）
+    check("ygo rar_info EXシークレットレア=EXSE", ex._ygo_rar_info("EXシークレットレア") == ("EXSE", None))
+    check("ygo rar_info EXシークレット=EXSE", ex._ygo_rar_info("EXシークレット") == ("EXSE", None))
+    check("ygo rar_info ノーマルパラレル=P", ex._ygo_rar_info("ノーマルパラレル") == ("P", None))
+    check("ygo rar_info スーパーパラレル=P+SR", ex._ygo_rar_info("スーパーパラレル") == ("P+SR", None))
+    check("ygo rar_info シークレットパラレル/シクパラ=P+SE",
+          ex._ygo_rar_info("シークレットパラレル") == ex._ygo_rar_info("シクパラ") == ("P+SE", None))
+    check("ygo rar_info ホログラフィックパラレル/ホロパラ=P+HR",
+          ex._ygo_rar_info("ホログラフィックパラレル") == ex._ygo_rar_info("ホロパラ") == ("P+HR", None))
+    check("ygo rar_info プレミアムゴールド=PG", ex._ygo_rar_info("プレミアムゴールド") == ("PG", None))
+    check("ygo rar_info ミレニアム=M / ミレニアムウルトラ=M+UR",
+          ex._ygo_rar_info("ミレニアム") == ("M", None) and ex._ygo_rar_info("ミレニアムウルトラ") == ("M+UR", None))
+    check("ygo rar_info 10000シークレット=10000SE", ex._ygo_rar_info("10000シークレット") == ("10000SE", None))
+    check("ygo rar_info シークレットSPECIALREDVer.=(SE,SPECIALRED)",
+          ex._ygo_rar_info("シークレットSPECIALREDVer.") == ("SE", "SPECIALRED"))
+    check("ygo rar_info シークレットBLUEVer./Blueシク=(SE,SPECIALBLUE)",
+          ex._ygo_rar_info("シークレットBLUEVer.") == ex._ygo_rar_info("Blueシク") == ("SE", "SPECIALBLUE"))
+    check("ygo rar_info ウルトラSPECIALPURPLEVer.=(UR,SPECIALPURPLE)",
+          ex._ygo_rar_info("ウルトラSPECIALPURPLEVer.") == ("UR", "SPECIALPURPLE"))
+    check("ygo rar_info クォーターセンチュリーシークレットGREEN Ver.=(QCSE,TOKYODOMEGREEN)",
+          ex._ygo_rar_info("クォーターセンチュリーシークレットGREEN Ver.") == ("QCSE", "TOKYODOMEGREEN"))
+    check("ygo rar_info Phase1括弧付き特殊バージョン",
+          ex._ygo_rar_info("SE(SPECIAL RED Ver.)") == ("SE", "SPECIALRED")
+          and ex._ygo_rar_info("SE(SPECIAL BLUE Ver.)") == ("SE", "SPECIALBLUE")
+          and ex._ygo_rar_info("UR(SPECIAL PURPLE Ver.)") == ("UR", "SPECIALPURPLE")
+          and ex._ygo_rar_info("UR(SUMI-E BLACK Ver.)") == ("UR", "SUMIEBLACK")
+          and ex._ygo_rar_info("PSE(SUMI-E BLACK Ver.)") == ("PSE", "SUMIEBLACK")
+          and ex._ygo_rar_info("QCSE(TOKYO DOME GREEN Ver.)") == ("QCSE", "TOKYODOMEGREEN"))
+
+    # 22e) Phase1 カードの確定（実データの店舗表記）・特殊バージョンの誤爆防止・曖昧保留
+    ry9 = cardrush_rows(m, [
+        cr_item(id=601, name="エンディミオンの侍女ジェニー", rarity="シークレットSPECIALREDVer.",
+                model_number="26PP-JP018", amount=5000),
+        cr_item(id=602, name="エンディミオンの侍女ジェニー", rarity="シークレット",
+                model_number="26PP-JP018", amount=2500),
+        cr_item(id=603, name="無垢なる者メディウス", rarity="シークレットBLUEVer.",
+                model_number="26TP-JP111", amount=4000),
+        cr_item(id=604, name="青眼の白龍", rarity="クォーターセンチュリーシークレットGREEN Ver.",
+                model_number="TD02-JP001", amount=18000),
+        cr_item(id=605, name="青眼の白龍", rarity="シークレットSPECIALREDVer.",
+                model_number="QCCP-JP001", amount=9999),  # 特殊レアの商品が無い→通常SEへ誤爆しない
+        cr_item(id=606, name="超電導波サンダーフォース", rarity="ミレニアムウルトラ",
+                model_number="PGB1-JP001", amount=2700),  # ULとM+URの2候補→M+URだけを選ぶ
+        cr_item(id=607, name="万物創世龍", rarity="10000シークレット",
+                model_number="IGAS-JP000", amount=250000),
+        cr_item(id=608, name="フォッシル・ダイナパキケファロ", rarity="ノーマルパラレル",
+                model_number="20AP-JP043", amount=10),
+        cr_item(id=609, name="伝説の白き龍", rarity="EXシークレットレア",
+                model_number="EP13-JP051", amount=10000),  # 既存EXSE重複2件→曖昧保留
+    ], "yu_gi_oh")
+    got9 = {(r["product"], r["price"]) for r in ry9}
+    check("Phase1 SPECIAL RED確定", ("yugioh:1000009549000:22320:1:se_specialredver", 5000) in got9, str(got9))
+    check("Phase1 通常シークレットは通常SE(SPECIAL REDへ誤爆しない)",
+          ("yugioh:1000009549000:22320:1:se", 2500) in got9, str(got9))
+    check("Phase1 SPECIAL BLUE確定", ("yugioh:1000009578000:21419:1:se_specialbluever", 4000) in got9, str(got9))
+    check("Phase1 TOKYO DOME GREEN確定", ("yugioh:1000008199000:4007:10:qcse_tokyodomegreenver", 18000) in got9, str(got9))
+    check("Phase1 特殊レア不在のSPECIAL REDは保留(通常SEへ誤爆しない)", all(pr != 9999 for _, pr in got9), str(got9))
+    check("Phase1 ミレニアムウルトラ→M+UR(ULへ誤爆しない)", ("yugioh:3304012:15836:1:m+ur", 2700) in got9, str(got9))
+    check("Phase1 10000SE確定", ("yugioh:1122002:14809:1:10000se", 250000) in got9, str(got9))
+    check("Phase1 ノーマルパラレル→P確定", ("yugioh:3304004:7405:1:p", 10) in got9, str(got9))
+    check("Phase1 EX重複は曖昧保留", all(pr != 10000 for _, pr in got9), str(got9))
+    check("Phase1 カードラッシュ確定 行数7", len(ry9) == 7, str(len(ry9)))
+
+    ry10, _ = otachu_ygo_rows(m, otachu_html(
+        ("最新弾", OTACHU_YGO_HDR, [
+            ["20AP-JP051", "シクパラ", "コズミック・ブレイザー・ドラゴン", "¥30", "12/23"],
+            ["RC04-JP001", "EXシークレットレア", "溶岩魔神ラヴァ・ゴーレム", "¥100", "12/23"],
+            ["24TP-JP401", "スーパーパラレル", "スペースオマジナイウサギ", "¥800", "12/23"],
+            ["RC03-JP049", "プレミアムゴールド", "無限泡影", "¥1100", "12/23"],
+            ["EP13-JP051", "EXシークレットレア", "伝説の白き龍", "¥10000", "12/23"],
+        ])))
+    got10 = {(r["product"], r["price"]) for r in ry10}
+    check("otachu シクパラ→P+SE確定", ("yugioh:3304005:12998:1:p+se", 30) in got10, str(got10))
+    check("otachu EXシークレットレア→EXSE確定", ("yugioh:1000007505000:5496:1:exse", 100) in got10, str(got10))
+    check("otachu スーパーパラレル→P+SR確定", ("yugioh:1000005371000:20901:1:p+sr", 800) in got10, str(got10))
+    check("otachu プレミアムゴールド→PG確定", ("yugioh:3318002:13631:1:pg", 1100) in got10, str(got10))
+    check("otachu EX重複は曖昧保留・行数4", len(ry10) == 4, str(got10))
 
     # 23) BIGWEB API ワンピース: fname版区分・通常・commentの店頭注記耐性・コミパラ/曖昧は保留
     ry6 = bigweb_rows(m, [
@@ -642,7 +721,7 @@ def main():
     check("HOMURA UA BOX 行 validate_row 全通過", len(hm_good) == 2 and not hm_bad, str(hm_bad[:2]))
 
 
-    bad_new = [m.validate_row(r) for r in ry1 + ry2 + ry4 + ry5 + ry6 + ry7 + ry8 + r12 + r13 + r14 + r16 + r17 + r19
+    bad_new = [m.validate_row(r) for r in ry1 + ry2 + ry4 + ry5 + ry6 + ry7 + ry8 + ry9 + ry10 + r12 + r13 + r14 + r16 + r17 + r19
                + fh_good + lau_good + tl_good + pb_good + hm_good
                if not m.validate_row(r)[0]]
     check("新ソース行も validate_row 全行通過", not bad_new, str(bad_new[:3]))

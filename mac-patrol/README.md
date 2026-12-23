@@ -69,12 +69,14 @@ cm-patrol test               # ユニットテスト＋マスター件数確認
 ## 仕組み（安全マージ）
 
 - **共通コア `common_sync.py`**
-  - `card-market/market-data.js`（商品 33,130件）と `card-market/common-master-extension.js`（拡張 31,705件）を読み込み、
+  - `card-market/market-data.js`（商品 39,516件）と `card-market/common-master-extension.js`（拡張 31,705件）を読み込み、
     全5タイトル（ポケカ・ワンピース・遊戯王・ドラゴンボール・ユニオンアリーナ）の商品マスターを構築。
     ワンピース公式シングル 5,335件は `market-data.js` へ昇格済み（ID: `op:card:*`、`cond`: 通常版/パラレル/SP/再録、
     `variant`: base/p1…/r1…、画像は `assets/onepiece_card/*.webp` を再利用。ID・画像・セット情報は拡張と同一で重複しない）。
-    遊戯王公式シングル 4,432件（Drive の v41 マスターから既存 market 商品と重複する333行を除いたもの）も `market-data.js` へ昇格済み
-    （ID: `yugioh:*`、`cond`: 通常/オーバーフレーム/CLASSIC-STYLE/MANGA-STYLE…、`variant`: UR/SE/UR-OF…、`aliases`/`setCode`/`rel`/`officialId`）。
+    遊戯王公式シングル 4,432件（Drive の v41 マスターから既存 market 商品と重複する333行を除いたもの）に加え、
+    旧世代 Phase1 の公式シングル 6,386件（252パック抽出・重複除外済み。うち 25PP-JP019 は既存市場の同型番・同レアと重複したため1行除外）も
+    `market-data.js` へ昇格済み（合計 10,818件。ID: `yugioh:*`、`cond`: 通常/イラスト違いVer./オーバーフレーム/CLASSIC-STYLE/MANGA-STYLE…、
+    `variant`: UR/SE/UR-OF/20thse/se-specialredver…、`aliases`/`setCode`/`rel`/`officialId`、画像は `priorityImage:""`）。
     既存の遊戯王シングル 1,664件（`product_*`）は変更せず、同レアリティ意味の重複は昇格せずに既存商品を正としています。
     UNION ARENA 公式シングル 11,652件（`ua:card:<公式型番>`、公式DB v1 由来）も `market-data.js` へ昇格済みです
     （`cond`: 通常/パラレル/限定AP★、`variant`: base/p1/p2/p3/star/star_p1、`r`: 公式レアリティ★付き・APは空欄）。
@@ -99,9 +101,11 @@ cm-patrol test               # ユニットテスト＋マスター件数確認
   既存の市場商品（`product_*`・589件）は、店舗名がイラスト名付きで一致するとき／公式と同一WebP画像の既存商品が1件だけのとき／
   既存商品だけが一致する従来ケースで維持され、既存の product_* ID・価格・お気に入り・在庫紐付けは変更しません。
   おたちゅう秋葉原5号店の遊戯王 シングル（`/yugioh/`・見出し `ＮＯ．/レア/カード名/買取金額/更新`）は、
-  型番+カード名+レアリティ（日本語表記と v41 略号 SE/UR/SR/R/N/PSE/QCSE/UL/CR/GMR/NR/EXSE/HR 等は同一意味に正規化）に
-  版区分（オーバーフレーム等）を加えて `market-data.js` の既存商品・昇格済み v41 商品（`yugioh:*`）へ突合し、
-  1件に確定した行のみ採用します（別レア・空欄レア・同レア複数版で絞れない行・v41 に無い旧レアは保留）。
+  型番+カード名+レアリティ（日本語表記と v41/Phase1 略号 SE/UR/SR/R/N/PSE/QCSE/UL/CR/GMR/NR/EXSE/HR/20thSE/P+UR/P+SR/P+SE/P+HR/M/M+UR/PG/10000SE 等は同一意味に正規化）に
+  版区分（オーバーフレーム・SPECIAL RED/BLUE/PURPLE Ver.・SUMI-E BLACK Ver.・TOKYO DOME GREEN Ver. 等）を加えて
+  `market-data.js` の既存商品・昇格済み公式商品（`yugioh:*`）へ突合し、1件に確定した行のみ採用します
+  （別レア・空欄レア・同レア複数版で絞れない行・対応表に無い旧レアは保留。特殊バージョン表記は同じバージョンの商品にだけ一致させ、
+  通常表記を特殊バージョンへ、特殊バージョン表記を通常版へ誤爆させません）。
   UNION ARENA シングルは、公式マスターの `(c, r)` で variant が一意に決まる行のみ採用します:
   フルアヘッド（公式kintoneプロキシJSON）は `【パラレル】` 接頭辞と `ORGIN_CODE` 末尾 `-p` で版を判定し、0件時は安全スキップ。
   ローリエ本舗 AKIHABARA本店（GAS API JSON）は `UAPB,PR/` を `UAPR/` と `UAPB/` の両候補へ正規化して解決。
@@ -115,7 +119,11 @@ cm-patrol test               # ユニットテスト＋マスター件数確認
   昇格済み公式カード（`op:card:*`）の版区分一致を優先（同一取得内で同型番同区分の別名が複数・公式で複数版ある型番は保留）します。
   遊戯王はおたちゅうと同じ正規化＋版区分で突合します（「OFシークレット」「オーバーフレームウルトラ」等の OF 表記は
   `cond` がオーバーフレームの商品だけに一致させ、通常表記を OF 版へ誤爆させない。フォールバックでも版の食い違いは採用しない）。
-  [OP05]・(PRB01版) 等の版注記付き型番、ラッシュデュエル、v41 に無いパラレル系レアは保留します。BIGWEB は公式通販 買取API（`game_id=177&is_purchase=1`・ワンピース）を
+  [OP05]・(PRB01版) 等の版注記付き型番、ラッシュデュエル、対応する公式商品が無いレア（ミレニアムシークレット・DTC・初期再販等）は保留します。
+  Phase1 取り込みに合わせてパラレル系（ノーマルパラレル→P、ウルトラパラレル→P+UR、スーパーパラレル→P+SR、シークレットパラレル/シクパラ→P+SE、
+  ホログラフィックパラレル/ホロパラ→P+HR）・EXシークレットレア→EXSE・プレミアムゴールド→PG・ミレニアム→M・ミレニアムウルトラ→M+UR・10000シークレット→10000SE、
+  特殊バージョン（シークレットSPECIALREDVer./BLUEVer.、クォーターセンチュリーシークレットGREEN Ver. 等）を別名に追加しました。
+  BIGWEB は公式通販 買取API（`game_id=177&is_purchase=1`・ワンピース）を
   全ページ取得し、`fname` の版区分（【SR/P】等→パラレル、【SP】→SP、空欄＋通常レア→通常）と公式カードの一致で確定します
   （コミパラ・ドン!!・※注記付き fname は保留）。3ソースとも店舗名は既存の `market-data.js` 店舗メタ
   （`カードラッシュ` / `BIGWEB`・region 未確認・`mail_in`）に揃えています。

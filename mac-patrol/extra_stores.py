@@ -880,6 +880,25 @@ _YGO_RAR_ALIAS = {
     "ofプリズマティックシークレット": "of-pse", "ofプリズマティック": "of-pse",
     "ofシークレット": "of-sec", "シークレットof": "of-sec",
     "ofウルトラ": "of-ur",
+    # Phase1: 公式DBのレアリティ別名（パラレル系は P/P+UR/P+SR/P+SE/P+HR として収録）
+    "exシークレット": "exse", "exシークレットレア": "exse",
+    "パラレル": "p", "ノーマルパラレル": "p",
+    "p+ur": "p+ur", "ウルトラパラレル": "p+ur",
+    "p+sr": "p+sr", "スーパーパラレル": "p+sr",
+    "p+se": "p+se", "シークレットパラレル": "p+se", "パラレルシークレット": "p+se", "シクパラ": "p+se",
+    "p+hr": "p+hr", "ホログラフィックパラレル": "p+hr", "ホロパラ": "p+hr", "パラレルホログラフィック": "p+hr",
+    "m": "m", "ミレニアム": "m", "m+ur": "m+ur", "ミレニアムウルトラ": "m+ur",
+    "pg": "pg", "プレミアムゴールド": "pg",
+    "10000se": "10000se", "10000シークレット": "10000se", "10000シークレットレア": "10000se",
+    # 特殊バージョン（v41: SE(SPECIAL RED Ver.) 等 / 店舗: シークレットSPECIALREDVer. 等）
+    "se(specialredver.)": "se-specialred", "シークレットspecialredver.": "se-specialred",
+    "シークレットspecialred": "se-specialred",
+    "se(specialbluever.)": "se-specialblue", "シークレットspecialbluever.": "se-specialblue",
+    "シークレットbluever.": "se-specialblue", "blueシク": "se-specialblue",
+    "ur(specialpurplever.)": "ur-specialpurple", "ウルトラspecialpurplever.": "ur-specialpurple",
+    "ur(sumieblackver.)": "ur-sumieblack", "pse(sumieblackver.)": "pse-sumieblack",
+    "qcse(tokyodomegreenver.)": "qcse-tokyodomegreen",
+    "クォーターセンチュリーシークレットgreenver.": "qcse-tokyodomegreen",
 }
 
 
@@ -908,16 +927,67 @@ _YGO_JP_TO_V41 = {
     "ホログラフィック": ("HR", None), "ホログラフィックレア": ("HR", None),
     "エクストラシークレット": ("EXSE", None),
     "20thシークレット": ("20thSE", None),
+    # Phase1: 公式DBの別名（EXシークレット/パラレル系/ミレニアム/プレミアムゴールド/10000SE）
+    "exシークレット": ("EXSE", None), "exシークレットレア": ("EXSE", None),
+    "パラレル": ("P", None), "ノーマルパラレル": ("P", None),
+    "ウルトラパラレル": ("P+UR", None),
+    "スーパーパラレル": ("P+SR", None),
+    "シークレットパラレル": ("P+SE", None), "パラレルシークレット": ("P+SE", None),
+    "パラレル仕様シークレットレア": ("P+SE", None), "シクパラ": ("P+SE", None),
+    "ホログラフィックパラレル": ("P+HR", None), "ホロパラ": ("P+HR", None),
+    "パラレルホログラフィック": ("P+HR", None),
+    "ミレニアム": ("M", None), "ミレニアムウルトラ": ("M+UR", None),
+    "プレミアムゴールド": ("PG", None),
+    "10000シークレット": ("10000SE", None), "10000シークレットレア": ("10000SE", None),
 }
 _YGO_V41_RARITY_CODES = {"SE", "UR", "SR", "R", "N", "PSE", "QCSE", "UL", "CR", "GMR", "P", "NR",
-                         "EXSE", "HR", "UR-BLUE"}
+                         "EXSE", "HR", "UR-BLUE", "20thSE", "P+UR", "P+SR", "P+SE", "P+HR",
+                         "M", "M+UR", "PG", "10000SE"}
 _YGO_LEGACY_KEY_TO_CODE = {"sec": "SE", "ur": "UR", "sr": "SR", "r": "R", "n": "N", "ul": "UL",
                            "pse": "PSE", "qcse": "QCSE", "gmr": "GMR", "cr": "CR", "hr": "HR",
-                           "exse": "EXSE", "nr": "NR", "p": "P", "20thse": "20thSE"}
+                           "exse": "EXSE", "nr": "NR", "p": "P", "20thse": "20thSE",
+                           "p+ur": "P+UR", "p+sr": "P+SR", "p+se": "P+SE", "p+hr": "P+HR",
+                           "m": "M", "m+ur": "M+UR", "pg": "PG", "10000se": "10000SE"}
+
+# 店舗の特殊バージョン表記（空白・ピリオド除去・小文字化したキー）→ (v41略号, 版トークン)
+_YGO_SPECIAL_RAR = {
+    "シークレットspecialredver": ("SE", "SPECIALRED"),
+    "シークレットspecialred": ("SE", "SPECIALRED"),
+    "シークレットspecialbluever": ("SE", "SPECIALBLUE"),
+    "シークレットbluever": ("SE", "SPECIALBLUE"),
+    "blueシク": ("SE", "SPECIALBLUE"),
+    "ウルトラspecialpurplever": ("UR", "SPECIALPURPLE"),
+    "クォーターセンチュリーシークレットgreenver": ("QCSE", "TOKYODOMEGREEN"),
+}
+
+
+def _ygo_variant_token(text):
+    """特殊バージョンの注記（SPECIAL RED Ver. / SUMI-E BLACK Ver. / TOKYO DOME GREEN Ver. 等）→ トークン。"""
+    t = re.sub(r"[^A-Z]", "", cs.N(text or "").upper())
+    if not t:
+        return None
+    if "TOKYODOMEGREEN" in t:
+        return "TOKYODOMEGREEN"
+    if "SPECIALRED" in t:
+        return "SPECIALRED"
+    if "SPECIALBLUE" in t:
+        return "SPECIALBLUE"
+    if "SPECIALPURPLE" in t:
+        return "SPECIALPURPLE"
+    if "SPECIALILLUST" in t:
+        return "SPECIALILLUST"
+    if "SUMIEBLACK" in t:
+        return "SUMIEBLACK"
+    return None
 
 
 def _ygo_rar_info(r):
-    """遊戯王のレアリティ表記（v41略号 / 店舗の日本語 / 既存市場の表記）→ (v41略号, 'OF' or None)。未知は (None, None)。"""
+    """遊戯王のレアリティ表記（v41略号 / 店舗の日本語 / 既存市場の表記）→ (v41略号, 版トークン or None)。未知は (None, None)。
+
+    版トークンはオーバーフレームの 'OF' と、Phase1 の特殊バージョン
+    （SPECIALRED / SPECIALBLUE / SPECIALPURPLE / SUMIEBLACK / TOKYODOMEGREEN）。
+    既存市場の「SE(SPECIAL RED Ver.)」と店舗の「シークレットSPECIALREDVer.」を同じ (略号, トークン) に揃える。
+    """
     x = re.sub(r"\s+", "", cs.N(r or "")).replace("・", "")
     if not x:
         return None, None
@@ -928,6 +998,16 @@ def _ygo_rar_info(r):
         for c in ("QCSE", "PSE", "SE", "UR", "UL", "CR", "GMR", "SR", "R", "N"):
             if c in up:
                 return c, "OF"
+    # 括弧付きの特殊バージョン: 例 SE(SPECIAL RED Ver.) / UR(SUMI-E BLACK Ver.) / QCSE(TOKYO DOME GREEN Ver.)
+    mv = re.match(r"^([A-Z0-9+]+)[（(](.+)[）)]$", up)
+    if mv and mv.group(1) in _YGO_V41_RARITY_CODES:
+        tok = _ygo_variant_token(mv.group(2))
+        if tok:
+            return mv.group(1), tok
+    # 店舗の特殊バージョン表記: 例 シークレットSPECIALREDVer. / クォーターセンチュリーシークレットGREEN Ver.
+    sk = re.sub(r"[\s.。]+", "", cs.N(r or "")).lower()
+    if sk in _YGO_SPECIAL_RAR:
+        return _YGO_SPECIAL_RAR[sk]
     for k, v in _YGO_JP_TO_V41.items():
         if (x == k or up == k.upper()) and v[1] is None:
             return v[0], None
@@ -1015,13 +1095,14 @@ def _resolve_ygo_single_diag(master, name, rar, code, title="yu_gi_oh"):
             return None, "rarity_unmapped"
         targets = []
         for p in pool:
-            pc, pof = _ygo_rar_info(p.get("r"))
+            pc, pvar = _ygo_rar_info(p.get("r"))
             if pc != code_r:
                 continue
             if "オーバーフレーム" in (p.get("cond") or p.get("variant") or ""):
-                pof = "OF"
-            if var_req == "OF" or pof == "OF":
-                if var_req == "OF" and pof == "OF":
+                pvar = "OF"
+            if var_req is not None or pvar is not None:
+                # OF は OF 同士、特殊バージョン（SPECIAL RED 等）は同じバージョン同士だけ一致とする
+                if var_req == pvar:
                     targets.append(p)
             elif variant_hint:
                 if variant_hint in (p.get("cond") or ""):
