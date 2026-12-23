@@ -11,18 +11,24 @@
 Xの取得手段が環境により制限されている場合（xsearch も API トークンも無い等）は、
 何も書き換えずに安全終了する（①②のホームページ組には影響しない）。
 
-投稿取得の優先順:
+投稿取得の優先順（handle ごとに失敗・空応答なら次へ自動フォールバック）:
   1. xsearch CLI（`from:<handle>` 検索。ある環境だけ）
   2. 環境変数 X_BEARER_TOKEN があれば X API v2
-  3. 公開 syndication エンドポイント（取れる環境だけ）
-画像の原寸URL取得: api.fxtwitter.com/<handle>/status/<id>（画像投稿のときだけ）
+  3. 無料公開ミラー（ログイン・APIキー不要。標準ライブラリのみ）:
+       teapawt.org RSS → xcopy.uk RSS → nitter.netbub.com RSS
+       → nitter.mizuki.st RSS → teapawt.org HTML
+     空レスポンス・ボットブロックページ・古いだけのキャッシュは「0件の成功」とみなさず次のミラーへ回す
+  4. 公開 syndication エンドポイント（最後の保険）
+画像の原寸URL取得: ミラーRSS/HTMLの画像URLに ?name=orig を付与（無ければ api.fxtwitter.com/... で補完）
 """
 from __future__ import annotations
 
 import argparse
 import collections
+import email.utils
 import fcntl
 import gzip
+import html
 import json
 import os
 import re
@@ -430,15 +436,283 @@ def fetch_fx_media(handle, tweet_url):
     return photos
 
 
+# --------------------------------------------------------------------------- free mirrors (login/API key free)
+# 2026-12-24 実測: MacBookには xsearch も X_BEARER_TOKEN も無い。syndication は HTTP 200・本文0バイトで
+# 無言終了するため、ログイン不要の公開フロントエンド（nitter互換RSS / teapawt）を順に試す。
+# (host, kind) の順。RSSは nitter 互換（dc:creator / pubDate / CDATA description）。
+# 2026-12-24 実測: teapawt は 49/49 ハンドルが200・応答0.4秒前後・軽量で最も安定（RSSは最新20件）。
+# 深い履歴（最大120件前後）が必要なとき用に xcopy.uk / nitter.netbub.com を次に置く
+# （netbub は短時間に連続アクセスすると 429 になったので3番手。429/タイムアウトは次へ回る）。
+MIRROR_SOURCES = [
+    ("teapawt.org", "rss"),
+    ("xcopy.uk", "rss"),
+    ("nitter.netbub.com", "rss"),
+    ("nitter.mizuki.st", "rss"),
+    ("teapawt.org", "html"),
+]
+MIRROR_TIMEOUT = 10
+
+
+def _orig_media_url(url):
+    """pbs.twimg.com の画像URLを原寸（?name=orig）に揃える。"""
+    u = html.unescape(str(url or "")).strip()
+    if "pbs.twimg.com/" not in u:
+        return u
+    base, _, query = u.partition("?")
+    params = [(k, v) for k, v in urllib.parse.parse_qsl(query, keep_blank_values=True)
+              if k not in ("name", "format")]
+    params.append(("name", "orig"))
+    return base + "?" + urllib.parse.urlencode(params)
+
+
+def _html_fragment_to_text(s):
+    """ミラーRSS/HTMLの本文HTMLを素のテキストにする（タグ除去・<br>改行・エンティティ復元）。"""
+    s = str(s or "")
+    s = re.sub(r"<br\s*/?>", "\n", s, flags=re.I)
+    s = re.sub(r"</p\s*>", "\n", s, flags=re.I)
+    s = re.sub(r"<[^>]+>", "", s)
+    s = html.unescape(s).replace("\u00a0", " ")
+    s = re.sub(r"[ \t]+\n", "\n", s)
+    s = re.sub(r"\n{3,}", "\n\n", s)
+    return s.strip()
+
+
+def _parse_pubdate(s):
+    """RSSの pubDate（RFC822: Wed, 23 Dec 2026 11:30:02 GMT）を aware datetime に。"""
+    v = str(s or "").strip()
+    if not v:
+        return None
+    try:
+        dt = email.utils.parsedate_to_datetime(v)
+        if dt is not None and dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt
+    except Exception:  # noqa: BLE001
+        return _parse_iso_jst(v)
+
+
+def _parse_teapawt_date(s):
+    """teapawt HTMLの tweet-date title（Dec 23, 2026 · 11:30 AM UTC）を aware datetime に。"""
+    v = re.sub(r"\s+", " ", str(s or "").replace("\u00b7", " ")).strip()
+    for fmt in ("%b %d, %Y %I:%M %p UTC", "%b %d, %Y %I:%M %p +0000"):
+        try:
+            return datetime.strptime(v, fmt).replace(tzinfo=timezone.utc)
+        except Exception:  # noqa: BLE001
+            pass
+    return None
+
+
+def parse_rss_posts(xml_text, handle, limit=None):
+    """nitter / teapawt 互換RSS → 投稿dictリスト。
+
+    空応答・ボットブロックページ・RSSでない本文は ValueError（「0件の成功」と誤認させない）。
+    引用ツイート（<hr/> 以降の blockquote）は本文・画像とも主投稿に含めない。
+    limit は互換引数（RSSの全件を新しい順で返し、時間窓での絞り込みは呼び出し側で行う）。
+    """
+    text = str(xml_text or "")
+    if "<rss" not in text or "<item" not in text:
+        raise ValueError("not_rss")
+    items = re.findall(r"<item\b[^>]*>(.*?)</item>", text, re.S)
+    if not items:
+        raise ValueError("no_items")
+    out = []
+    for it in items:
+        mc = re.search(r"<dc:creator>(.*?)</dc:creator>", it, re.S)
+        creator = html.unescape(mc.group(1)).strip() if mc else ""
+        if creator and creator.lstrip("@").lower() != handle.lower():
+            continue  # 他アカウントのRT等
+        mi = re.search(r"<guid[^>]*>(\d+)</guid>", it) or re.search(r"/status/(\d+)", it)
+        if not mi:
+            continue
+        tid = mi.group(1)
+        mp = re.search(r"<pubDate>(.*?)</pubDate>", it, re.S)
+        dt = _parse_pubdate(html.unescape(mp.group(1))) if mp else None
+        if not dt:
+            continue
+        md = re.search(r"<description><!\[CDATA\[(.*?)\]\]></description>", it, re.S)
+        desc = md.group(1) if md else ""
+        if not desc:
+            mt = re.search(r"<title>(.*?)</title>", it, re.S)
+            desc = mt.group(1) if mt else ""
+        main_html = re.split(r"<hr\s*/?>", desc, maxsplit=1)[0]
+        media = []
+        for im in re.finditer(r'<img[^>]+src="([^"]+)"', main_html):
+            u = html.unescape(im.group(1))
+            if "pbs.twimg.com/media/" not in u:
+                continue  # 動画サムネ等は対象外
+            u = _orig_media_url(u)
+            if u not in media:
+                media.append(u)
+        body = _html_fragment_to_text(main_html)
+        body = re.sub(r"^Pinned:\s*", "", body)
+        out.append({"text": body, "time": dt.isoformat(),
+                    "url": f"https://x.com/{handle}/status/{tid}",
+                    "author": handle, "media": media})
+    if not out:
+        raise ValueError("no_posts")
+    out.sort(key=lambda p: _parse_iso_jst(p["time"]) or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
+    return out
+
+
+def parse_teapawt_html(html_text, handle, limit=None):
+    """teapawt のプロフィールHTML（timeline-item）→ 投稿dictリスト。
+
+    ボットチェックページや空のHTMLは ValueError。引用部分（div class="quote"）の画像は含めない。
+    """
+    s = str(html_text or "")
+    if 'class="timeline-item' not in s:
+        raise ValueError("not_timeline_html")
+    parts = re.split(r'<div class="timeline-item\s+', s)[1:]
+    out = []
+    for part in parts:
+        mu = re.search(r'data-username="([^"]+)"', part)
+        if mu and mu.group(1).lower() != handle.lower():
+            continue
+        mi = re.search(r"/status/(\d+)", part)
+        if not mi:
+            continue
+        tid = mi.group(1)
+        md = re.search(r'class="tweet-date"><a[^>]*title="([^"]+)"', part)
+        dt = _parse_teapawt_date(md.group(1)) if md else None
+        if not dt:
+            continue
+        mc = re.search(r'<div class="tweet-content media-body"[^>]*>(.*?)</div>', part, re.S)
+        body = _html_fragment_to_text(mc.group(1)) if mc else ""
+        # 引用ツイート（div class="quote..."）より前だけを主投稿の添付とみなす
+        mq = re.search(r'<div class="quote\b', part)
+        att = part[:mq.start()] if mq else part
+        media = []
+        for mh in re.finditer(r'class="still-image" href="([^"]+)"', att):
+            u = html.unescape(mh.group(1))
+            if "pbs.twimg.com/media/" not in u:
+                continue
+            u = _orig_media_url(u)
+            if u not in media:
+                media.append(u)
+        out.append({"text": body, "time": dt.isoformat(),
+                    "url": f"https://x.com/{handle}/status/{tid}",
+                    "author": handle, "media": media})
+    if not out:
+        raise ValueError("no_posts")
+    out.sort(key=lambda p: _parse_iso_jst(p["time"]) or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
+    return out
+
+
+def _decode_http_body(raw):
+    if isinstance(raw, (bytes, bytearray)) and raw[:2] == b"\x1f\x8b":
+        try:
+            return gzip.decompress(raw)
+        except Exception:  # noqa: BLE001
+            pass
+    return raw
+
+
+def fetch_via_mirror_rss(host, handle):
+    url = f"https://{host}/{urllib.parse.quote(handle)}/rss"
+    raw = _decode_http_body(_http(url, headers={**HDR, "Accept": "application/rss+xml, application/xml;q=0.9, */*;q=0.8"},
+                                   timeout=MIRROR_TIMEOUT))
+    return parse_rss_posts(raw.decode("utf-8", "replace") if isinstance(raw, (bytes, bytearray)) else raw, handle)
+
+
+def fetch_via_mirror_html(host, handle):
+    url = f"https://{host}/{urllib.parse.quote(handle)}"
+    raw = _decode_http_body(_http(url, headers={**HDR, "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8"},
+                                   timeout=MIRROR_TIMEOUT))
+    return parse_teapawt_html(raw.decode("utf-8", "replace") if isinstance(raw, (bytes, bytearray)) else raw, handle)
+
+
+def fetch_via_mirrors(handle, limit, cutoff, now, sources=None):
+    """無料公開ミラーを順に試す。
+
+    空応答・ボットブロック・RSS破損・古いだけのキャッシュ（時間窓内の投稿が0）は次へ回し、
+    どれも時間窓内の投稿を返せなかった場合は、いちばん新しい内容を返す（取得自体は成功＝fresh 0扱い）。
+    すべて失敗したら RuntimeError（呼び出し側で fetch_fail に数える）。
+    戻り値: (posts, route)
+    """
+    srcs = MIRROR_SOURCES if sources is None else sources
+    best = None  # (newest_dt, posts, route)
+    errors = []
+    upper = now + timedelta(minutes=10)
+    for host, kind in srcs:
+        try:
+            if kind == "html":
+                posts = fetch_via_mirror_html(host, handle)
+            else:
+                posts = fetch_via_mirror_rss(host, handle)
+        except Exception as e:  # noqa: BLE001
+            errors.append(f"{host}:{kind}:{str(e)[:60]}")
+            continue
+        if not posts:
+            errors.append(f"{host}:{kind}:empty")
+            continue
+        times = [t for t in (_parse_iso_jst(p.get("time")) for p in posts) if t]
+        if not times:
+            errors.append(f"{host}:{kind}:no_time")
+            continue
+        newest = max(times)
+        route = f"{host}:{kind}"
+        if any(cutoff <= t <= upper for t in times):
+            return posts, route
+        if best is None or newest > best[0]:
+            best = (newest, posts, route)
+    if best is not None:
+        return best[1], best[2]
+    raise RuntimeError("all mirrors failed: " + "; ".join(errors)[:200])
+
+
 def make_fetcher(now, max_age_hours, limit):
-    """使える取得手段を順に試す fetcher(handle) -> (posts, method) を返す。"""
+    """取得手段を handle ごとに順へフォールバックする fetcher(handle) -> posts を返す。
+
+    1. xsearch（あれば） 2. X API v2（X_BEARER_TOKEN があれば）
+    3. 無料公開ミラー（MIRROR_SOURCES を順に） 4. syndication（最後の保険）
+    実際に採用した手段は fetcher.route_used[handle] に残る。全滅なら RuntimeError。
+    """
     xsearch_bin = shutil.which("xsearch")
     token = os.environ.get("X_BEARER_TOKEN", "").strip()
-    if xsearch_bin:
-        return "xsearch", lambda h: fetch_via_xsearch(h, limit, xsearch_bin)
-    if token:
-        return "x_api_v2", lambda h: fetch_via_api(h, limit, token, now)
-    return "syndication", lambda h: fetch_via_syndication(h, limit, now)
+    primary = "xsearch" if xsearch_bin else ("x_api_v2" if token else "mirror")
+    cutoff = now - timedelta(hours=max_age_hours)
+    route_used = {}
+
+    def fetch(handle):
+        errors = []
+        if xsearch_bin:
+            try:
+                posts = fetch_via_xsearch(handle, limit, xsearch_bin)
+                if posts:
+                    route_used[handle] = "xsearch"
+                    return posts
+                errors.append("xsearch:empty")
+            except Exception as e:  # noqa: BLE001
+                errors.append("xsearch:" + str(e)[:80])
+        if token:
+            try:
+                posts = fetch_via_api(handle, limit, token, now)
+                if posts:
+                    route_used[handle] = "x_api_v2"
+                    return posts
+                errors.append("x_api_v2:empty")
+            except Exception as e:  # noqa: BLE001
+                errors.append("x_api_v2:" + str(e)[:80])
+        try:
+            posts, route = fetch_via_mirrors(handle, limit, cutoff, now)
+            if posts:
+                route_used[handle] = "mirror:" + route
+                return posts
+            errors.append("mirror:empty")
+        except Exception as e:  # noqa: BLE001
+            errors.append("mirror:" + str(e)[:120])
+        try:
+            posts = fetch_via_syndication(handle, limit, now)
+            if posts:
+                route_used[handle] = "syndication"
+                return posts
+            errors.append("syndication:empty")
+        except Exception as e:  # noqa: BLE001
+            errors.append("syndication:" + str(e)[:80])
+        raise RuntimeError("; ".join(errors)[:240])
+
+    fetch.route_used = route_used
+    return primary, fetch
 
 
 # --------------------------------------------------------------------------- OCR
@@ -600,13 +874,16 @@ def main():
     master.set_feed_counts(collections.Counter(r["product"] for r in feed["prices"]))
 
     method, fetcher = make_fetcher(now, args.max_age_hours, args.limit)
+    route_used = getattr(fetcher, "route_used", None)
+    if route_used is None:  # 参照を共有する（fetcher が記録した実際の経路を集計）
+        route_used = {}
     cutoff = now - timedelta(hours=args.max_age_hours)
     handle_posts = {}
     fetch_status = {}
     fetch_ok = 0
     fetch_fail = 0
-    # xsearch があるときは少数並列で取得（無い環境は syndication を1件ずつ）
-    workers = 4 if method == "xsearch" else 2
+    # xsearch / ミラーは少数並列で取得（その他は控えめに2並列）
+    workers = 4 if method in ("xsearch", "mirror") else 2
     with ThreadPoolExecutor(max_workers=workers) as ex:
         futs = {t["handle"]: ex.submit(fetcher, t["handle"]) for t in targets}
         for t in targets:
@@ -620,18 +897,24 @@ def main():
                     if dt and cutoff <= dt <= now + timedelta(minutes=10):
                         keep.append(p)
                 handle_posts[h] = keep
-                fetch_status[h] = {"ok": True, "fetched": n_all, "fresh": len(keep)}
+                fetch_status[h] = {"ok": True, "fetched": n_all, "fresh": len(keep),
+                                   "media": sum(len(p.get("media") or []) for p in keep),
+                                   "method": route_used.get(h) or method}
                 fetch_ok += 1
             except Exception as e:  # noqa: BLE001
                 handle_posts[h] = []
                 fetch_status[h] = {"ok": False, "error": str(e)[:160]}
                 fetch_fail += 1
+    route_counts = dict(collections.Counter(v.get("method") for v in fetch_status.values() if v.get("ok")))
+    total_media = sum(v.get("media", 0) for v in fetch_status.values() if v.get("ok"))
 
     total_posts = sum(len(v) for v in handle_posts.values())
     if fetch_ok == 0 or total_posts == 0:
         out = {"ok": True, "job": job_name, "dry_run": args.dry_run, "at": checked, "method": method,
+               "routes": route_counts,
                "skipped": "x_fetch_unavailable_or_no_recent_posts", "fetch_ok": fetch_ok, "fetch_fail": fetch_fail,
-               "posts": total_posts, "note": "X取得不可のため prices-latest.js は変更していません"}
+               "posts": total_posts, "media": total_media,
+               "note": "X取得不可のため prices-latest.js は変更していません"}
         (state_dir / f"last_{job_name}.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
         print(json.dumps(out, ensure_ascii=False))
         return
@@ -715,7 +998,8 @@ def main():
         st["by_shop"] = dict(collections.Counter(r["shop"] for r in rows_dedup))
         return st
 
-    meta = {"job": job_name, "group": group, "slot": "auto", "method": method, "targets": len(targets),
+    meta = {"job": job_name, "group": group, "slot": "auto", "method": method, "routes": route_counts,
+            "targets": len(targets),
             "handles_ok": fetch_ok, "handles_fail": fetch_fail, "posts": total_posts,
             "rows": len(rows_dedup), "ocr": ocr_note,
             "per_handle": per_handle, "fetch": fetch_status}
@@ -723,11 +1007,14 @@ def main():
     out = cs.publish(job_name, mutate, repo=args.repo, dry_run=args.dry_run, now=now, meta=meta,
                      source_labels=labels, state_dir=state_dir, master=master, out=(args.out or None))
     out["method"] = method
+    out["routes"] = route_counts
     out["ocr"] = ocr_note
     out["targets_ok"] = fetch_ok
     out["targets_fail"] = fetch_fail
     out["posts"] = total_posts
+    out["media"] = total_media
     out["per_handle"] = per_handle
+    out["fetch"] = fetch_status
     out["skipped_sample"] = all_skipped
     (state_dir / f"last_{job_name}.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(out, ensure_ascii=False))

@@ -136,16 +136,21 @@ cm-patrol test               # ユニットテスト＋マスター件数確認
   公式URL・客観事実だけを抽出して重複排除。`common_sync.state_lock` のロック内で `git pull --rebase origin main` → `card-market/reservation-feed.js` 更新 → `git commit` → `git push origin main`。
   まとめサイトのURL・サイト名・要約文が1件でも混入すれば書き込みを中止します。取得元が全部失敗したときも本番は書き換えません。
 
-### X投稿の取得方法（環境による）
+### X投稿の取得方法（handleごとに順にフォールバック）
 
 1. `xsearch` コマンドが使える環境では `from:<handle>` 検索で取得（画像URLは fxtwitter API から原寸取得）
 2. 環境変数 `X_BEARER_TOKEN` があれば X API v2
-3. どちらも無い場合は公開 syndication エンドポイントを試し、取れなければ安全終了
+3. ログイン・APIキー不要の無料公開ミラーを順に試す（標準ライブラリのみ・追加インストール不要）
+   - `teapawt.org` RSS（最優先・軽量で応答が速い。最新20件）
+   - `xcopy.uk` RSS / `nitter.netbub.com` RSS（深い履歴。botブロック・429・古いだけのキャッシュは次へ）
+   - `nitter.mizuki.st` RSS / `teapawt.org` HTML（最後のミラー）
+   - RSS/HTMLの画像URLは `?name=orig`（原寸）に正規化してOCRへ渡します
+4. どれも取れない場合の最後の保険として公開 syndication エンドポイント
 
-> 手元のMacに `xsearch` が無く、APIトークンも未設定の場合は、③④は「X取得不可」としてスキップされます。
-> その場合も①②の公式Web巡回は通常どおり動き、本番ファイルは壊しません。
-> ③④を動かしたい場合は `X_BEARER_TOKEN`（X API の Bearer Token）を `~/Library/LaunchAgents/com.cardmarket.patrol.x.osu.plist` の
-> `EnvironmentVariables` に追加するか、`xsearch` 互換コマンドを用意してください。
+> 空レスポンス（HTTP 200・0バイト）やボットブロックのHTMLは「0件の成功」とみなさず、次のミラーへ自動で回ります。
+> ミラーが全滅したhandleだけ `fetch` 失敗として記録され、全件取得不可のときは従来どおり安全終了（本番ファイルは書き換えません）。
+> `xsearch` も `X_BEARER_TOKEN` も無いMacBookでも、③④のX巡回はこの無料ミラー経由で動きます。
+> 実際にどの経路で取れたかは `last_x_osu.json` / `last_x_aichi.json` の `routes`（例: `mirror:teapawt.org:rss`）と `fetch.<handle>.method` で確認できます。
 
 ## ファイル一覧
 
@@ -192,7 +197,7 @@ launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.cardmarket.patrol.lott
 ## 検証（開発・確認用）
 
 ```bash
-python3 test_x_match.py        # 130項目のユニットテスト（ネットワーク不要）
+python3 test_x_match.py        # 188項目のユニットテスト（ネットワーク不要・XミラーRSS/HTMLパーサーとフォールバックを含む）
 python3 common_sync.py info    # マスター読込件数
 python3 job_web_box.py --dry-run
 python3 job_web_single.py --dry-run

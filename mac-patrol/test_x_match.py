@@ -11,7 +11,10 @@
   6. 生成した価格行がサイト互換の validate_row を通ること
 """
 import collections
+import os
+import re
 import sys
+from datetime import timedelta
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -725,6 +728,228 @@ def main():
                + fh_good + lau_good + tl_good + pb_good + hm_good
                if not m.validate_row(r)[0]]
     check("新ソース行も validate_row 全行通過", not bad_new, str(bad_new[:3]))
+
+    # =========================================================================
+    # X無料ミラー取得（nitter互換RSS / teapawt HTML のパーサーとフォールバック）
+    # =========================================================================
+    def raises_value_error(fn, *a, **kw):
+        try:
+            fn(*a, **kw)
+            return False
+        except ValueError:
+            return True
+        except Exception:  # noqa: BLE001
+            return False
+
+    rss_fixture = """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>テスト / @testshop</title>
+<item>
+  <title>Pinned: 固定のお知らせ</title>
+  <dc:creator>@testshop</dc:creator>
+  <description><![CDATA[<p>Pinned: 固定投稿の本文<br>です</p>]]></description>
+  <pubDate>Mon, 01 Dec 2026 01:00:00 GMT</pubDate>
+  <guid isPermaLink="false">111</guid>
+  <link>https://nitter.example/testshop/status/111#m</link>
+</item>
+<item>
+  <title>🔥#ポケカ 買取情報🔥 ハドウシーカー 5,900円</title>
+  <dc:creator>@testshop</dc:creator>
+  <description><![CDATA[<p>🔥<a href="/search?q=%23ポケカ">#ポケカ</a> 買取情報🔥<br>
+<br>
+ハドウシーカー 5,900円<br>
+ミュウex 347/190 50,000円</p>
+<img src="https://pbs.twimg.com/media/AAA.jpg" style="max-width:250px;" />
+<img src="https://pbs.twimg.com/media/AAA2.jpg?name=small&amp;format=webp" style="max-width:250px;" />
+<img src="https://pbs.twimg.com/ext_tw_video_thumb/VID.jpg" style="max-width:250px;" />]]></description>
+  <pubDate>Wed, 23 Dec 2026 11:30:02 GMT</pubDate>
+  <guid isPermaLink="false">222</guid>
+  <link>https://nitter.example/testshop/status/222#m</link>
+</item>
+<item>
+  <title>引用つき投稿</title>
+  <dc:creator>@testshop</dc:creator>
+  <description><![CDATA[<p>本題 10,000円</p>
+<img src="https://pbs.twimg.com/media/BBB.jpg" style="max-width:250px;" />
+
+<hr/>
+<blockquote>
+<b>テスト店 (@testshop)</b>
+<p>引用元の本文 3,000円</p>
+<img src="https://pbs.twimg.com/media/CCC.jpg" style="max-width:250px;" />
+</blockquote>]]></description>
+  <pubDate>Wed, 23 Dec 2026 10:00:00 GMT</pubDate>
+  <guid isPermaLink="false">333</guid>
+  <link>https://nitter.example/testshop/status/333#m</link>
+</item>
+<item>
+  <title>他アカウントのRT</title>
+  <dc:creator>@othershop</dc:creator>
+  <description><![CDATA[<p>RT本文</p>]]></description>
+  <pubDate>Wed, 23 Dec 2026 09:00:00 GMT</pubDate>
+  <guid isPermaLink="false">444</guid>
+  <link>https://nitter.example/othershop/status/444#m</link>
+</item>
+</channel></rss>"""
+    rss_posts = jx.parse_rss_posts(rss_fixture, "testshop")
+    check("rss パース 3件（固定・通常・引用、他アカウントRT除外）", len(rss_posts) == 3,
+          str([p["url"] for p in rss_posts]))
+    check("rss 新しい順に並ぶ", [p["url"].rsplit("/", 1)[-1] for p in rss_posts] == ["222", "333", "111"],
+          str([p["url"] for p in rss_posts]))
+    rss_normal = rss_posts[0]
+    check("rss 本文のタグ除去・ハッシュタグ保持", "#ポケカ 買取情報" in rss_normal["text"]
+          and "<a" not in rss_normal["text"] and "ハドウシーカー 5,900円" in rss_normal["text"], rss_normal["text"][:120])
+    rss_lines = [ln for ln in rss_normal["text"].splitlines() if ln.strip()]
+    check("rss 本文の<br>が改行になる", "\n" in rss_normal["text"] and rss_lines == [
+        "🔥#ポケカ 買取情報🔥", "ハドウシーカー 5,900円", "ミュウex 347/190 50,000円"], repr(rss_lines))
+    check("rss 画像URLは?name=origに正規化・動画サムネ除外", rss_normal["media"] == [
+        "https://pbs.twimg.com/media/AAA.jpg?name=orig",
+        "https://pbs.twimg.com/media/AAA2.jpg?name=orig"], str(rss_normal["media"]))
+    check("rss 投稿URLはx.com形式", rss_normal["url"] == "https://x.com/testshop/status/222"
+          and rss_normal["author"] == "testshop", rss_normal["url"])
+    check("rss pubDate→JST時刻", jx._parse_iso_jst(rss_normal["time"]).strftime("%Y-%m-%d %H:%M") == "2026-12-23 20:30",
+          rss_normal["time"])
+    ct = rss_posts[1]
+    check("rss 引用ツイートの本文・画像は主投稿に混ぜない", "本題 10,000円" in ct["text"] and "引用元" not in ct["text"]
+          and ct["media"] == ["https://pbs.twimg.com/media/BBB.jpg?name=orig"], str(ct["media"]))
+    check("rss Pinned:接頭辞を除去", rss_posts[2]["text"].startswith("固定投稿の本文") and "Pinned:" not in rss_posts[2]["text"],
+          rss_posts[2]["text"][:40])
+    check("rss 空レスポンスはValueError", raises_value_error(jx.parse_rss_posts, "", "testshop"))
+    check("rss 0バイト/空白はValueError", raises_value_error(jx.parse_rss_posts, "   \n", "testshop"))
+    check("rss ボットブロック(200のHTML)はValueError",
+          raises_value_error(jx.parse_rss_posts, "You seem like a bot - goodbye.", "testshop")
+          and raises_value_error(jx.parse_rss_posts, "<html><title>Just a moment...</title></html>", "testshop"))
+    check("rss item無しのRSSはValueError", raises_value_error(jx.parse_rss_posts, "<rss version=\"2.0\"><channel></channel></rss>", "testshop"))
+    check("media URL正規化: ?name=orig維持・他サイトURL不変",
+          jx._orig_media_url("https://pbs.twimg.com/media/A.jpg?name=orig") == "https://pbs.twimg.com/media/A.jpg?name=orig"
+          and jx._orig_media_url("https://example.com/x.jpg") == "https://example.com/x.jpg")
+
+    html_fixture = """<div class="timeline">
+<div class="timeline-item author-testshop" data-username="testshop"><a class="tweet-link" href="/testshop/status/555#m"></a><div class="tweet-body"><div class="pinned"><span>Pinned Tweet</span></div><div class="tweet-header"><span class="tweet-date"><a href="/testshop/status/555#m" title="Dec 23, 2026 · 11:30 AM UTC">11h</a></span></div><div class="tweet-content media-body" dir="auto">🔥<a href="/search?q=x">#ポケカ</a> 買取情報<br>ハドウシーカー 6,200円</div><div class="attachments"><div class="attachment image"><a class="still-image" href="https://pbs.twimg.com/media/HTML1.jpg?name=orig" target="_blank"><img src="https://pbs.twimg.com/media/HTML1.jpg?name=small&amp;format=webp"></a></div></div><div class="quote quote-big"><a class="still-image" href="https://pbs.twimg.com/media/QUOTE.jpg?name=orig"></a></div></div></div>
+<div class="timeline-item author-other" data-username="other"><a class="tweet-link" href="/other/status/999#m"></a><div class="tweet-content media-body" dir="auto">別垢の投稿</div></div>
+</div>"""
+    html_posts = jx.parse_teapawt_html(html_fixture, "testshop")
+    check("teapawt HTMLパース 1件（別data-username除外）", len(html_posts) == 1, str(html_posts))
+    hp = html_posts[0]
+    check("teapawt HTML 本文・日時・URL", "#ポケカ 買取情報" in hp["text"] and "ハドウシーカー 6,200円" in hp["text"]
+          and hp["time"] == "2026-12-23T11:30:00+00:00" and hp["url"] == "https://x.com/testshop/status/555",
+          (hp["text"], hp["time"], hp["url"]))
+    check("teapawt HTML 添付画像のみ採用（引用画像は除外）", hp["media"] == ["https://pbs.twimg.com/media/HTML1.jpg?name=orig"],
+          str(hp["media"]))
+    check("teapawt HTML ボットチェックページはValueError",
+          raises_value_error(jx.parse_teapawt_html, "<html><title>verifying you are human</title></html>", "testshop"))
+
+    now_t = cs.parse_now("2026-12-24T08:00:00+09:00")
+    cutoff_t = now_t - timedelta(hours=48)
+    fresh_post = {"text": "fresh", "time": "2026-12-23T02:00:00+00:00", "url": "https://x.com/testshop/status/1",
+                  "author": "testshop", "media": []}
+    fresh_post2 = dict(fresh_post, time="2026-12-23T03:00:00+00:00", url="https://x.com/testshop/status/3")
+    stale_post = {"text": "old", "time": "2026-12-01T02:00:00+00:00", "url": "https://x.com/testshop/status/2",
+                  "author": "testshop", "media": []}
+    calls = []
+
+    def fake_rss(host, handle):
+        calls.append((host, "rss"))
+        if host == "bad":
+            raise ValueError("not_rss")
+        if host == "stale":
+            return [stale_post]
+        if host == "down":
+            raise RuntimeError("HTTP 503")
+        return [fresh_post]
+
+    def fake_html(host, handle):
+        calls.append((host, "html"))
+        return [fresh_post2]
+
+    orig_rss_fn, orig_html_fn = jx.fetch_via_mirror_rss, jx.fetch_via_mirror_html
+    try:
+        jx.fetch_via_mirror_rss, jx.fetch_via_mirror_html = fake_rss, fake_html
+        p_m, r_m = jx.fetch_via_mirrors("testshop", 20, cutoff_t, now_t,
+                                        sources=[("bad", "rss"), ("down", "rss"), ("good", "rss")])
+        check("mirror fallback 空/失敗→次のミラーで成功", r_m == "good:rss" and p_m[0]["url"].endswith("/1")
+              and calls == [("bad", "rss"), ("down", "rss"), ("good", "rss")], (r_m, calls))
+        calls.clear()
+        p_s, r_s = jx.fetch_via_mirrors("testshop", 20, cutoff_t, now_t,
+                                        sources=[("stale", "rss"), ("good", "rss")])
+        check("mirror fallback 古いだけのキャッシュ→次ミラーへ", r_s == "good:rss" and p_s[0]["url"].endswith("/1"),
+              (r_s, [p["url"] for p in p_s]))
+        calls.clear()
+        p_h, r_h = jx.fetch_via_mirrors("testshop", 20, cutoff_t, now_t,
+                                        sources=[("bad", "rss"), ("stale", "rss"), ("htmlhost", "html")])
+        check("mirror fallback HTMLルート（time窓内）", r_h == "htmlhost:html" and p_h[0]["url"].endswith("/3"),
+              (r_h, calls))
+        raised_m = False
+        try:
+            jx.fetch_via_mirrors("testshop", 20, cutoff_t, now_t, sources=[("bad", "rss"), ("down", "rss")])
+        except RuntimeError as e:
+            raised_m = "bad:rss" in str(e) and "down:rss" in str(e)
+        check("mirror 全滅はRuntimeError（0件成功と誤認しない）", raised_m)
+        p_o, r_o = jx.fetch_via_mirrors("testshop", 20, cutoff_t, now_t, sources=[("stale", "rss")])
+        check("mirror 期限内0件でも取得自体は成功（staleを返す）", r_o == "stale:rss" and len(p_o) == 1, r_o)
+    finally:
+        jx.fetch_via_mirror_rss, jx.fetch_via_mirror_html = orig_rss_fn, orig_html_fn
+
+    # make_fetcher の優先順と per-handle フォールバック
+    orig_which = jx.shutil.which
+    orig_xs, orig_api, orig_mir, orig_syn = (jx.fetch_via_xsearch, jx.fetch_via_api,
+                                             jx.fetch_via_mirrors, jx.fetch_via_syndication)
+    had_token = os.environ.pop("X_BEARER_TOKEN", None)
+    try:
+        jx.shutil.which = lambda name: None
+        jx.fetch_via_mirrors = lambda h, lim, cut, nw, sources=None: ([fresh_post], "m.example:rss")
+        jx.fetch_via_syndication = lambda h, lim, nw: []
+        mth, fet = jx.make_fetcher(now_t, 48, 20)
+        ps = fet("testshop")
+        check("make_fetcher: xsearch/token無しはmirror優先", mth == "mirror" and len(ps) == 1
+              and fet.route_used.get("testshop") == "mirror:m.example:rss", (mth, getattr(fet, "route_used", None)))
+
+        jx.shutil.which = lambda name: ("/fake/xsearch" if name == "xsearch" else None)
+        jx.fetch_via_xsearch = lambda h, lim, b: [fresh_post]
+        mth_x, fet_x = jx.make_fetcher(now_t, 48, 20)
+        ps_x = fet_x("testshop")
+        check("make_fetcher: xsearch成功は最優先", mth_x == "xsearch" and fet_x.route_used.get("testshop") == "xsearch",
+              (mth_x, getattr(fet_x, "route_used", None)))
+
+        def fail_xs(h, lim, b):
+            raise RuntimeError("xsearch quota")
+        jx.fetch_via_xsearch = fail_xs
+        mth_f, fet_f = jx.make_fetcher(now_t, 48, 20)
+        ps_f = fet_f("testshop")
+        check("make_fetcher: xsearch失敗→mirrorへフォールバック", len(ps_f) == 1
+              and fet_f.route_used.get("testshop", "").startswith("mirror:"), getattr(fet_f, "route_used", None))
+
+        jx.shutil.which = lambda name: None
+        os.environ["X_BEARER_TOKEN"] = "dummy-token"
+        api_called = []
+        jx.fetch_via_api = lambda h, lim, tk, nw: (api_called.append(h) or [fresh_post])
+        jx.fetch_via_mirrors = lambda *a, **k: (api_called.append("mirror") or ([fresh_post], "x"))
+        mth_t, fet_t = jx.make_fetcher(now_t, 48, 20)
+        ps_t = fet_t("testshop")
+        check("make_fetcher: token有りはx_api_v2優先（mirrorを呼ばない）", mth_t == "x_api_v2" and len(ps_t) == 1
+              and fet_t.route_used.get("testshop") == "x_api_v2" and api_called == ["testshop"], api_called)
+        os.environ.pop("X_BEARER_TOKEN", None)
+
+        jx.shutil.which = lambda name: ("/fake/xsearch" if name == "xsearch" else None)
+        jx.fetch_via_xsearch = lambda h, lim, b: []
+
+        def all_down(*a, **k):
+            raise RuntimeError("all mirrors failed")
+        jx.fetch_via_mirrors = all_down
+        jx.fetch_via_syndication = lambda h, lim, nw: []
+        mth_e, fet_e = jx.make_fetcher(now_t, 48, 20)
+        raised_e = False
+        try:
+            fet_e("testshop")
+        except RuntimeError as e:
+            raised_e = "xsearch" in str(e) and "mirror" in str(e) and "syndication" in str(e)
+        check("make_fetcher: 全ルート失敗はRuntimeError（順に試して全部記録）", raised_e)
+    finally:
+        jx.shutil.which = orig_which
+        jx.fetch_via_xsearch, jx.fetch_via_api, jx.fetch_via_mirrors, jx.fetch_via_syndication = (orig_xs, orig_api, orig_mir, orig_syn)
+        if had_token is not None:
+            os.environ["X_BEARER_TOKEN"] = had_token
+        else:
+            os.environ.pop("X_BEARER_TOKEN", None)
 
     print(f"\nRESULT: {passed} passed, {failed} failed")
     sys.exit(1 if failed else 0)
