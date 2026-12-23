@@ -47,11 +47,10 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  const scoped=[1,2,3,4,5,6,7,8,11,12,13,14,16,18,19,21,42,43,44,45,46,47,48,49,53,56,57].includes(page)
  const f7DefaultScope=[42,44,46,47,48,56,57].includes(page)
  if(archiveRequested&&!u.has('hmethod'))u.set('hmethod',u.get('method')||(f7DefaultScope?'':'bring'))
- if(scoped&&!f7DefaultScope){
-   const nonLocalSingle=page===2&&['one_piece','yu_gi_oh'].includes(u.get('t')||'')
-   if(!u.has('region'))u.set('region',nonLocalSingle||u.get('method')==='mail'?'':'愛知')
-   if(!u.has('method'))u.set('method',nonLocalSingle?'':'bring')
-   if(page===2&&!u.has('cap')&&!u.get('q')&&!nonLocalSingle)u.set('cap','1000')
+ if(scoped){
+   if(!u.has('region'))u.set('region',u.get('method')==='mail'?'':'愛知')
+   if(!f7DefaultScope&&!u.has('method'))u.set('method','bring')
+   if(page===2&&!u.has('cap')&&!u.get('q'))u.set('cap','1000')
  }
  const get=k=>archiveRequested&&k==='method'?u.get('hmethod')||'':k==='shop'&&u.has('shopName')?String(SHOPS.findIndex(s=>s[0]===u.get('shopName'))):u.get(k)||'', title=get('t'), query=get('q'), product=get('id')
  const types={box:'BOX',carton:'カートン',pack:'バラパック',single:'シングル',psa:'PSA',ars:'ARS'}
@@ -529,8 +528,14 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
    if(!pick)return note('商品未照合')
    return profitDetail()
  }
+ const shrinkOf=o=>{const c=String(meta36(o)?.condition||'').normalize('NFKC');if(/シュリンク\s*(有|付|あり)|シュリ有/.test(c))return 'with';if(/シュリンク\s*(無|な?し)|シュリ無/.test(c))return 'without';return ''}
+ const shrinkFilter=()=>{const v=page===42||page===43?get('shrink'):'';return v==='with'||v==='without'?v:''}
  function offers(p,override={}){
-   return R3Prices.offers(p,{shop:get('shop'),area:get('region'),method:get('method'),...override})
+   const x=R3Prices.offers(p,{shop:get('shop'),area:get('region'),method:get('method'),...override})
+   const sh=shrinkFilter()
+   if(!sh)return x
+   const ok=o=>shrinkOf(o)===sh
+   return {all:x.all.filter(ok),valid:x.valid.filter(ok),refs:x.refs.filter(ok),other:x.other.filter(v=>ok(v.o))}
  }
  const shopLabel=o=>h(SHOPS[o[0]][0])+'・'+h(area(o))+'／'+(['店頭','郵送','店頭・郵送'][o[1]]||'方法未確認')
  function atLabel(o){
@@ -1229,7 +1234,7 @@ const dico={
   refresh:dsvgIco('M20 11a8 8 0 0 0-14.9-4M4 4v4h4M4 13a8 8 0 0 0 14.9 4M20 20v-4h-4',12)
 }
 const dsec=(title,en)=>`<div class="dsec"><h2>${title}</h2><span>${h(en)}</span></div>`
-const dscopeLabel=()=>{const r=get('region'),m=get('method'),mt=m==='mail'?'郵送':m==='unknown'?'方法未確認':m==='bring'?'店頭':'';const parts=[r==='未確認'?'郵送・全国':r||'全国',mt].filter(Boolean);return (r||mt)?`<small>（${h(parts.join('・'))}）</small>`:''}
+const dscopeLabel=()=>{const r=get('region'),m=get('method'),mt=m==='mail'?'郵送':m==='unknown'?'方法未確認':m==='bring'?'店頭':'',sh=shrinkFilter();const parts=[r==='未確認'?'郵送・全国':r||'全国',mt,sh?({with:'シュリ有のみ',without:'シュリ無のみ'}[sh]):''].filter(Boolean);return (r||mt||sh)?`<small>（${h(parts.join('・'))}）</small>`:''}
 const dfoot=(href,label)=>`<div class="dfoot"><button type="button" id="back" class="dbackBtn">‹ 戻る</button>${href?`<a class="dcta" href="${h(href)}">${h(label)}</a>`:''}</div>`+dspFoot()
 const dspFoot=()=>`<div class="spFoot">${historyEntrance()}<div id="syncInfo" role="status">${h(scopeInfo())}</div></div>`
 function detailStats(p,x){
@@ -1630,7 +1635,8 @@ function detail(){
  }
 
  function scopeInfo(){
-   return (scoped&&![1,16,18,19,21].includes(page)?(get('region')||'全国')+' ／ '+({bring:'店頭',mail:'郵送',unknown:'方法未確認'}[get('method')]||'全方法')+'　':'')+R3Prices.info()
+   const sh=shrinkFilter()
+   return (scoped&&![1,16,18,19,21].includes(page)?(get('region')||'全国')+' ／ '+({bring:'店頭',mail:'郵送',unknown:'方法未確認'}[get('method')]||'全方法')+(sh?' ／ '+({with:'シュリ有のみ',without:'シュリ無のみ'}[sh]):'')+'　':'')+R3Prices.info()
  }
  function ltEnhanceSearch(html){
   return String(html).replace(/<input\b[^>]*\btype="search"[^>]*>/g,tag=>/enterkeyhint=/.test(tag)?tag:tag.replace(/>$/,' enterkeyhint="search" inputmode="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">'))
@@ -5595,7 +5601,8 @@ function f7SortList(data,pg){
 }
 function f7Dest(p){
   const target=p.masterOnly?14:page===7?8:page===3?4:['psa','ars'].includes(p.y)?45:['single'].includes(kind(p))?2:43
-  return route(target,{id:p.id},true)
+  const keepMethod=(target===43||target===45)&&!u.has('method')?{method:''}:{}
+  return route(target,{id:p.id,...keepMethod},true)
 }
 function f7Foot(){
   return `<div class="spFoot">${historyEntrance()}<div id="syncInfo" role="status">${h(scopeInfo())}</div></div>`
@@ -5616,7 +5623,8 @@ function f7MarketCard(x,pg){
     if(!p.priorityImage&&!box36(p)?.image)tags=`<span class="f7TagDashed">素体画像（CARD DATABASE共通）</span>`
     if(!valid.length&&refs.length)tags+=`<span class="f7TagDashed ref">参考価格</span>`
   }else{
-    badge=f7CondLabel(p)
+    const sh=pg===42?shrinkFilter():''
+    badge=sh?({with:'シュリンク付き',without:'シュリンクなし'}[sh]):f7CondLabel(p)
   }
   const sub=graded
     ?[p.c,p.s||setOf(p)].filter(Boolean).join('／')||TITLES[p.t]||''
@@ -5662,7 +5670,9 @@ function f7Market(n){
       `<div class="f7SelRow">${f7Sel('region','地域：全国',regionPairs)}${chips('method',{'':'店頭＋郵送',bring:'店頭のみ',mail:'郵送のみ',unknown:'方法未確認'})}</div>`+
       chips('sort',sorts)
   }else{
-    filters+=`<div class="f7SelRow">${f7Sel('set','収録弾：すべて',setPairs)}${f7Sel('region','地域：全国',regionPairs)}</div>`+
+    filters+=`<div class="f7FilterLabel">シュリ有／無 <small>（選んだ状態のオファーのみで価格・店舗を集計）</small></div>`+
+      chips('shrink',{'':'すべて',with:'シュリ有',without:'シュリ無'})+
+      `<div class="f7SelRow">${f7Sel('set','収録弾：すべて',setPairs)}${f7Sel('region','地域：全国',regionPairs)}</div>`+
       `<div class="f7FilterLabel">商品種別</div>`+chips('type',{'':'すべて',box:'BOX',carton:'カートン',pack:'バラパック'})+
       `<div class="f7FilterLabel">商品状態 <small>（状態未確認は初期表示から除外）</small></div>`+
       chips('cond',{'':'すべて',shrink:'シュリンク付き',noshrink:'シュリンクなし',tape:'テープ付き',open:'開封済'})+
