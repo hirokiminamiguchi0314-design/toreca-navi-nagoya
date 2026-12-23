@@ -864,12 +864,17 @@ _YGO_RAR_ALIAS = {
     "スーパー": "sr", "sr": "sr", "スーパーレア": "sr",
     "レア": "r", "r": "r",
     "ノーマル": "n", "n": "n",
-    "レリーフ": "ul", "ul": "ul", "アルティメット": "ul",
+    "ノーマルレア": "nr", "nr": "nr",
+    "レリーフ": "ul", "ul": "ul", "アルティメット": "ul", "アルティメットレア": "ul",
     "ul(アルティメットレア)": "ul", "アルティメット(ul)": "ul",
-    "グランドマスター": "gmr", "gmr": "gmr",
+    "グランドマスター": "gmr", "gmr": "gmr", "グランドマスターレア": "gmr",
     "クォーターセンチュリーシークレット": "qcse", "qcse": "qcse",
+    "クォーターセンチュリーシークレットレア": "qcse",
     "プリズマティックシークレット": "pse", "pse": "pse",
     "プリズマティックシークレットレア": "pse", "プリズマティック": "pse",
+    "コレクターズレア": "cr", "コレクターズ": "cr", "cr": "cr",
+    "ホログラフィック": "hr", "ホログラフィックレア": "hr", "hr": "hr",
+    "エクストラシークレット": "exse", "エクストラシークレットレア": "exse", "exse": "exse",
     "20thシークレット": "20thse", "20thse": "20thse", "20thシークレットレア": "20thse",
     "ofプリズマティックシークレット": "of-pse", "ofプリズマティック": "of-pse",
     "ofシークレット": "of-sec", "シークレットof": "of-sec",
@@ -883,6 +888,64 @@ def _ygo_rar_key(s):
     if not k:
         return ""
     return _YGO_RAR_ALIAS.get(k, k)
+
+
+# v41 略号（SE/UR/SR/R/N/PSE/QCSE/UL/CR/GMR/P/NR/EXSE/HR/UR-BLUE）と日本語表記の対応。
+# (v41略号, オーバーフレーム区分 or None)。v41 に無い旧レア（10th/20th/ゴールド等）は変換しない。
+_YGO_JP_TO_V41 = {
+    "シークレット": ("SE", None), "シークレットレア": ("SE", None),
+    "ウルトラ": ("UR", None), "ウルトラレア": ("UR", None),
+    "スーパー": ("SR", None), "スーパーレア": ("SR", None),
+    "レア": ("R", None), "ノーマル": ("N", None), "ノーマルレア": ("NR", None),
+    "レリーフ": ("UL", None), "アルティメット": ("UL", None), "アルティメットレア": ("UL", None),
+    "プリズマティック": ("PSE", None), "プリズマティックシークレット": ("PSE", None),
+    "プリズマティックシークレットレア": ("PSE", None),
+    "クォーターセンチュリーシークレット": ("QCSE", None),
+    "クォーターセンチュリーシークレットレア": ("QCSE", None),
+    "コレクターズ": ("CR", None), "コレクターズレア": ("CR", None),
+    "グランドマスター": ("GMR", None), "グランドマスターレア": ("GMR", None),
+    "ホログラフィック": ("HR", None), "ホログラフィックレア": ("HR", None),
+    "エクストラシークレット": ("EXSE", None),
+    "20thシークレット": ("20thSE", None),
+}
+_YGO_V41_RARITY_CODES = {"SE", "UR", "SR", "R", "N", "PSE", "QCSE", "UL", "CR", "GMR", "P", "NR",
+                         "EXSE", "HR", "UR-BLUE"}
+_YGO_LEGACY_KEY_TO_CODE = {"sec": "SE", "ur": "UR", "sr": "SR", "r": "R", "n": "N", "ul": "UL",
+                           "pse": "PSE", "qcse": "QCSE", "gmr": "GMR", "cr": "CR", "hr": "HR",
+                           "exse": "EXSE", "nr": "NR", "p": "P", "20thse": "20thSE"}
+
+
+def _ygo_rar_info(r):
+    """遊戯王のレアリティ表記（v41略号 / 店舗の日本語 / 既存市場の表記）→ (v41略号, 'OF' or None)。未知は (None, None)。"""
+    x = re.sub(r"\s+", "", cs.N(r or "")).replace("・", "")
+    if not x:
+        return None, None
+    up = x.upper()
+    if up in _YGO_V41_RARITY_CODES:
+        return up, None
+    if "オーバーフレーム" in x or re.search(r"OF", up):
+        for c in ("QCSE", "PSE", "SE", "UR", "UL", "CR", "GMR", "SR", "R", "N"):
+            if c in up:
+                return c, "OF"
+    for k, v in _YGO_JP_TO_V41.items():
+        if (x == k or up == k.upper()) and v[1] is None:
+            return v[0], None
+    k = _ygo_rar_key(r)
+    if k in _YGO_LEGACY_KEY_TO_CODE:
+        return _YGO_LEGACY_KEY_TO_CODE[k], None
+    if k == "of-sec":
+        return "SE", "OF"
+    if k == "of-pse":
+        return "PSE", "OF"
+    if k == "of-ur":
+        return "UR", "OF"
+    return None, None
+
+
+def _ygo_plain_cond(cond):
+    """v41 の cond が通常版（オーバーフレーム等の特殊版でない）かを判定する。"""
+    c = cs.N(cond or "")
+    return c == "" or c.startswith("通常") or c in ("状態未記載", "状態指定なし")
 
 
 def _ext_single_index(master):
@@ -913,30 +976,103 @@ def _op_ext_variant_ok(master, code, vc):
     return False
 
 
-def _resolve_single_ygo(master, name, rar, code):
-    """おたちゅう 遊戯王: 型番+カード名+レアリティが市場既存商品に一意一致するときだけ確定。
-    レアリティ不一致・空欄レアリティ・公式拡張で同レアが複数版ある型番は保留（None）。"""
+def _resolve_ygo_single_diag(master, name, rar, code, title="yu_gi_oh"):
+    """遊戯王シングル突合（v41略号・variant対応）: (product or None, reason)。
+
+    型番+カード名+レアリティ（v41略号と日本語表記は同一意味に正規化）に加えて、
+    cond/variant の「オーバーフレーム」「MANGA-STYLE」等の版区分を区別する。
+    候補が1件に確定できないとき・レアリティが対応表に無いときは推測せず保留（None）。
+    後方互換: v41 に無い旧レアや既存市場商品は現行キー（完全一致）へフォールバックする。
+    """
     cd = cs.code_norm(code)
-    cands = [p for p in (master.s_by_code.get(cd) or [])
-             if p.get("t") == "yu_gi_oh" and p.get("y") == "single" and p["id"] in master.by_id]
-    if not cands:
-        return None
     nm = cs.N(name)
-    pool = [p for p in cands if cs.compact(p["n"]) == cs.compact(nm)]
-    if not pool:
-        pool = [p for p in cands if cs.sq(p["n"]) == cs.sq(nm)]
-    if not pool:
-        return None
-    ck = _ygo_rar_key(rar)
-    if not ck:
-        return None
-    mp = [p for p in pool if p.get("r") and _ygo_rar_key(p.get("r")) == ck]
-    if len(mp) != 1:
-        return None
-    ext = _ext_single_index(master).get(("yu_gi_oh", cd), [])
-    if sum(1 for q in ext if _ygo_rar_key(q.get("r")) == ck) > 1:
-        return None
-    return mp[0]
+    # 1) そのままの型番・名前（既存 _YAC1 商品など）と、アンダースコア除去／MANGA-STYLE 括弧注記の別名
+    trials = [(cd, nm)]
+    m = re.match(r"^(.*?)\s*[（(]\s*MANGA-STYLE\s*[）)]\s*[［\[]?型番無し[］\]]?\s*(カラー|モノクロ)\s*$", nm)
+    variant_hint = ("MANGA-STYLE" + m.group(2) + "版") if m else None
+    trials.append((cd.lstrip("_"), m.group(1).strip() if m else nm))
+
+    for tcd, tnm in trials:
+        cands = [p for p in (master.s_by_code.get(tcd) or [])
+                 if p.get("t") == title and p.get("y") == "single" and p["id"] in master.by_id]
+        if not cands:
+            continue
+        pool = [p for p in cands if cs.compact(p["n"]) == cs.compact(tnm)]
+        if not pool:
+            pool = [p for p in cands if cs.sq(p["n"]) == cs.sq(tnm)]
+        if not pool:
+            continue
+        code_r, var_req = _ygo_rar_info(rar)
+        if code_r is None:
+            # 未対応のレアリティ表記は現行キー（完全一致）でフォールバック
+            ck = _ygo_rar_key(rar)
+            mp = [p for p in pool if p.get("r") and _ygo_rar_key(p.get("r")) == ck]
+            if len(mp) == 1:
+                return mp[0], "ok_legacy"
+            if len(mp) > 1:
+                return None, "rarity_multi_legacy"
+            return None, "rarity_unmapped"
+        targets = []
+        for p in pool:
+            pc, pof = _ygo_rar_info(p.get("r"))
+            if pc != code_r:
+                continue
+            if "オーバーフレーム" in (p.get("cond") or p.get("variant") or ""):
+                pof = "OF"
+            if var_req == "OF" or pof == "OF":
+                if var_req == "OF" and pof == "OF":
+                    targets.append(p)
+            elif variant_hint:
+                if variant_hint in (p.get("cond") or ""):
+                    targets.append(p)
+            else:
+                targets.append(p)
+        if len(targets) > 1 and variant_hint is None and var_req is None:
+            plain = [p for p in targets if _ygo_plain_cond(p.get("cond"))]
+            if plain:
+                targets = plain
+        if len(targets) == 1:
+            return targets[0], "ok"
+        if len(targets) > 1:
+            return None, "rarity_multi_v41"
+    # 2) フォールバック: 現行キー（完全一致の意味キー）
+    cands = [p for p in (master.s_by_code.get(cd) or [])
+             if p.get("t") == title and p.get("y") == "single" and p["id"] in master.by_id]
+    pool = [p for p in cands if cs.compact(p["n"]) == cs.compact(nm) or cs.sq(p["n"]) == cs.sq(nm)]
+    if pool:
+        ck = _ygo_rar_key(rar)
+        if not ck:
+            return None, "empty_rarity"
+        code_f, var_f = _ygo_rar_info(rar)
+        want_of = (var_f == "OF")
+
+        def _variant_ok(p):
+            """フォールバックでも版の誤爆を防ぐ: 通常表記→OF版/OF表記→通常版 は採用しない。
+            GMR は v41 に通常版が存在せず、シリアルNo.付き/OF系が同じ意味のため除外対象。"""
+            if code_f == "GMR":
+                return True
+            cond = p.get("cond") or ""
+            is_of = ("オーバーフレーム" in cond) or ("オーバーフレーム" in (p.get("variant") or ""))
+            return is_of == want_of
+
+        mp = [p for p in pool if p.get("r") and _ygo_rar_key(p.get("r")) == ck and _variant_ok(p)]
+        if len(mp) == 1:
+            ext = _ext_single_index(master).get((title, cd), [])
+            if sum(1 for q in ext if _ygo_rar_key(q.get("r")) == ck) > 1:
+                return None, "ext_dup_guard"
+            return mp[0], "ok_legacy"
+        if len(mp) > 1:
+            return None, "rarity_multi_legacy"
+        return None, "rarity_no_match_v41"
+    if not cands:
+        return None, "no_code_cands"
+    return None, "no_name_match"
+
+
+def _resolve_single_ygo(master, name, rar, code):
+    """おたちゅう 遊戯王: 型番+カード名+レアリティ+版区分が一意一致するときだけ確定（曖昧は保留）。"""
+    p, _why = _resolve_ygo_single_diag(master, name, rar, code)
+    return p
 
 
 OTACHU_PAGES_SINGLE = [
@@ -1500,30 +1636,13 @@ def _resolve_cardrush_onepiece(master, x, multi=False):
 
 
 def _resolve_cardrush_yugioh(master, x):
-    """カードラッシュ 遊戯王: 型番+カード名+レアリティ（同一意味に正規化）が一意一致するときだけ確定。"""
+    """カードラッシュ 遊戯王: 型番+カード名+レアリティ+版区分が一意一致するときだけ確定（曖昧は保留）。"""
     cd = cs.code_norm(str(x.get("model_number") or "").strip())
     if not cd:
         return None
-    ck = _ygo_rar_key(str(x.get("rarity") or ""))
-    if not ck:
-        return None
-    cands = [p for p in (master.s_by_code.get(cd) or [])
-             if p.get("t") == "yu_gi_oh" and p.get("y") == "single" and p["id"] in master.by_id]
-    if not cands:
-        return None
-    nm = str(x.get("name") or "")
-    pool = [p for p in cands if cs.compact(p["n"]) == cs.compact(nm)]
-    if not pool:
-        pool = [p for p in cands if cs.sq(p["n"]) == cs.sq(nm)]
-    if not pool:
-        return None
-    mp = [p for p in pool if p.get("r") and _ygo_rar_key(p.get("r")) == ck]
-    if len(mp) != 1:
-        return None
-    ext = _ext_single_index(master).get(("yu_gi_oh", cd), [])
-    if sum(1 for q in ext if _ygo_rar_key(q.get("r")) == ck) > 1:
-        return None
-    return mp[0]
+    p, _why = _resolve_ygo_single_diag(master, str(x.get("name") or ""),
+                                       str(x.get("rarity") or ""), cd)
+    return p
 
 
 def _parse_cardrush_items(master, items, title, label, url, now, checked):

@@ -330,21 +330,27 @@ def main():
           ("product_8d3dacc5db6976547fb3", 30, "シークレット") in got_y1, str(got_y1))
     check("otachu-ygo 2行", len(ry1) == 2, str(len(ry1)))
 
-    # 19) おたちゅう 遊戯王: 別レア・空欄レア枠・公式複数版・型番なし・名前不一致は突合しない
+    # 19) おたちゅう 遊戯王: v41取り込み後も別レア・曖昧複数版・型番なし・名前不一致は突合しない
     ry2, _ = otachu_ygo_rows(m, otachu_html(
         ("最新弾", OTACHU_YGO_HDR, [
-            ["QCCU-JP147", "シークレット", "幻影騎士団ティアースケイル", "¥350", "12/17"],  # masterはQCSEのみ
-            ["LOCH-JP003", "ウルトラ", "黒魔導のカーテン", "¥1000", "12/17"],  # 公式URが2版→保留
+            ["QCCU-JP147", "グランドマスター", "幻影騎士団ティアースケイル", "¥350", "12/17"],  # v41はUR/SEのみ・既存はQCSE→別レア
+            ["IMPH-JP034", "レリーフ", "白鴉の森の女主人ディアベルゼ", "¥1000", "12/17"],  # UL表記の既存が2件→曖昧保留
             ["–", "シークレット", "黒魔導のカーテン", "¥999", "12/17"],  # 型番プレースホルダ
             ["CH03-JP027", "ウルトラ", "別のカード名", "¥100", "12/17"],  # カード名不一致
         ])))
-    check("otachu-ygo 別レア/複数版/型番なし/名前不一致は突合しない", len(ry2) == 0,
+    check("otachu-ygo 別レア/曖昧複数版/型番なし/名前不一致は突合しない", len(ry2) == 0,
           str([(r["product"], r["rarity"]) for r in ry2]))
 
     # 20) 遊戯王レアリティ表記の正規化（同一意味のみ統合・パラレル等は別扱い）
     check("ygo rar レリーフ=UL", ex._ygo_rar_key("レリーフ") == ex._ygo_rar_key("UL") == "ul")
     check("ygo rar シークレット=SE", ex._ygo_rar_key("シークレット") == ex._ygo_rar_key("SE") == "sec")
     check("ygo rar ウルトラパラレル≠ウルトラ", ex._ygo_rar_key("ウルトラパラレル") != ex._ygo_rar_key("ウルトラ"))
+    check("ygo rar_info コレクターズレア=CR", ex._ygo_rar_info("コレクターズレア") == ("CR", None))
+    check("ygo rar_info ノーマルレア=NR", ex._ygo_rar_info("ノーマルレア") == ("NR", None))
+    check("ygo rar_info ホログラフィック=HR", ex._ygo_rar_info("ホログラフィック") == ("HR", None))
+    check("ygo rar_info エクストラシークレット=EXSE", ex._ygo_rar_info("エクストラシークレット") == ("EXSE", None))
+    check("ygo rar_info OFシークレット=SE+OF", ex._ygo_rar_info("OFシークレット") == ("SE", "OF"))
+    check("ygo rar_info ウルトラパラレルは未対応", ex._ygo_rar_info("ウルトラパラレル") == (None, None))
 
     # 21) カードラッシュ ワンピース: 版区分（通常/パラレル/SP）で一意確定・別版/曖昧は保留
     ry4 = cardrush_rows(m, [
@@ -375,17 +381,48 @@ def main():
         cr_item(id=301, name="ブラックマジシャン", rarity="クォーターセンチュリーシークレット",
                 model_number="QCCU-JP001", amount=11000),
         cr_item(id=302, name="黒魔導のカーテン", rarity="グランドマスター", model_number="LOCH-JP003", amount=2500000),
-        cr_item(id=303, name="幻影騎士団ティアースケイル", rarity="シークレット",
-                model_number="QCCU-JP147", amount=350),  # masterはQCSEのみ→保留
-        cr_item(id=304, name="黒魔導のカーテン", rarity="ウルトラ", model_number="LOCH-JP003", amount=1000),  # 公式UR2版→保留
+        cr_item(id=303, name="幻影騎士団ティアースケイル", rarity="グランドマスター",
+                model_number="QCCU-JP147", amount=350),  # v41はUR/SEのみ→別レア→保留
+        cr_item(id=304, name="白鴉の森の女主人ディアベルゼ", rarity="レリーフ",
+                model_number="IMPH-JP034", amount=1000),  # UL表記の既存が2件→曖昧保留
         cr_item(id=305, name="ブラックマジシャン", rarity="クォーターセンチュリーシークレット",
                 model_number="QCCU-JP001", amount=9999, display_category="ラッシュデュエル"),  # 対象外
     ], "yu_gi_oh")
     got5 = {(r["product"], r["price"]) for r in ry5}
     check("cardrush YGO QCSE確定", ("product_e92cbd935b2d8d7a8f11", 11000) in got5, str(got5))
     check("cardrush YGO グランドマスター=GMR 確定", ("product_410f2fc940634231d5f0", 2500000) in got5, str(got5))
-    check("cardrush YGO 別レア/複数版/ラッシュデュエルは採用しない 行数2", len(ry5) == 2,
+    check("cardrush YGO 別レア/曖昧複数版/ラッシュデュエルは採用しない 行数2", len(ry5) == 2,
           str([(r["product"], r["price"]) for r in ry5]))
+
+    # 22b) 遊戯王 v41 取り込み後: CR/OF版/variant区別・曖昧保留
+    ry7 = cardrush_rows(m, [
+        cr_item(id=501, name="ガーディアン・スライム", rarity="コレクターズレア", model_number="LOCH-JP039", amount=1200),
+        cr_item(id=502, name="ブルーアイズ・トゥーン・ドラゴン", rarity="OFシークレット", model_number="RV01-JP008", amount=3000),
+        cr_item(id=503, name="ブルーアイズ・トゥーン・ドラゴン", rarity="シークレット", model_number="RV01-JP008", amount=999),  # 通常SEは無い→OF版へ誤爆させない
+        cr_item(id=504, name="黒魔導のカーテン", rarity="OFウルトラ", model_number="LOCH-JP003", amount=2000),
+        cr_item(id=505, name="黒魔導のカーテン", rarity="ウルトラ", model_number="LOCH-JP003", amount=1500),
+        cr_item(id=506, name="伝説の白き龍", rarity="エクストラシークレット", model_number="EP13-JP051", amount=10000),  # 既存EXSE重複2件→保留
+    ], "yu_gi_oh")
+    got7 = {(r["product"], r["price"]) for r in ry7}
+    check("v41 CR コレクターズレア確定", ("yugioh:LOCH:039:cr", 1200) in got7, str(got7))
+    check("v41 OFシークレット→OF版", ("yugioh:RV01:008:se-of", 3000) in got7, str(got7))
+    check("v41 通常シークレット→OF版へ誤爆しない", all(pr != 999 for _, pr in got7) and
+          ("yugioh:RV01:008:se-of", 3000) in got7, str(got7))
+    check("v41 通常ウルトラ→通常UR(既存商品)", ("product_7a16f96352f9c3758592", 1500) in got7, str(got7))
+    check("v41 OFウルトラ→既存OFウルトラ", ("product_a48745437b971e7d094b", 2000) in got7, str(got7))
+    check("v41 重複EXSEは曖昧保留", all(pr != 10000 for _, pr in got7), str(got7))
+    check("v41 CR/OF/variant テスト行数4", len(ry7) == 4, str([(r["product"], r["price"]) for r in ry7]))
+
+    # 22c) おたちゅう 遊戯王 v41: CR と OF版（v41新規商品）
+    ry8, _ = otachu_ygo_rows(m, otachu_html(
+        ("最新弾", OTACHU_YGO_HDR, [
+            ["LOCH-JP039", "コレクターズレア", "ガーディアン・スライム", "¥1200", "12/17"],
+            ["RV01-JP008", "OFシークレット", "ブルーアイズ・トゥーン・ドラゴン", "¥3000", "12/17"],
+        ])))
+    got8 = {(r["product"], r["price"]) for r in ry8}
+    check("otachu v41 CR 確定", ("yugioh:LOCH:039:cr", 1200) in got8, str(got8))
+    check("otachu v41 OFシークレット→OF版", ("yugioh:RV01:008:se-of", 3000) in got8, str(got8))
+    check("otachu v41 テスト行数2", len(ry8) == 2, str([(r["product"], r["price"]) for r in ry8]))
 
     # 23) BIGWEB API ワンピース: fname版区分・通常・commentの店頭注記耐性・コミパラ/曖昧は保留
     ry6 = bigweb_rows(m, [
@@ -407,7 +444,7 @@ def main():
     check("BIGWEB comment店頭注記付きでも確定", ("product_3378b76c18d619d89af3", 1050, "BIGWEB") in got6, str(got6))
     check("BIGWEB 曖昧/コミパラは保留 行数3", len(ry6) == 3, str([(r["product"], r["price"]) for r in ry6]))
 
-    bad_new = [m.validate_row(r) for r in ry1 + ry2 + ry4 + ry5 + ry6 + r12 + r13 + r14 + r16 + r17 + r19
+    bad_new = [m.validate_row(r) for r in ry1 + ry2 + ry4 + ry5 + ry6 + ry7 + ry8 + r12 + r13 + r14 + r16 + r17 + r19
                if not m.validate_row(r)[0]]
     check("新ソース行も validate_row 全行通過", not bad_new, str(bad_new[:3]))
 

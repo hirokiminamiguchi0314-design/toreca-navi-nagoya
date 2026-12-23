@@ -69,10 +69,13 @@ cm-patrol test               # ユニットテスト＋マスター件数確認
 ## 仕組み（安全マージ）
 
 - **共通コア `common_sync.py`**
-  - `card-market/market-data.js`（商品 17,046件）と `card-market/common-master-extension.js`（拡張 31,705件）を読み込み、
+  - `card-market/market-data.js`（商品 21,478件）と `card-market/common-master-extension.js`（拡張 31,705件）を読み込み、
     全5タイトル（ポケカ・ワンピース・遊戯王・ドラゴンボール・ユニオンアリーナ）の商品マスターを構築。
     ワンピース公式シングル 5,335件は `market-data.js` へ昇格済み（ID: `op:card:*`、`cond`: 通常版/パラレル/SP/再録、
     `variant`: base/p1…/r1…、画像は `assets/onepiece_card/*.webp` を再利用。ID・画像・セット情報は拡張と同一で重複しない）。
+    遊戯王公式シングル 4,432件（Drive の v41 マスターから既存 market 商品と重複する333行を除いたもの）も `market-data.js` へ昇格済み
+    （ID: `yugioh:*`、`cond`: 通常/オーバーフレーム/CLASSIC-STYLE/MANGA-STYLE…、`variant`: UR/SE/UR-OF…、`aliases`/`setCode`/`rel`/`officialId`）。
+    既存の遊戯王シングル 1,664件（`product_*`）は変更せず、同レアリティ意味の重複は昇格せずに既存商品を正としています。
   - カード名・型番・レアリティ・シリーズから正規商品ID（`product_...`）へ突合。同名商品が複数あるときは
     既存 `prices-latest.js` での採用実績 → officialId → ID順で決め、レアリティや型番が食い違う場合は推測せず保留します。
   - 書き出し前に Web サイト側 `r3-prices.js` と同じ検証（`validate_row`）を全行に実行し、行数急減・重複・形式破れを検知したら書き込みを中止。
@@ -91,13 +94,15 @@ cm-patrol test               # ユニットテスト＋マスター件数確認
   既存の市場商品（`product_*`・589件）は、店舗名がイラスト名付きで一致するとき／公式と同一WebP画像の既存商品が1件だけのとき／
   既存商品だけが一致する従来ケースで維持され、既存の product_* ID・価格・お気に入り・在庫紐付けは変更しません。
   おたちゅう秋葉原5号店の遊戯王 シングル（`/yugioh/`・見出し `ＮＯ．/レア/カード名/買取金額/更新`）は、
-  型番+カード名+レアリティ（日本語表記と SE/UR/SR/UL/GMR/QCSE/PSE 等の略号は同一意味に正規化）が
-  `market-data.js` の既存商品に1件だけ一致した行のみ採用します（別レア・空欄レア・公式拡張で同レアが複数版ある型番は保留）。
+  型番+カード名+レアリティ（日本語表記と v41 略号 SE/UR/SR/R/N/PSE/QCSE/UL/CR/GMR/NR/EXSE/HR 等は同一意味に正規化）に
+  版区分（オーバーフレーム等）を加えて `market-data.js` の既存商品・昇格済み v41 商品（`yugioh:*`）へ突合し、
+  1件に確定した行のみ採用します（別レア・空欄レア・同レア複数版で絞れない行・v41 に無い旧レアは保留）。
   カードラッシュ（ラッシュメディア）は `cardrush.media/<title>/buying_prices` の Next.js JSON を `limit=1000` で全ページ取得し、
   ワンピースは `extra_difference`（パラレル/SP/illust 等）とレアリティから版区分（通常/パラレル/SP）を判定し、
   昇格済み公式カード（`op:card:*`）の版区分一致を優先（同一取得内で同型番同区分の別名が複数・公式で複数版ある型番は保留）します。
-  遊戯王はレアリティ正規化で一致を判定します（[OP05]・(PRB01版) 等の版注記付き型番、イラスト違い・フルアート・未開封・
-  ラッシュデュエル・公式拡張で複数版ある型番は保留）。BIGWEB は公式通販 買取API（`game_id=177&is_purchase=1`・ワンピース）を
+  遊戯王はおたちゅうと同じ正規化＋版区分で突合します（「OFシークレット」「オーバーフレームウルトラ」等の OF 表記は
+  `cond` がオーバーフレームの商品だけに一致させ、通常表記を OF 版へ誤爆させない。フォールバックでも版の食い違いは採用しない）。
+  [OP05]・(PRB01版) 等の版注記付き型番、ラッシュデュエル、v41 に無いパラレル系レアは保留します。BIGWEB は公式通販 買取API（`game_id=177&is_purchase=1`・ワンピース）を
   全ページ取得し、`fname` の版区分（【SR/P】等→パラレル、【SP】→SP、空欄＋通常レア→通常）と公式カードの一致で確定します
   （コミパラ・ドン!!・※注記付き fname は保留）。3ソースとも店舗名は既存の `market-data.js` 店舗メタ
   （`カードラッシュ` / `BIGWEB`・region 未確認・`mail_in`）に揃えています。
@@ -166,7 +171,7 @@ launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.cardmarket.patrol.lott
 ## 検証（開発・確認用）
 
 ```bash
-python3 test_x_match.py        # 65項目のユニットテスト（ネットワーク不要）
+python3 test_x_match.py        # 88項目のユニットテスト（ネットワーク不要）
 python3 common_sync.py info    # マスター読込件数
 python3 job_web_box.py --dry-run
 python3 job_web_single.py --dry-run
