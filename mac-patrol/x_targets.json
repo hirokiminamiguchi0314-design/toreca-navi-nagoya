@@ -12,6 +12,8 @@
     {"handle": "Playze_meieki", "shop": "プレイズ名駅店", "region": "愛知", "method": "bring_in", "area": "名駅", "note": "名駅。既存feedのx-text-playze投稿元"},
     {"handle": "top_card1", "shop": "トップカード名古屋大須店", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須。汎用カード・数量限定BOX買取表"},
     {"handle": "wonderliz_tcg", "shop": "Wonder Liz 大須本店", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須。汎用買取表・高額カード募集"},
+    {"handle": "wonderliz_2nd", "shop": "Wonder Liz 大須2号店", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須赤門通り。遊戯王・ワンピ・ポケカの買取表・募集を毎日投稿"},
+    {"handle": "NextPro0001", "shop": "ネクストプロ名古屋大須店", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須3-11-19 5F。遊戯王・ワンピ・ポケカ・ユニアリの買取表・募集を毎日投稿"},
     {"handle": "raion_card", "shop": "カードショップらいおん", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須。ワンピBOX/SAカード等"},
     {"handle": "KaitoriBancho", "shop": "買取番長(名古屋トレカ買取)", "region": "愛知", "method": "bring_in", "area": "北区清水", "note": "名古屋市北区。BOX・PSAレアリティ保証"},
     {"handle": "torecalimited", "shop": "トレカリミテッド", "region": "愛知", "method": "bring_in", "area": "大須", "note": "大須。ポケカ/ワンピBOX・シングル"},
