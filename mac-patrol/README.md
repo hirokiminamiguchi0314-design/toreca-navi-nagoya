@@ -29,7 +29,7 @@ curl -fsSL https://raw.githubusercontent.com/hirokiminamiguchi0314-design/toreca
 | # | ジョブ | コマンド | 内容 | 自動実行（毎日） |
 |---|---|---|---|---|
 | ① | BOX・PSA（爆速） | `cm-patrol box` | 買取EXPO 大須店（BOX/PSA）、トレカバンク（BOX/PSA）、AMTAF（BOX）、海峡通信/モバイル一番（BOX）、買取ホムラ（BOX）、シンソク（BOX/PSA）、ラントゥ買取（BOX/パック）、おたちゅう秋葉原5号店（BOX/PSA）、買取ルデヤ（BOX） | 10:00, 12:00, 13:05, 14:05, 15:00, 16:00, 18:00, 21:45 |
-| ② | シングルWeb（重め） | `cm-patrol single` | 晴れる屋2 大須店（シングル）、AMTAF（シングル全ページ）、シンソク（シングルAPI）、遊々亭（取得できる環境のみ）、おたちゅう秋葉原5号店（ポケカ/ワンピ singles） | 10:05, 12:05, 15:05, 18:05 |
+| ② | シングルWeb（重め） | `cm-patrol single` | 晴れる屋2 大須店（シングル）、AMTAF（シングル全ページ）、シンソク（シングルAPI）、遊々亭（取得できる環境のみ）、おたちゅう秋葉原5号店（ポケカ/ワンピ/遊戯王 singles）、カードラッシュ（ワンピ/遊戯王 singles）、BIGWEB（ワンピ singles） | 10:05, 12:05, 15:05, 18:05 |
 | ③ | 大須X（テキスト＋OCR） | `cm-patrol x` | 大須・名駅・大阪など（買取サムライ、GIRAFULL、トレカキャンプ、トレカマスター、プレイズ、トップカード、Wonder Liz、らいおん、買取番長、トレカリミテッド、竜星の嵐、トレカチャンピオン、KoDuckYa、AMTAF、ドラゴンスター オタロード中央店、カードラボ 大阪日本橋店、GIRAFULLなんば店、買取ひよこ 等） | 12:15, 14:15, 16:15, 19:15 |
 | ④ | 愛知その他X（テキスト＋OCR） | `cm-patrol aichi` | 大須以外の愛知県内（カードラボ名駅9F・豊橋、宝島師勝・長久手、バズーカ豊田・名古屋、プレイズ安城/ららぽーと安城、お宝創庫 大府/豊田/西尾/半田/安城/知立/刈谷/中村/鳴海/みなと/堀田、三洋堂トレカ館 新開橋/清洲/鳥居松/愛知東郷/梅坪/乙川 等） | 12:35, 14:35, 16:35, 19:35 |
 | ⑤ | 抽選・予約情報 | `cm-patrol lottery` | ポケカ（全国オンライン＋愛知/東海の店頭）、ワンピース（全国オンライン）の受付中・開始前を締切順で `card-market/reservation-feed.js` へ反映 | 07:30, 12:30, 18:30, 22:00 |
@@ -86,6 +86,16 @@ cm-patrol test               # ユニットテスト＋マスター件数確認
   おたちゅう秋葉原5号店のワンピース シングルは、型番+カード名の完全一致を基本に、
   見出し・レアリティから版区分（通常/パラレル/SP/コミパラ）を判定し、同一版区分どうしの1対1一致のときだけ
   追加で確定します（同名重複は版区分で絞れれば確定、パラレルが複数ある型番・レアリティ空欄の商品は保留）。
+  おたちゅう秋葉原5号店の遊戯王 シングル（`/yugioh/`・見出し `ＮＯ．/レア/カード名/買取金額/更新`）は、
+  型番+カード名+レアリティ（日本語表記と SE/UR/SR/UL/GMR/QCSE/PSE 等の略号は同一意味に正規化）が
+  `market-data.js` の既存商品に1件だけ一致した行のみ採用します（別レア・空欄レア・公式拡張で同レアが複数版ある型番は保留）。
+  カードラッシュ（ラッシュメディア）は `cardrush.media/<title>/buying_prices` の Next.js JSON を `limit=1000` で全ページ取得し、
+  ワンピースは `extra_difference`（パラレル/SP/illust 等）とレアリティから版区分（通常/パラレル/SP）を判定、
+  遊戯王はレアリティ正規化で一致を判定します（[OP05]・(PRB01版) 等の版注記付き型番、イラスト違い・フルアート・未開封・
+  ラッシュデュエル・公式拡張で複数版ある型番は保留）。BIGWEB は公式通販 買取API（`game_id=177&is_purchase=1`・ワンピース）を
+  全ページ取得し、`fname` の版区分（【SR/P】等→パラレル、【SP】→SP、空欄＋通常レア→通常）が一意一致した行のみ採用します
+  （コミパラ・ドン!!・※注記付き fname は保留）。3ソースとも店舗名は既存の `market-data.js` 店舗メタ
+  （`カードラッシュ` / `BIGWEB`・region 未確認・`mail_in`）に揃えています。
 - **③④ `job_x_patrol.py`**：X投稿を取得し、テキスト投稿は「カード名・型番・価格」を抽出してDB突合。
   画像投稿はmacOS標準の `swift` + `Vision.framework`（`ocr_vision.swift`）で日本語OCRし、
   カード名/型番＋価格が確実に特定できたものだけ反映（低信頼・曖昧なものはスキップして記録）。
@@ -112,7 +122,7 @@ cm-patrol test               # ユニットテスト＋マスター件数確認
 mac-patrol/
   common_sync.py        共通コア（マスター読込・突合・検証・flock・git同期）
   amtaf.py              AMTAF取得・解析・突合の共通部品
-  extra_stores.py       ラントゥ / おたちゅう秋葉原5号店 / 買取ルデヤ の取得・解析・突合
+  extra_stores.py       ラントゥ / おたちゅう秋葉原5号店 / 買取ルデヤ / カードラッシュ / BIGWEB の取得・解析・突合
   job_web_box.py        ① BOX・PSA（公式Web）
   job_web_single.py     ② シングル（公式Web）
   job_lottery.py        ⑤ 抽選・予約情報（公式URLのみ）
@@ -151,7 +161,7 @@ launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.cardmarket.patrol.lott
 ## 検証（開発・確認用）
 
 ```bash
-python3 test_x_match.py        # 27項目のユニットテスト（ネットワーク不要）
+python3 test_x_match.py        # 65項目のユニットテスト（ネットワーク不要）
 python3 common_sync.py info    # マスター読込件数
 python3 job_web_box.py --dry-run
 python3 job_web_single.py --dry-run

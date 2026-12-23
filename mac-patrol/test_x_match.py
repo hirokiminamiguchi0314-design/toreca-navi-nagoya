@@ -42,6 +42,43 @@ def otachu_rows(master, html):
 
 OTACHU_HDR_R = ["型番", "レア", "カード名", "買取金額", "更新"]
 OTACHU_HDR_N = ["型番", "カード名", "買取金額", "更新"]
+OTACHU_YGO_HDR = ["ＮＯ．", "レア", "カード名", "買取金額", "更新"]
+
+
+def otachu_ygo_rows(master, html):
+    now = cs.parse_now("2026-12-23T09:00:00+09:00")
+    return ex._parse_otachu_single_page(
+        master, html, "https://otachu-akiba.com/1gocard/buying_price/yugioh/",
+        "遊戯王 シングルカード", "yu_gi_oh", now, now.isoformat(timespec="seconds"))
+
+
+def cr_item(**kw):
+    d = {"id": 1, "name": "", "extra_difference": "", "rarity": "", "model_number": "", "amount": 0,
+         "product_category": "シングル", "display_category": "通常弾",
+         "updated_at": "2026-12-23T09:05:10+09:00"}
+    d.update(kw)
+    return d
+
+
+def cardrush_rows(master, items, title):
+    now = cs.parse_now("2026-12-23T09:00:00+09:00")
+    url = "https://cardrush.media/" + ("onepiece" if title == "one_piece" else "yugioh") + "/buying_prices"
+    rows, _st = ex._parse_cardrush_items(master, items, title, "テスト", url, now,
+                                         now.isoformat(timespec="seconds"))
+    return rows
+
+
+def bw_item(**kw):
+    d = {"id": 1, "name": "", "fname": "", "rarity": {"slip": ""}, "cardset": {"slip": ""},
+         "comment": "", "price": 0, "is_sold_out": False}
+    d.update(kw)
+    return d
+
+
+def bigweb_rows(master, items):
+    now = cs.parse_now("2026-12-23T09:00:00+09:00")
+    rows, _st = ex._parse_bigweb_items(master, items, now, now.isoformat(timespec="seconds"))
+    return rows
 
 
 def build_master(repo=None):
@@ -248,6 +285,97 @@ def main():
     check("otachu SP表→SPC", ("product_4876e4e9667f152e8f55", 7000) in got17, str(got17))
     check("otachu SRP→SR-P", ("product_aa83079c72aeb36e3c1e", 600) in got17, str(got17))
     check("otachu レアリティ空欄の商品は採用しない(EB05-006)", ("product_b310ca813b98e549a8f2", 600) not in got17, str(got17))
+
+    # 18) おたちゅう 遊戯王: ＮＯ．見出し＋型番・カード名・レアリティ一致で確定
+    ry1, _ = otachu_ygo_rows(m, otachu_html(
+        ("最新弾", OTACHU_YGO_HDR, [["CH03-JP027", "ウルトラ", "賢者の書簡", "¥100", "12/17"]]),
+        ("準新作（CH03/RV02/IMPH）", OTACHU_YGO_HDR,
+         [["CH03-JPP01", "シークレット", "大いなる三賢者", "¥30", "12/17"]])))
+    got_y1 = {(r["product"], r["price"], r["rarity"]) for r in ry1}
+    check("otachu-ygo ウルトラ一意確定", ("product_8cdf0a4030a90ad65f81", 100, "ウルトラ") in got_y1, str(got_y1))
+    check("otachu-ygo 複数候補はレアリティで1件確定",
+          ("product_8d3dacc5db6976547fb3", 30, "シークレット") in got_y1, str(got_y1))
+    check("otachu-ygo 2行", len(ry1) == 2, str(len(ry1)))
+
+    # 19) おたちゅう 遊戯王: 別レア・空欄レア枠・公式複数版・型番なし・名前不一致は突合しない
+    ry2, _ = otachu_ygo_rows(m, otachu_html(
+        ("最新弾", OTACHU_YGO_HDR, [
+            ["QCCU-JP147", "シークレット", "幻影騎士団ティアースケイル", "¥350", "12/17"],  # masterはQCSEのみ
+            ["LOCH-JP003", "ウルトラ", "黒魔導のカーテン", "¥1000", "12/17"],  # 公式URが2版→保留
+            ["–", "シークレット", "黒魔導のカーテン", "¥999", "12/17"],  # 型番プレースホルダ
+            ["CH03-JP027", "ウルトラ", "別のカード名", "¥100", "12/17"],  # カード名不一致
+        ])))
+    check("otachu-ygo 別レア/複数版/型番なし/名前不一致は突合しない", len(ry2) == 0,
+          str([(r["product"], r["rarity"]) for r in ry2]))
+
+    # 20) 遊戯王レアリティ表記の正規化（同一意味のみ統合・パラレル等は別扱い）
+    check("ygo rar レリーフ=UL", ex._ygo_rar_key("レリーフ") == ex._ygo_rar_key("UL") == "ul")
+    check("ygo rar シークレット=SE", ex._ygo_rar_key("シークレット") == ex._ygo_rar_key("SE") == "sec")
+    check("ygo rar ウルトラパラレル≠ウルトラ", ex._ygo_rar_key("ウルトラパラレル") != ex._ygo_rar_key("ウルトラ"))
+
+    # 21) カードラッシュ ワンピース: 版区分（通常/パラレル/SP）で一意確定・別版/曖昧は保留
+    ry4 = cardrush_rows(m, [
+        cr_item(id=201, name="ナミ", rarity="SEC", model_number="EB05-061", amount=400),
+        cr_item(id=202, name="ジュエリー・ボニー", extra_difference="パラレル/illust:Tanaka",
+                rarity="SR/P", model_number="EB05-001", amount=800),
+        cr_item(id=203, name="ミス・バッキンガム・ステューシー", extra_difference="パラレル/SP/illust:Sunohara",
+                rarity="SP", model_number="EB05-006", amount=7000),
+        cr_item(id=204, name="ニコ・ロビン", extra_difference="パラレル/illust:Sunohara",
+                rarity="L/P", model_number="EB05-010", amount=3300),  # 公式パラレル2種→保留
+        cr_item(id=205, name="ジュエリー・ボニー", extra_difference="フルアート",
+                rarity="SR", model_number="EB05-001", amount=50000),  # 別版→保留
+        cr_item(id=206, name="ロキ", extra_difference="パラレル/illust:AKIRA EGAWA",
+                rarity="SEC/P", model_number="OP17-119", amount=500),  # 公式パラレル3種→保留
+        cr_item(id=207, name="ナミ", rarity="SEC/P", model_number="EB05-061[EB05]", amount=9999),  # 版注記→保留
+    ], "one_piece")
+    got4 = {(r["product"], r["price"], r["shop"]) for r in ry4}
+    check("cardrush OP 通常(SEC)確定", ("product_e297fa6204c33749ed7a", 400, "カードラッシュ") in got4, str(got4))
+    check("cardrush OP パラレル(SR-P)確定", ("product_36a4243a3d4b28974da5", 800, "カードラッシュ") in got4, str(got4))
+    check("cardrush OP SP(SPC)確定", ("product_4876e4e9667f152e8f55", 7000, "カードラッシュ") in got4, str(got4))
+    check("cardrush OP 曖昧/別版は保留 行数3", len(ry4) == 3, str([(r["product"], r["price"]) for r in ry4]))
+
+    # 22) NEXT_DATA抽出と カードラッシュ 遊戯王（レア略号正規化・別レア/複数版/ラッシュデュエル除外）
+    sample_html = ('<html><script id="__NEXT_DATA__" type="application/json">'
+                   '{"props":{"pageProps":{"buyingPrices":[{"id":1}],"lastPage":1}}}</script></html>')
+    check("cardrush NEXT_DATA抽出", ex._next_data_json(sample_html)["props"]["pageProps"]["buyingPrices"][0]["id"] == 1)
+    ry5 = cardrush_rows(m, [
+        cr_item(id=301, name="ブラックマジシャン", rarity="クォーターセンチュリーシークレット",
+                model_number="QCCU-JP001", amount=11000),
+        cr_item(id=302, name="黒魔導のカーテン", rarity="グランドマスター", model_number="LOCH-JP003", amount=2500000),
+        cr_item(id=303, name="幻影騎士団ティアースケイル", rarity="シークレット",
+                model_number="QCCU-JP147", amount=350),  # masterはQCSEのみ→保留
+        cr_item(id=304, name="黒魔導のカーテン", rarity="ウルトラ", model_number="LOCH-JP003", amount=1000),  # 公式UR2版→保留
+        cr_item(id=305, name="ブラックマジシャン", rarity="クォーターセンチュリーシークレット",
+                model_number="QCCU-JP001", amount=9999, display_category="ラッシュデュエル"),  # 対象外
+    ], "yu_gi_oh")
+    got5 = {(r["product"], r["price"]) for r in ry5}
+    check("cardrush YGO QCSE確定", ("product_e92cbd935b2d8d7a8f11", 11000) in got5, str(got5))
+    check("cardrush YGO グランドマスター=GMR 確定", ("product_410f2fc940634231d5f0", 2500000) in got5, str(got5))
+    check("cardrush YGO 別レア/複数版/ラッシュデュエルは採用しない 行数2", len(ry5) == 2,
+          str([(r["product"], r["price"]) for r in ry5]))
+
+    # 23) BIGWEB API ワンピース: fname版区分・通常・commentの店頭注記耐性・コミパラ/曖昧は保留
+    ry6 = bigweb_rows(m, [
+        bw_item(id=401, name="ナミ", fname="【SEC/P】", rarity={"slip": "SEC/P"}, comment="EB05-061",
+                price=1100, cardset={"slip": "EB-05"}),
+        bw_item(id=402, name="ナミ", fname="", rarity={"slip": "シークレット"}, comment="EB05-061", price=400),
+        bw_item(id=403, name="ニコ・ロビン", fname="【L/P】", rarity={"slip": "L/P"}, comment="EB05-010",
+                price=3000),  # 公式パラレル2種→保留
+        bw_item(id=404, name="トラファルガー・ロー", fname="【コミパラ】", rarity={"slip": "SEC/SP"},
+                comment="OP10-119", price=53000),  # コミパラは保留
+        bw_item(id=405, name="シャムロック聖", fname="", rarity={"slip": "シークレット"},
+                comment="OP18-119 なんば店で展示中(4枚)", price=1050),
+        bw_item(id=406, name="しらほし", fname="【SR/P】", rarity={"slip": "SR/P"}, comment="EB05-014",
+                price=200),  # 公式パラレル2種→保留
+    ])
+    got6 = {(r["product"], r["price"], r["shop"]) for r in ry6}
+    check("BIGWEB 【SEC/P】確定", ("product_12ea1a25fc2ca4702f26", 1100, "BIGWEB") in got6, str(got6))
+    check("BIGWEB 通常(シークレット)確定", ("product_e297fa6204c33749ed7a", 400, "BIGWEB") in got6, str(got6))
+    check("BIGWEB comment店頭注記付きでも確定", ("product_3378b76c18d619d89af3", 1050, "BIGWEB") in got6, str(got6))
+    check("BIGWEB 曖昧/コミパラは保留 行数3", len(ry6) == 3, str([(r["product"], r["price"]) for r in ry6]))
+
+    bad_new = [m.validate_row(r) for r in ry1 + ry2 + ry4 + ry5 + ry6 if not m.validate_row(r)[0]]
+    check("新ソース行も validate_row 全行通過", not bad_new, str(bad_new[:3]))
 
     print(f"\nRESULT: {passed} passed, {failed} failed")
     sys.exit(1 if failed else 0)

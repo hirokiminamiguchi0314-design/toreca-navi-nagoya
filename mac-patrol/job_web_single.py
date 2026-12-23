@@ -6,7 +6,9 @@
   * AMTAF 名古屋大須店     公式買取価格検索（全ページ。最終更新が変わったときだけ再取得）
   * シンソク               公式郵送API（/api/items type=NORMAL）
   * 遊々亭                 公式郵送買取表（環境により403。取得できたときだけ更新）
-  * おたちゅう秋葉原5号店  公式買取価格表（ポケカ各シリーズ・プロモ・ワンピ singles）
+  * おたちゅう秋葉原5号店  公式買取価格表（ポケカ各シリーズ・プロモ・ワンピ・遊戯王 singles）
+  * カードラッシュ         公式買取価格一覧 JSON（ワンピース・遊戯王 singles）
+  * BIGWEB                公式通販 買取API（ワンピース singles）
 
 AMTAF の取得結果は state/amtaf_cache.json に保存し、①BOXジョブが BOX 突合に再利用する。
 使い方:
@@ -276,7 +278,7 @@ def owned_single_row(r):
     src = r.get("officialSource")
     if src in ("hareruya2", "yuyu-tei"):
         return r.get("type") == "single"
-    if src in ("amtaf-official", "shinsoku", "otachu-akiba"):
+    if src in ("amtaf-official", "shinsoku", "otachu-akiba", "cardrush-media", "bigweb-api"):
         return r.get("type") == "single"
     return False
 
@@ -288,7 +290,7 @@ def main():
     ap.add_argument("--state", default=str(cs.DEFAULT_STATE))
     ap.add_argument("--now", default="")
     ap.add_argument("--out", default="")
-    ap.add_argument("--skip", default="", help="カンマ区切り除外: hareruya,amtaf,shinsoku,yuyu,otachu")
+    ap.add_argument("--skip", default="", help="カンマ区切り除外: hareruya,amtaf,shinsoku,yuyu,otachu,cardrush,bigweb")
     ap.add_argument("--amtaf-slug", default="", help="デバッグ用: AMTAFを1タイトルだけクロール (pokemon/onepiece/dragon_ball/yugioh)")
     args = ap.parse_args()
     now = cs.parse_now(args.now)
@@ -308,6 +310,8 @@ def main():
         ("shinsoku", "shinsoku", lambda: collect_shinsoku_single(master, now)),
         ("yuyu", "yuyu-tei", lambda: collect_yuyu_tei(master, now)),
         ("otachu", "otachu-akiba", lambda: ex.collect_otachu_single(master, now)),
+        ("cardrush", "cardrush-media", lambda: ex.collect_cardrush(master, now)),
+        ("bigweb", "bigweb-api", lambda: ex.collect_bigweb(master, now)),
     ]
     results = {}
     all_rows = []

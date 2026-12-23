@@ -34,29 +34,44 @@ TIMEOUT = 60
 SHOP_RUNTO = "ラントゥ買取"
 SHOP_OTACHU = "おたちゅう秋葉原5号店"
 SHOP_RUDEYA = "買取ルデヤ"
+SHOP_CARDRUSH = "カードラッシュ"
+SHOP_BIGWEB = "BIGWEB"
 REGION_TOKYO = "東京"
+REGION_UNKNOWN = "未確認"
 
 RUNTO_API = "https://runto666.com/wp-json/wc/store/v1/products"
 RUNTO_URL = "https://runto666.com/"
 OTACHU_BASE = "https://otachu-akiba.com/1gocard/buying_price/"
 RUDEYA_BASE = "https://kaitori-rudeya.com/category/detail/"
+# カードラッシュ（ラッシュメディア）公式買取価格一覧（Next.js JSON）。店舗メタは market-data.js の
+# "カードラッシュ"（region 未確認）に合わせて重複店舗名を作らない。
+CARDRUSH_BASE = "https://cardrush.media/"
+CARDRUSH_LIMIT = 1000
+CARDRUSH_MAX_PAGES = 30
+# BIGWEB 公式通販 買取API（ONE PIECEカードゲーム game_id=177・遊戯王 game_id=9 は買取1行のみで対象外）。
+# 店舗メタは market-data.js の "BIGWEB"（region 未確認）に合わせる。
+BIGWEB_API = "https://api.bigweb.co.jp/products?game_id=177&is_purchase=1"
+BIGWEB_URL = "https://www.bigweb.co.jp/ja/purchase/onepiece"
 
 # --------------------------------------------------------------------------- http
-def http_get(url, *, retries=2, timeout=TIMEOUT, limit=40_000_000):
+def http_get(url, *, retries=2, timeout=TIMEOUT, limit=40_000_000, headers=None):
     """(body_bytes, headers dict) を返す。失敗時は例外。"""
     last = None
     for i in range(retries + 1):
         try:
-            req = urllib.request.Request(url, headers=HDR)
+            hh = dict(HDR)
+            if headers:
+                hh.update(headers)
+            req = urllib.request.Request(url, headers=hh)
             with urllib.request.urlopen(req, timeout=timeout) as r:
                 raw = r.read(limit + 1)
                 enc = r.headers.get("Content-Encoding", "")
-                headers = {k.lower(): v for k, v in r.headers.items()}
+                resp_headers = {k.lower(): v for k, v in r.headers.items()}
             if len(raw) > limit:
                 raise ValueError("response too large")
             if enc == "gzip" or raw[:2] == b"\x1f\x8b":
                 raw = gzip.decompress(raw)
-            return raw, headers
+            return raw, resp_headers
         except Exception as e:  # noqa: BLE001
             last = e
             time.sleep(1.0 * (i + 1))
@@ -653,6 +668,88 @@ def _resolve_psa(master, name, rar, code):
     return _resolve_ranked(master, pool)
 
 
+# --------------------------------------------------------------------------- 版・レアリティ判定の共通部品
+_YGO_RAR_ALIAS = {
+    "シークレット": "sec", "se": "sec", "シークレットレア": "sec",
+    "ウルトラ": "ur", "ur": "ur", "ウルトラレア": "ur",
+    "スーパー": "sr", "sr": "sr", "スーパーレア": "sr",
+    "レア": "r", "r": "r",
+    "ノーマル": "n", "n": "n",
+    "レリーフ": "ul", "ul": "ul", "アルティメット": "ul",
+    "ul(アルティメットレア)": "ul", "アルティメット(ul)": "ul",
+    "グランドマスター": "gmr", "gmr": "gmr",
+    "クォーターセンチュリーシークレット": "qcse", "qcse": "qcse",
+    "プリズマティックシークレット": "pse", "pse": "pse",
+    "プリズマティックシークレットレア": "pse", "プリズマティック": "pse",
+    "20thシークレット": "20thse", "20thse": "20thse", "20thシークレットレア": "20thse",
+    "ofプリズマティックシークレット": "of-pse", "ofプリズマティック": "of-pse",
+    "ofシークレット": "of-sec", "シークレットof": "of-sec",
+    "ofウルトラ": "of-ur",
+}
+
+
+def _ygo_rar_key(s):
+    """遊戯王のレアリティ表記（日本語/略号）を同一の意味のキーへ正規化する。未知は原文のまま。"""
+    k = re.sub(r"\s+", "", cs.N(s or "")).lower()
+    if not k:
+        return ""
+    return _YGO_RAR_ALIAS.get(k, k)
+
+
+def _ext_single_index(master):
+    """公式拡張（masterOnly）の単品を (title, code) で索引化（版の曖昧さ判定に使う）。"""
+    idx = getattr(master, "_extra_ext_single_idx", None)
+    if idx is not None:
+        return idx
+    idx = collections.defaultdict(list)
+    for p in master.ext_products:
+        if p.get("y") != "single" or not p.get("t"):
+            continue
+        cd = cs.code_norm(cs.split_code(p.get("c") or "")[0])
+        if cd:
+            idx[(p.get("t"), cd)].append(p)
+    master._extra_ext_single_idx = idx
+    return idx
+
+
+def _op_ext_variant_ok(master, code, vc):
+    """ワンピース: 公式拡張で同じ版区分のバリエーションが2件以上ある型番は保留（別版混同の防止）。"""
+    ext = _ext_single_index(master).get(("one_piece", cs.code_norm(code)), [])
+    if vc == "NORM":
+        return sum(1 for q in ext if q.get("cond") == "通常版") <= 1 and sum(1 for q in ext if q.get("cond") == "再録") == 0
+    if vc == "PAR":
+        return sum(1 for q in ext if q.get("cond") == "パラレル") <= 1
+    if vc == "SP":
+        return sum(1 for q in ext if q.get("cond") == "SP") <= 1
+    return False
+
+
+def _resolve_single_ygo(master, name, rar, code):
+    """おたちゅう 遊戯王: 型番+カード名+レアリティが市場既存商品に一意一致するときだけ確定。
+    レアリティ不一致・空欄レアリティ・公式拡張で同レアが複数版ある型番は保留（None）。"""
+    cd = cs.code_norm(code)
+    cands = [p for p in (master.s_by_code.get(cd) or [])
+             if p.get("t") == "yu_gi_oh" and p.get("y") == "single" and p["id"] in master.by_id]
+    if not cands:
+        return None
+    nm = cs.N(name)
+    pool = [p for p in cands if cs.compact(p["n"]) == cs.compact(nm)]
+    if not pool:
+        pool = [p for p in cands if cs.sq(p["n"]) == cs.sq(nm)]
+    if not pool:
+        return None
+    ck = _ygo_rar_key(rar)
+    if not ck:
+        return None
+    mp = [p for p in pool if p.get("r") and _ygo_rar_key(p.get("r")) == ck]
+    if len(mp) != 1:
+        return None
+    ext = _ext_single_index(master).get(("yu_gi_oh", cd), [])
+    if sum(1 for q in ext if _ygo_rar_key(q.get("r")) == ck) > 1:
+        return None
+    return mp[0]
+
+
 OTACHU_PAGES_SINGLE = [
     ("mega", "pokemoncardgamemega/", "pokemon", "ポケカ MEGA"),
     ("sv", "%e3%83%9d%e3%82%b1%e3%82%ab/", "pokemon", "ポケカ スカーレット＆バイオレット"),
@@ -660,6 +757,7 @@ OTACHU_PAGES_SINGLE = [
     ("sm", "sunmoon/", "pokemon", "ポケカ サン＆ムーン"),
     ("promo", "promotional-card/", "pokemon", "ポケカ プロモーションカード"),
     ("op-single", "onepiececard/", "one_piece", "ワンピース シングルカード"),
+    ("yg-single", "yugioh/", "yu_gi_oh", "遊戯王 シングルカード"),
 ]
 OTACHU_PAGES_BOX = [
     ("poke-box", "pokemon-card-game/", "pokemon", "ポケカ BOX"),
@@ -695,7 +793,11 @@ def _parse_otachu_single_page(master, html_text, page_url, page_label, title, no
         date_idx = next((i for i in range(len(hdr) - 1, -1, -1) if "更新" in hdr[i]), len(hdr) - 1)
         code_idx = next((i for i, h in enumerate(hdr) if "型番" in h), None)
         rar_idx = next((i for i, h in enumerate(hdr) if "レア" in h), None)
-        if code_idx is None and title == "one_piece":
+        if code_idx is None and title == "yu_gi_oh":
+            # 遊戯王の表は見出しが "ＮＯ．"（NFKCで NO.）
+            code_idx = next((i for i, h in enumerate(hdr)
+                             if re.fullmatch(r"NO\.?", cs.N(h).strip(), re.I)), None)
+        if code_idx is None and title in ("one_piece", "yu_gi_oh"):
             continue  # 型番の無い表（ドンカード等）は突合不能
         for td in trows:
             if len(td) <= max(price_idx, name_idx):
@@ -709,11 +811,27 @@ def _parse_otachu_single_page(master, html_text, page_url, page_label, title, no
                 stats["skip_nodate"] += 1
                 continue
             if code_idx is not None:
-                # ワンピース singles: 型番・レア・カード名が別セル
+                # ワンピース・遊戯王 singles: 型番・レア・カード名が別セル
                 code = _plain(td[code_idx])
                 rar = _plain(td[rar_idx]) if rar_idx is not None and rar_idx < len(td) else ""
                 name = _plain(td[name_idx])
-                # 型番が「–」等のプレースホルダの行は突合しない（例: OP18-031, P-001, EB05-034）
+                if title == "yu_gi_oh":
+                    # 遊戯王: 型番（–/空欄は除外）＋カード名＋レアリティが一意一致するときだけ
+                    if not re.fullmatch(r"[A-Za-z0-9_\-]+", code or ""):
+                        stats["skip_nocode"] += 1
+                        continue
+                    p = _resolve_single_ygo(master, name, rar, code)
+                    if not p:
+                        stats["held_single"] += 1
+                        continue
+                    row = _otachu_single_row(master, p, price=price, dt=dt, page_url=page_url,
+                                             page_label=page_label, now=now, checked=checked,
+                                             code=code, name=name, rar=rar)
+                    if row:
+                        rows.append(row)
+                        stats["single"] += 1
+                    continue
+                # ワンピース: 型番が「–」等のプレースホルダの行は突合しない（例: OP18-031, P-001, EB05-034）
                 if not re.fullmatch(r"[A-Za-z]{1,4}\d{0,3}-\d{2,3}", code or ""):
                     stats["skip_nocode"] += 1
                     continue
@@ -1072,3 +1190,361 @@ def collect_rudeya(master, now):
     return {"ok": True, "rows": good,
             "stats": {"rows": len(good), "rejected": len(bad), "pages": page_info,
                       "detail": dict(stats)}, "rejected": bad}
+
+
+# --------------------------------------------------------------------------- カードラッシュ（ラッシュメディア）
+CARDRUSH_TITLES = [
+    ("onepiece", "one_piece", "ワンピース"),
+    ("yugioh", "yu_gi_oh", "遊戯王"),
+]
+
+
+def _next_data_json(html_text):
+    """Next.js の <script id="__NEXT_DATA__"> JSON を取り出す。"""
+    i = html_text.find("__NEXT_DATA__")
+    if i < 0:
+        raise ValueError("__NEXT_DATA__ not found")
+    j = html_text.find(">", i) + 1
+    k = html_text.find("</script>", j)
+    if j <= 0 or k < 0:
+        raise ValueError("__NEXT_DATA__ script broken")
+    return json.loads(html_text[j:k])
+
+
+def _cardrush_fetch(slug):
+    """カードラッシュ買取価格一覧を limit=1000 のページ単位で全件取得する。"""
+    items = []
+    page = 1
+    last_page = 1
+    while page <= CARDRUSH_MAX_PAGES:
+        url = f"{CARDRUSH_BASE}{slug}/buying_prices?limit={CARDRUSH_LIMIT}&page={page}"
+        raw, _ = http_get(url, timeout=90)
+        d = _next_data_json(raw.decode("utf-8", "replace"))
+        pp = ((d.get("props") or {}).get("pageProps") or {})
+        got = pp.get("buyingPrices") or []
+        if not isinstance(got, list):
+            raise ValueError("cardrush: buyingPrices not list")
+        items.extend(got)
+        try:
+            last_page = int(pp.get("lastPage") or 1)
+        except Exception:  # noqa: BLE001
+            last_page = page
+        if not got or page >= last_page:
+            break
+        page += 1
+        time.sleep(0.3)
+    return items, last_page
+
+
+def _iso_jst(s):
+    t = str(s or "").strip()
+    if not t:
+        return None
+    try:
+        dt = datetime.fromisoformat(t.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=JST)
+    return dt.astimezone(JST).replace(microsecond=0)
+
+
+def _cardrush_op_class(x):
+    """カードラッシュ ワンピースの extra_difference・rarity → 版区分（NORM/PAR/SP）。判別不能は None。
+    イラストレーター・金枠・フルアート・未開封・foil 等の接尾辞がある行は別版につき None（保留）。"""
+    ed = str(x.get("extra_difference") or "").strip()
+    rar = str(x.get("rarity") or "").strip()
+    r = cs.N(rar).upper().replace(" ", "")
+    parts = [p.strip() for p in re.split(r"/", ed) if p.strip()]
+    if ed:
+        if any(p.upper() == "SP" for p in parts):
+            return "SP"
+        if parts and parts[0] == "パラレル":
+            pass
+        else:
+            return None
+    if r in ("-", "", "–"):
+        return None
+    if "/" in r:
+        _a, b = r.split("/", 1)
+        if b == "P":
+            return "PAR"
+        if b == "SP":
+            return "SP"
+        return None
+    if r == "SP":
+        return "SP"
+    if re.fullmatch(r"(C|UC|R|SR|SEC|L|TR)", r):
+        if any(p == "パラレル" for p in parts):
+            return "PAR"
+        return "NORM"
+    return None
+
+
+def _resolve_cardrush_onepiece(master, x):
+    cd = cs.code_norm(str(x.get("model_number") or "").strip())
+    vc = _cardrush_op_class(x)
+    if not cd or vc not in ("NORM", "PAR", "SP"):
+        return None
+    cands = [p for p in (master.s_by_code.get(cd) or [])
+             if p.get("t") == "one_piece" and p.get("y") == "single" and p["id"] in master.by_id]
+    if not cands:
+        return None
+    nm = str(x.get("name") or "")
+    pool = [p for p in cands if cs.compact(p["n"]) == cs.compact(nm)]
+    if not pool:
+        pool = [p for p in cands if cs.sq(p["n"]) == cs.sq(nm)]
+    if not pool:
+        return None
+    mp = [p for p in pool if _op_rar_class_market(p.get("r")) == vc]
+    if len(mp) != 1:
+        return None
+    if not _op_ext_variant_ok(master, cd, vc):
+        return None
+    return mp[0]
+
+
+def _resolve_cardrush_yugioh(master, x):
+    """カードラッシュ 遊戯王: 型番+カード名+レアリティ（同一意味に正規化）が一意一致するときだけ確定。"""
+    cd = cs.code_norm(str(x.get("model_number") or "").strip())
+    if not cd:
+        return None
+    ck = _ygo_rar_key(str(x.get("rarity") or ""))
+    if not ck:
+        return None
+    cands = [p for p in (master.s_by_code.get(cd) or [])
+             if p.get("t") == "yu_gi_oh" and p.get("y") == "single" and p["id"] in master.by_id]
+    if not cands:
+        return None
+    nm = str(x.get("name") or "")
+    pool = [p for p in cands if cs.compact(p["n"]) == cs.compact(nm)]
+    if not pool:
+        pool = [p for p in cands if cs.sq(p["n"]) == cs.sq(nm)]
+    if not pool:
+        return None
+    mp = [p for p in pool if p.get("r") and _ygo_rar_key(p.get("r")) == ck]
+    if len(mp) != 1:
+        return None
+    ext = _ext_single_index(master).get(("yu_gi_oh", cd), [])
+    if sum(1 for q in ext if _ygo_rar_key(q.get("r")) == ck) > 1:
+        return None
+    return mp[0]
+
+
+def _parse_cardrush_items(master, items, title, label, url, now, checked):
+    rows = []
+    stats = collections.Counter()
+    for x in items:
+        try:
+            amt = int(x.get("amount") or 0)
+        except Exception:  # noqa: BLE001
+            amt = 0
+        if amt <= 0:
+            stats["skip_price0"] += 1
+            continue
+        pc = str(x.get("product_category") or "")
+        if pc and pc != "シングル":
+            stats["skip_not_single"] += 1
+            continue
+        if title == "yu_gi_oh" and str(x.get("display_category") or "") == "ラッシュデュエル":
+            stats["skip_rush"] += 1
+            continue
+        mn = str(x.get("model_number") or "").strip()
+        if not mn or mn in ("-", "–", "—"):
+            stats["skip_nocode"] += 1
+            continue
+        if re.search(r"[\[\(（]", mn):
+            stats["skip_annotated_model"] += 1
+            continue  # [OP05]・(PRB01版) 等の再録・版注記付き型番は別版につき保留
+        if title == "one_piece":
+            p = _resolve_cardrush_onepiece(master, x)
+        else:
+            p = _resolve_cardrush_yugioh(master, x)
+        if not p:
+            stats["held_single"] += 1
+            continue
+        dt = _iso_jst(x.get("updated_at")) or now
+        obs = dt.date().isoformat()
+        posted = dt.isoformat(timespec="seconds")
+        name = cs.N(x.get("name") or "")
+        rar = str(x.get("rarity") or "").strip()
+        ed = str(x.get("extra_difference") or "").strip()
+        shown = " / ".join(v for v in (name, rar, ed) if v)
+        terms = ("カードラッシュ（ラッシュメディア）公式買取価格一覧「" + label + "」（"
+                 + now.strftime("%Y-%m-%d %H:%M") + " 取得・掲載更新 " + dt.strftime("%Y-%m-%d %H:%M")
+                 + "）の掲載価格。状態・在庫・受付は公式で要確認。 表記: " + shown)
+        row = _make_row(
+            master, p["id"], shop=SHOP_CARDRUSH, region=REGION_UNKNOWN, method="mail_in",
+            price=amt, condition="通常", source="cardrush-media", url=url, terms=terms,
+            observed=obs, checked_at=checked, posted=posted, unit="枚",
+            src_key="cardrush-media:" + str(x.get("id")), src_name=shown)
+        if row:
+            rows.append(row)
+            stats["single"] += 1
+    return rows, stats
+
+
+def collect_cardrush(master, now):
+    checked = now.isoformat(timespec="seconds")
+    rows = []
+    stats = collections.Counter()
+    info = {}
+    ok = 0
+    for slug, title, label in CARDRUSH_TITLES:
+        url = CARDRUSH_BASE + slug + "/buying_prices"
+        try:
+            items, last_page = _cardrush_fetch(slug)
+            if not items:
+                raise RuntimeError("cardrush: empty items")
+            got, st = _parse_cardrush_items(master, items, title, label, url, now, checked)
+            rows.extend(got)
+            stats.update(st)
+            info[slug] = {"fetched": len(items), "rows": len(got), "lastPage": last_page, "detail": dict(st)}
+            ok += 1
+        except Exception as e:  # noqa: BLE001
+            info[slug] = {"error": str(e)[:160]}
+    if ok == 0:
+        raise RuntimeError("cardrush: all titles failed")
+    pairs = collections.defaultdict(set)
+    for r in rows:
+        pairs[(r["product"], r["condition"])].add(r["price"])
+    conflicts = {k for k, v in pairs.items() if len(v) > 1}
+    if conflicts:
+        stats["conflict_dropped"] = sum(1 for r in rows if (r["product"], r["condition"]) in conflicts)
+        rows = [r for r in rows if (r["product"], r["condition"]) not in conflicts]
+    good, bad = cs.finalize_rows(master, rows)
+    return {"ok": True, "rows": good,
+            "stats": {"rows": len(good), "rejected": len(bad), "titles": info,
+                      "detail": dict(stats)}, "rejected": bad}
+
+
+# --------------------------------------------------------------------------- BIGWEB API（ワンピース買取）
+def _bigweb_fetch():
+    """BIGWEB 公式通販 買取API（100件/ページ）を全ページ取得する。"""
+    items = []
+    page = 1
+    page_count = 1
+    hdrs = {"Origin": "https://www.bigweb.co.jp", "Referer": BIGWEB_URL}
+    while page <= 40:
+        url = f"{BIGWEB_API}&page={page}"
+        raw, _ = http_get(url, timeout=45, headers=hdrs)
+        d = json.loads(raw.decode("utf-8", "replace"))
+        if not d.get("success"):
+            raise ValueError("bigweb: api not success")
+        batch = d.get("items") or []
+        items.extend(batch)
+        try:
+            page_count = int(((d.get("pagenate") or {}).get("pageCount")) or 1)
+        except Exception:  # noqa: BLE001
+            page_count = page
+        if not batch or page >= page_count:
+            break
+        page += 1
+        time.sleep(0.15)
+    return items, page_count
+
+
+def _bigweb_code(x):
+    c = str(x.get("comment") or "").strip()
+    m = re.match(r"^([A-Za-z0-9]+-[A-Za-z0-9]+)", c)
+    return cs.code_norm(m.group(1)) if m else ""
+
+
+def _bigweb_class(x):
+    """BIGWEB の fname【…】・rarity → 版区分（NORM/PAR/SP）。判別不能・コミパラ・ドン・その他は None。"""
+    fn = str(x.get("fname") or "").strip()
+    rar = str((x.get("rarity") or {}).get("slip") or "").strip()
+    if "ドン" in fn or "ドン" in rar:
+        return None
+    if fn:
+        if "コミパラ" in fn:
+            return None  # コミパラは公式拡張で区分を確認できないため保留
+        if "SP" in fn:
+            return "SP"
+        if "/P" in fn or "パラレル" in fn:
+            return "PAR"
+        return None  # ※注記付き fname・金枠・TR 等は版を特定できない
+    r = cs.N(rar).upper()
+    if r in ("シークレット", "SR", "L", "R", "C", "UC", "SEC"):
+        return "NORM"
+    return None
+
+
+def _resolve_bigweb_onepiece(master, x):
+    cd = _bigweb_code(x)
+    vc = _bigweb_class(x)
+    if not cd or vc not in ("NORM", "PAR", "SP"):
+        return None
+    cands = [p for p in (master.s_by_code.get(cd) or [])
+             if p.get("t") == "one_piece" and p.get("y") == "single" and p["id"] in master.by_id]
+    if not cands:
+        return None
+    nm = str(x.get("name") or "")
+    pool = [p for p in cands if cs.compact(p["n"]) == cs.compact(nm)]
+    if not pool:
+        pool = [p for p in cands if cs.sq(p["n"]) == cs.sq(nm)]
+    if not pool:
+        return None
+    mp = [p for p in pool if _op_rar_class_market(p.get("r")) == vc]
+    if len(mp) != 1:
+        return None
+    if not _op_ext_variant_ok(master, cd, vc):
+        return None
+    return mp[0]
+
+
+def _parse_bigweb_items(master, items, now, checked):
+    rows = []
+    stats = collections.Counter()
+    obs = now.date().isoformat()
+    posted = checked
+    for x in items:
+        try:
+            amt = int(x.get("price") or 0)
+        except Exception:  # noqa: BLE001
+            amt = 0
+        if amt <= 0:
+            stats["skip_price0"] += 1
+            continue
+        if x.get("is_sold_out"):
+            stats["skip_sold_out"] += 1
+            continue
+        p = _resolve_bigweb_onepiece(master, x)
+        if not p:
+            stats["held_single"] += 1
+            continue
+        name = cs.N(x.get("name") or "")
+        fn = str(x.get("fname") or "").strip()
+        rar = str((x.get("rarity") or {}).get("slip") or "").strip()
+        code = _bigweb_code(x)
+        shown = " ".join(v for v in (name, fn, rar, code) if v)
+        terms = ("BIGWEB公式通販 買取価格（api.bigweb.co.jp game_id=177 is_purchase=1 を "
+                 + now.strftime("%Y-%m-%d %H:%M") + " 取得）の掲載価格。状態・在庫・受付は公式で要確認。 表記: " + shown)
+        row = _make_row(
+            master, p["id"], shop=SHOP_BIGWEB, region=REGION_UNKNOWN, method="mail_in",
+            price=amt, condition="通常", source="bigweb-api", url=BIGWEB_URL, terms=terms,
+            observed=obs, checked_at=checked, posted=posted, unit="枚",
+            src_key="bigweb-api:" + str(x.get("id")), src_name=shown)
+        if row:
+            rows.append(row)
+            stats["single"] += 1
+    return rows, stats
+
+
+def collect_bigweb(master, now):
+    checked = now.isoformat(timespec="seconds")
+    items, page_count = _bigweb_fetch()
+    if not items:
+        raise RuntimeError("bigweb: empty items")
+    rows, stats = _parse_bigweb_items(master, items, now, checked)
+    pairs = collections.defaultdict(set)
+    for r in rows:
+        pairs[(r["product"], r["condition"])].add(r["price"])
+    conflicts = {k for k, v in pairs.items() if len(v) > 1}
+    if conflicts:
+        stats["conflict_dropped"] = sum(1 for r in rows if (r["product"], r["condition"]) in conflicts)
+        rows = [r for r in rows if (r["product"], r["condition"]) not in conflicts]
+    good, bad = cs.finalize_rows(master, rows)
+    return {"ok": True, "rows": good,
+            "stats": {"rows": len(good), "rejected": len(bad),
+                      "pages": page_count, "detail": dict(stats)}, "rejected": bad}
