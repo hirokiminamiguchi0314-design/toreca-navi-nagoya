@@ -288,6 +288,17 @@ def owned_single_row(r):
     return False
 
 
+def _purge_amtaf_official(feed):
+    """宅配Web(kaitori-amtaf.com / officialSource=="amtaf-official")は停止済み。
+    skip で収集を止めていても、既存フィードに残った古い行が休日非表示の解除などで
+    復活しないよう、毎回必ず除去する（AMTAFのX由来 @AMTAF_SHOP_2 / @AMTAF_SHOP は
+    x-* ソースなのでここでは消さない）。"""
+    prices = feed.get("prices", [])
+    kept = [r for r in prices if r.get("officialSource") != "amtaf-official"]
+    feed["prices"] = kept
+    return len(prices) - len(kept)
+
+
 def main():
     ap = argparse.ArgumentParser(description="CARD MARKET Mac patrol ② シングル (公式Web)")
     ap.add_argument("--dry-run", action="store_true")
@@ -354,7 +365,9 @@ def main():
     rows_dedup = list({(r["product"], r["shop"], r.get("condition")): r for r in all_rows}.values())
 
     def mutate(f, n):
+        purged_amtaf = _purge_amtaf_official(f)
         st = cs.replace_rows(f, rows_dedup, owned)
+        st["purged_amtaf_official"] = purged_amtaf
         st["by_source"] = dict(collections.Counter(r["officialSource"] for r in rows_dedup))
         st["by_type"] = dict(collections.Counter(r["type"] for r in rows_dedup))
         return st
