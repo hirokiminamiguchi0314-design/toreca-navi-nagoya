@@ -6179,7 +6179,8 @@ function f7ShopDetail(){
     const condPool=conf?x.valid:x.refs
     const condRows=(()=>{const m=new Map();for(const o of condPool){const c=String(meta36(o)?.condition||'').normalize('NFKC').trim();if(!m.has(c))m.set(c,o)}return [...m.entries()]})()
     const multiCond=condRows.length>1
-    const badge=multiCond?(conf?'確定':'参考'):`${f7CondLabel(p)}・${conf?'確定':'参考'}`
+    const singleCondTxt=String(meta36(top)?.condition||'').normalize('NFKC').trim()
+    const badge=multiCond?(conf?'確定':'参考'):`${f7CondLabel(singleCondTxt?{...p,cond:singleCondTxt}:p)}・${conf?'確定':'参考'}`
     const seriesTxt=String(p.s||setOf(p)||'').trim()
     const sub=[p.c,(seriesTxt&&!(String(p.c||'').normalize('NFKC').includes(seriesTxt.normalize('NFKC'))))?seriesTxt:''].filter(Boolean).join('／')+((r.limit&&r.limit!=='未確認')?`・上限 ${h(r.limit)}`:'')
     /* 同じ店舗でシュリンク有・無など複数状態の価格がある場合は、状態ごとの金額を並べて誤解を防ぐ */
