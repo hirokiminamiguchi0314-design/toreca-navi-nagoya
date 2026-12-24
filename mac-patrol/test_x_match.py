@@ -11,6 +11,7 @@
   6. 生成した価格行がサイト互換の validate_row を通ること
 """
 import collections
+import json
 import os
 import re
 import sys
@@ -21,6 +22,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import common_sync as cs  # noqa: E402
 import extra_stores as ex  # noqa: E402
+import job_web_box as jb  # noqa: E402
 import job_x_patrol as jx  # noqa: E402
 
 
@@ -1064,6 +1066,31 @@ def main():
     check("ルフィ eb04-061 が OP18-118 に誤マッチしない",
           all(not (x["name"] == "モンキー・D・ルフィ" and x["price"] == 1100000 and "OP18-118" in str(x.get("terms", ""))) for x in r_lf)
           and all(not (x["product"] == "product_6a081dac768a42106447" and x["price"] == 1100000) for x in r_lf), str([(x["name"], x["price"], x["product"]) for x in r_lf]))
+
+    # J) 買取EXPOの残枠0（available=false）は消さずに acceptance=ended（本日受付終了）で残す
+    expo_catalog = {"updated": "2026-12-24 22:55 JST", "products": [
+        {"id": "p1", "name": "ニンジャスピナー", "price": 6300, "limit": 10, "category": "pokemon",
+         "kind": "box", "remaining": 0, "available": False, "note": ""},
+        {"id": "p2", "name": "ニンジャスピナーシュリ無", "price": 5400, "limit": 42, "category": "pokemon",
+         "kind": "unsealed", "remaining": 31, "available": True, "note": ""},
+    ]}
+    orig_http_get = jb.http_get
+    jb.http_get = lambda url, **kw: json.dumps(expo_catalog, ensure_ascii=False).encode("utf-8")
+    try:
+        expo_res = jb.collect_expo(m, cs.parse_now("2026-12-24T22:55:00+09:00"))
+    finally:
+        jb.http_get = orig_http_get
+    expo_rows = expo_res.get("rows", [])
+    got_expo = {(r["product"], r["condition"], r["price"], r["acceptance"]) for r in expo_rows}
+    check("EXPO 枠終了のシュリンク有は acceptance=ended で残る",
+          ("product_4cce941f81a7a653e43c", "シュリンク有", 6300, "ended") in got_expo, str(got_expo))
+    check("EXPO 受付中のシュリンク無は acceptance=accepting のまま",
+          ("product_4cce941f81a7a653e43c", "シュリンク無", 5400, "accepting") in got_expo, str(got_expo))
+    check("EXPO ended 行も validate_row を通過する",
+          all(m.validate_row(r)[0] for r in expo_rows), str([(r["name"], m.validate_row(r)) for r in expo_rows]))
+    bad_acc = dict(expo_rows[0], acceptance="stopped") if expo_rows else {}
+    check("validate_row は未知の acceptance=stopped を弾く",
+          bool(bad_acc) and m.validate_row(bad_acc)[1] == "state", str(m.validate_row(bad_acc) if bad_acc else None))
 
     print(f"\nRESULT: {passed} passed, {failed} failed")
     sys.exit(1 if failed else 0)

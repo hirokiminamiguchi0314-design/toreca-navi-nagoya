@@ -1264,6 +1264,9 @@ const invLotPlanned=(inv,id)=>(inv.plans||[]).filter(pl=>pl.status==='active').r
  }
  // ===== DETAIL / DEMAND RADAR : refined design (IMG_9637 / IMG_9638) =====
 const dstateCls=s=>/確定/.test(s)?'ok':/期限切れ|受付終了|取得失敗|終了/.test(s)?'expired':/参考/.test(s)?'ref':'unknown'
+// 当日枠の「本日受付終了」（acceptance=ended を当日取得した行）。最高買取の計算（valid）には入れない。
+const jstDayOfT=t=>{const n=Number.isFinite(t)?t:Date.parse(t);return Number.isFinite(n)?new Date(n+32400000).toISOString().slice(0,10):''}
+const endedTodayOffer=o=>{const r=meta36(o);const a=r&&(r.acceptance||r.accept);if(a!=='ended')return false;const ck=r&&(Number.isFinite(r.checked)?r.checked:Date.parse(r.checkedAt||''));return jstDayOfT(Number.isFinite(ck)?ck:time(o))===jstDayOfT(Date.now())}
 const dsvgIco=(d,size=16)=>`<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`
 const dico={
   store:dsvgIco('M3 9l1.5-5h15L21 9M4 9v11h16V9M9 20v-6h6v6M3 9h18'),
@@ -1301,8 +1304,9 @@ function detailHero(p,x,linkable=true){
   const validTop=ds.validRank[0]||null
   const refTop=[...x.refs].sort((a,b)=>b[2]-a[2]||time(b)-time(a))[0]||null
   const otherTop=x.other?.length?[...x.other].sort((a,b)=>b.o[2]-a.o[2])[0]:null
+  const otherToday=!!otherTop&&endedTodayOffer(otherTop.o)
   const isRef=!validTop&&!!refTop
-  const priceLabel=validTop?(R3Prices.local(validTop)?'愛知店頭・最高確定':'最高確定買取'):isRef?(meta36(refTop)?.homura?'条件付き参考価格':'参考価格'):otherTop?(otherTop.state||'未確認'):'未取得'
+  const priceLabel=validTop?(R3Prices.local(validTop)?'愛知店頭・最高確定':'最高確定買取'):isRef?(meta36(refTop)?.homura?'条件付き参考価格':'参考価格'):otherTop?(otherToday?'本日受付終了':(otherTop.state||'未確認')):'未取得'
   const rawCond=p.cond||''
   const cond=/^通常$|未確認|未記載|未明記|^$/.test(rawCond)?'':rawCond
   const cat=[types[kind(p)],p.r||p.g,cond].filter(Boolean).join(' ／ ')
@@ -1314,7 +1318,7 @@ function detailHero(p,x,linkable=true){
   const needLabel=top?`需要：${ds.level==='high'?'高':ds.level==='mid'?'中':'低'}`:'需要：—'
   const badge=validTop?`<span class="sbadge top"><i aria-hidden="true">👑</i><span class="sbName">${shopLabel(validTop)}</span><b>${money(validTop[2])}</b></span>`
     :isRef?`<span class="sbadge second"><span class="sbName">${shopLabel(refTop)}</span><b>${money(refTop[2])}</b></span><span class="sbadge other">参考</span>`
-    :otherTop?`<span class="sbadge other"><span class="sbName">${shopLabel(otherTop.o)}</span><b>${money(otherTop.o[2])}</b></span><span class="sbadge other">${h(otherTop.state||'未確認')}</span>`:''
+    :otherTop?`<span class="sbadge other"><span class="sbName">${shopLabel(otherTop.o)}</span><b>${money(otherTop.o[2])}</b></span><span class="sbadge ${otherToday?'today':'other'}">${h(otherToday?'本日受付終了':(otherTop.state||'未確認'))}</span>`:''
   const imgTag=linkable?`<a class="dheroImg" href="${h(href)}" aria-label="${h(p.n)}">${imgHtml}</a>`:`<span class="dheroImg">${imgHtml}</span>`
   const nameTag=linkable?`<a class="dheroName" href="${h(href)}"><b>${h(p.n)}</b></a>`:`<b class="dheroName">${h(p.n)}</b>`
   return `<section class="dhero">`+
@@ -1370,9 +1374,11 @@ function detailShopList(p,x){
   const validSMC=new Set(validRank.map(o=>shopCanon(o)+'|'+o[1]+'|'+condOf(o)))
   const refRank=dedup([...x.refs].filter(o=>!validSMC.has(shopCanon(o)+'|'+o[1]+'|'+condOf(o))),o=>shopCanon(o)+'|'+o[1]+'|'+condOf(o)).sort((a,b)=>b[2]-a[2]||time(b)-time(a))
   const refSM=new Set(refRank.map(o=>shopCanon(o)+'|'+o[1]))
-  const otherSorted=dedup([...(x.other||[])].filter(v=>!validSM.has(shopCanon(v.o)+'|'+v.o[1])&&!refSM.has(shopCanon(v.o)+'|'+v.o[1])),o=>shopCanon(o)+'|'+o[1]).sort((a,b)=>time(b.o)-time(a.o)||b.o[2]-a.o[2])
+  const todayEndedRank=dedup([...(x.other||[])].filter(v=>endedTodayOffer(v.o)&&!validSMC.has(shopCanon(v.o)+'|'+v.o[1]+'|'+condOf(v.o))).map(v=>({o:v.o,state:'本日受付終了'})),o=>shopCanon(o)+'|'+o[1]+'|'+condOf(o)).sort((a,b)=>b.o[2]-a.o[2]||time(b.o)-time(a.o))
+  const otherSorted=dedup([...(x.other||[])].filter(v=>!endedTodayOffer(v.o)&&!validSM.has(shopCanon(v.o)+'|'+v.o[1])&&!refSM.has(shopCanon(v.o)+'|'+v.o[1])),o=>shopCanon(o)+'|'+o[1]).sort((a,b)=>time(b.o)-time(a.o)||b.o[2]-a.o[2])
   const entries=[
     ...validRank.map(o=>({o,state:'確定価格'})),
+    ...todayEndedRank,
     ...refRank.map(o=>({o,state:meta36(o)?.homura?'条件付き参考価格':'参考価格'})),
     ...otherSorted.map(v=>({o:v.o,state:v.state||'未確認'}))
   ]
@@ -1382,7 +1388,7 @@ function detailShopList(p,x){
     if(!sub.length)return null
     const byShop=new Map()
     for(const e of sub){
-      const k=shopCanon(e.o)
+      const k=shopCanon(e.o)+(e.state==='本日受付終了'?'|endedToday':'')
       if(!byShop.has(k))byShop.set(k,[])
       byShop.get(k).push(e)
     }
@@ -1416,11 +1422,14 @@ function detailShopList(p,x){
       const termsList=items.map(it=>{const rr=meta36(it.o);return [shortCond(condOf(it.o)),rr?.terms,rr?.limit?'上限:'+rr.limit:'',rr?.hours].filter(Boolean).join(' / ')}).filter(Boolean)
       const hasTerms=termsList.length>0
       const rank=pad2(n)
-      const accepted=o[4]===2||buybackAcceptance.state(r||{})==='ended'?'受付終了':r?.application||((r?.accept||r?.acceptance)==='accepting'||o[4]===1?'受付中':'')
+      const endedToday=state==='本日受付終了'||endedTodayOffer(o)
+      const stateLabel=endedToday?'本日受付終了':state
+      const stateCls=endedToday?'today':dstateCls(state)
+      const accepted=endedToday?'':(o[4]===2||buybackAcceptance.state(r||{})==='ended'?'受付終了':r?.application||((r?.accept||r?.acceptance)==='accepting'||o[4]===1?'受付中':''))
       return `<div class="dshopRankRow${isTop?' is-top':''}">`+
         `<span class="srank dshopRank" aria-hidden="true">${rank}</span>`+
         `<div class="dshopRankMid">`+
-          `<div class="dshopNameLine">${dshopIconHtml(shopName)}<a class="dshopName dshopNameLink" href="${h(route(47,{shop:o[0],q:''},true))}" aria-label="${h(shopName)} の店舗詳細">${h(shopName)}<span class="dshopGo" aria-hidden="true">›</span></a>${isTop?'<span class="topBadge"><i aria-hidden="true">👑</i> 最高</span>':''}<span class="dstate ${dstateCls(state)}">${h(state)}</span>${accepted?`<span class="dstate ${accepted==='受付中'?'ok':accepted==='受付終了'?'expired':'unknown'}">${h(accepted)}</span>`:''}</div>`+
+          `<div class="dshopNameLine">${dshopIconHtml(shopName)}<a class="dshopName dshopNameLink" href="${h(route(47,{shop:o[0],q:''},true))}" aria-label="${h(shopName)} の店舗詳細">${h(shopName)}<span class="dshopGo" aria-hidden="true">›</span></a>${isTop?'<span class="topBadge"><i aria-hidden="true">👑</i> 最高</span>':''}<span class="dstate ${stateCls}">${h(stateLabel)}</span>${accepted?`<span class="dstate ${accepted==='受付中'?'ok':accepted==='受付終了'?'expired':'unknown'}">${h(accepted)}</span>`:''}</div>`+
           `<div class="sshops dshopCondBadges">${condBadges}</div>`+
           `<small class="dshopAt">${h(area(o))}／${h(methodName)} ・ 取得 ${h(atLabel(o))}${mv?.prev?` ・ 前回 ${money(mv.prev[2])}`:''}</small>`+
           `<div class="dshopMiniActs">`+
@@ -1435,9 +1444,10 @@ function detailShopList(p,x){
         `</div>`+
       `</div>`
     }
-    const active=group.filter(g=>g.lead.state==='確定価格'||g.lead.state.includes('参考'))
-    const stale=group.filter(g=>!(g.lead.state==='確定価格'||g.lead.state.includes('参考')))
-    const head=multi?`<div class="dshopGroupHead">${h(name)}<small>${(active.length||group.length)}店舗</small></div>`:''
+    const active=group.filter(g=>g.lead.state==='確定価格'||g.lead.state.includes('参考')||g.lead.state==='本日受付終了')
+    const stale=group.filter(g=>!(g.lead.state==='確定価格'||g.lead.state.includes('参考')||g.lead.state==='本日受付終了'))
+    const activeShops=active.filter(g=>g.lead.state!=='本日受付終了').length
+    const head=multi?`<div class="dshopGroupHead">${h(name)}<small>${(activeShops||group.length)}店舗</small></div>`:''
     if(active.length&&stale.length){
       return head+active.map(renderRow).join('')+`<details class="sMore dshopExpiredMore"><summary>期限切れ・過去の掲載（${stale.length}店舗）</summary>${stale.map(renderRow).join('')}</details>`
     }

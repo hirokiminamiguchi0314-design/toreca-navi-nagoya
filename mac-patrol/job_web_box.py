@@ -179,12 +179,24 @@ def collect_expo(master, now):
             return cand[0], "resolved_multi"
         return None, "ambig"
 
+    # 受付状態: available=false / remaining=0 は「本日の受付枠終了」。
+    # 商品を消さずに acceptance="ended"（サイト側で「本日受付終了」表示・最高買取の計算からは除外）として残す。
+    def quota_state(e):
+        if int(e.get("price") or 0) <= 0:
+            return None
+        if not e.get("available") or int(e.get("remaining") or 0) <= 0:
+            return "ended"
+        return "accepting"
+
+    ended_note = " 本日の受付枠終了（残り0）。受付状況は公式で要確認。"
+
     for kind in ("box", "unsealed"):
         for e in products:
             if e.get("category") not in EXPO_T or e.get("kind") != kind:
                 continue
-            if not e.get("available") or int(e.get("price") or 0) <= 0:
-                stats["skip_unavailable_" + kind] += 1
+            acc = quota_state(e)
+            if not acc:
+                stats["skip_no_price_" + kind] += 1
                 continue
             if e["category"] == "yugioh" and not e["name"].lower().startswith("遊戯王"):
                 pass
@@ -204,19 +216,20 @@ def collect_expo(master, now):
             row = master.make_row(
                 p["id"], shop=SHOP_EXPO, region="愛知", method="bring_in", price=int(e["price"]),
                 condition=cond, source="kaitori-expo", url=EXPO_URL,
-                terms=terms_box + (" 特記: " + e["note"] if e.get("note") else ""),
-                observed=obs, checked_at=checked, posted=posted, unit="個",
+                terms=terms_box + (" 特記: " + e["note"] if e.get("note") else "") + (ended_note if acc == "ended" else ""),
+                observed=obs, checked_at=checked, posted=posted, unit="個", acceptance=acc,
                 src_key="kaitori-expo:" + str(e.get("id")), src_name=e["name"])
             if row:
                 rows.append(row)
-                stats["box_" + why] += 1
+                stats[("box_stopped_" if acc == "ended" else "box_") + why] += 1
 
     # packs: master のパック名と完全一致のみ
     for e in products:
         if e.get("category") not in EXPO_T or e.get("kind") != "pack":
             continue
-        if not e.get("available") or int(e.get("price") or 0) <= 0:
-            stats["skip_unavailable_pack"] += 1
+        acc = quota_state(e)
+        if not acc:
+            stats["skip_no_price_pack"] += 1
             continue
         t = EXPO_T[e["category"]]
         n = cs.sq(e["name"])
@@ -224,12 +237,13 @@ def collect_expo(master, now):
         if len(cand) == 1 and not master.image_blocked(cand[0]["id"]):
             row = master.make_row(
                 cand[0]["id"], shop=SHOP_EXPO, region="愛知", method="bring_in", price=int(e["price"]),
-                condition="未開封", source="kaitori-expo", url=EXPO_URL, terms=terms_box,
-                observed=obs, checked_at=checked, posted=posted, unit="個",
+                condition="未開封", source="kaitori-expo", url=EXPO_URL,
+                terms=terms_box + (ended_note if acc == "ended" else ""),
+                observed=obs, checked_at=checked, posted=posted, unit="個", acceptance=acc,
                 src_key="kaitori-expo:" + str(e.get("id")), src_name=e["name"])
             if row:
                 rows.append(row)
-                stats["pack"] += 1
+                stats["pack_stopped" if acc == "ended" else "pack"] += 1
         else:
             stats["held_pack"] += 1
 
@@ -238,7 +252,8 @@ def collect_expo(master, now):
     for e in products:
         if e.get("kind") != "single" or e.get("category") == "psa":
             continue
-        if not e.get("available") or int(e.get("price") or 0) <= 0:
+        acc = quota_state(e)
+        if not acc:
             continue
         pid = man_single.get(e["name"])
         if not pid or pid not in master.by_id:
@@ -247,12 +262,13 @@ def collect_expo(master, now):
             continue
         row = master.make_row(
             pid, shop=SHOP_EXPO, region="愛知", method="bring_in", price=int(e["price"]),
-            condition="通常", source="kaitori-expo", url=EXPO_URL, terms=terms_single,
-            observed=obs, checked_at=checked, posted=posted, unit="枚",
+            condition="通常", source="kaitori-expo", url=EXPO_URL,
+            terms=terms_single + (ended_note if acc == "ended" else ""),
+            observed=obs, checked_at=checked, posted=posted, unit="枚", acceptance=acc,
             src_key="kaitori-expo:" + str(e.get("id")), src_name=e["name"])
         if row:
             rows.append(row)
-            stats["generic_single"] += 1
+            stats["generic_single_stopped" if acc == "ended" else "generic_single"] += 1
 
     # PSA
     psa = [p for p in master.market_products if p.get("y") == "psa"]
@@ -288,8 +304,9 @@ def collect_expo(master, now):
     for e in products:
         if e.get("category") != "psa":
             continue
-        if not e.get("available") or int(e.get("price") or 0) <= 0:
-            stats["skip_unavailable_psa"] += 1
+        acc = quota_state(e)
+        if not acc:
+            stats["skip_no_price_psa"] += 1
             continue
         if not e["name"].startswith("PSA10"):
             stats["psa_non10"] += 1
@@ -312,11 +329,12 @@ def collect_expo(master, now):
         row = master.make_row(
             p["id"], shop=SHOP_EXPO, region="愛知", method="bring_in", price=int(e["price"]),
             condition="PSA" + cs.N(p.get("g") or "10"), source="kaitori-expo", url=EXPO_URL,
-            terms=terms_psa, observed=obs, checked_at=checked, posted=posted, unit="枚",
+            terms=terms_psa + (ended_note if acc == "ended" else ""),
+            observed=obs, checked_at=checked, posted=posted, unit="枚", acceptance=acc,
             src_key="kaitori-expo:" + str(e.get("id")), src_name=e["name"])
         if row:
             rows.append(row)
-            stats["psa"] += 1
+            stats["psa_stopped" if acc == "ended" else "psa"] += 1
     good, bad = cs.finalize_rows(master, rows)
     return {"ok": True, "rows": good, "stats": {"fetched": len(products), "rows": len(good), "rejected": len(bad),
                                                 "updated": upd, "detail": dict(stats)}, "rejected": bad}

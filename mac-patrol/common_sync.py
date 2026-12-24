@@ -551,7 +551,8 @@ class Master:
             return False, "url"
         if not re.match(r"^\d{4}-\d{2}-\d{2}$", str(r.get("observed") or "")):
             return False, "observed"
-        if r.get("state") != "confirmed" or r.get("acceptance") != "accepting":
+        # acceptance: accepting=受付中 / ended=本日受付終了（枠満了）。ended もサイト側で「受付終了」扱い・最高買取の対象外。
+        if r.get("state") != "confirmed" or r.get("acceptance") not in ("accepting", "ended"):
             return False, "state"
         cond = str(r.get("condition") or "")
         if not cond or BANNED_COND.search(cond):
@@ -567,7 +568,7 @@ class Master:
     # ---------------------------------------------------------------- row factory
     def make_row(self, pid, *, shop, region, method, price, condition, source, url, terms,
                  observed, checked_at, posted=None, unit=None, grade=None, src_key=None,
-                 src_name=None):
+                 src_name=None, acceptance="accepting"):
         p = self.by_id.get(pid)
         if not p:
             return None
@@ -592,7 +593,7 @@ class Master:
             "product": p["id"], "title": p["t"], "type": y, "name": p["n"], "code": code,
             "rarity": rarity, "series": series, "condition": condition, "shop": shop,
             "region": region, "method": method, "price": int(price), "state": "confirmed",
-            "acceptance": "accepting", "observed": observed, "checkedAt": checked_at,
+            "acceptance": acceptance, "observed": observed, "checkedAt": checked_at,
         }
         if posted:
             row["posted"] = posted

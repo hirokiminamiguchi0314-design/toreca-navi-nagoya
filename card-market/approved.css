@@ -96,6 +96,7 @@ header.light.singleHead{padding:14px 13px 8px;margin:-12px -13px 8px;background:
 .sbadge.top{background:#ffe6a1;color:#3d2b06}
 .sbadge.second{background:#d5e6fc;color:#12386d}
 .sbadge.other{background:#ebe4d5;color:#5c5344}
+.sbadge.today{background:#fde4e1;color:#c01f19;box-shadow:inset 0 0 0 1px rgba(192,31,25,.22)}
 .sprev{display:block;margin-top:5px;padding-bottom:5px;font-size:11px;color:#6d6455;position:relative;width:max-content;max-width:100%}
 .sprev:after{content:'';position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:2px;background:linear-gradient(90deg,#6d28d9,#c4b5fd)}
 .sright{display:flex;flex-direction:column;align-items:flex-end;min-width:78px}
@@ -220,6 +221,7 @@ header.light.singleHead{padding:14px 13px 8px;margin:-12px -13px 8px;background:
 .dstate{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:9.5px;font-weight:800;line-height:1.4;white-space:nowrap}
 .dstate.ok{background:#e4f5ea;color:#0f7a3d}
 .dstate.expired{background:#fdeaea;color:#b93a32}
+.dstate.today{background:#fde4e1;color:#c01f19;box-shadow:inset 0 0 0 1px rgba(192,31,25,.22)}
 .dstate.ref{background:#fff1d6;color:#8a5a09}
 .dstate.unknown{background:#ece8de;color:#5c5344}
 .dshopPriceWrap{flex:none;text-align:right;padding-left:4px}
