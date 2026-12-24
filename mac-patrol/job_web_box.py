@@ -624,6 +624,11 @@ def collect_homura(master, now):
                 if not pid:
                     stats["held_pokemon"] += 1
                     continue
+                # 2026-12-24: 【プロモセット】30th CELEBRATIONプロモ9種セット 等が通常 30th celebration BOX に
+                # 誤マッチしないよう、商品名に無い別商品の目印語（プロモ/FUTURISTIC/パック等）があれば採用しない
+                if cs.variant_blocked(master.by_id.get(pid), name):
+                    stats["held_pokemon_mixin"] += 1
+                    continue
                 if prices.get("シュリンク有り"):
                     r = master.make_row(pid, shop=SHOP_HOMURA, region="愛知", method="bring_in",
                                         price=prices["シュリンク有り"], condition="シュリンク有",
@@ -666,7 +671,7 @@ def collect_homura(master, now):
                         stats["box"] += 1
                     continue
                 p = master.find_box(name, "one_piece")
-                if not p:
+                if not p or cs.variant_blocked(p, name):
                     stats["held_one_piece"] += 1
                     continue
                 if prices.get("BOX"):

@@ -59,8 +59,66 @@ RARITY_RE = re.compile(
 CODE_PATTERNS = [
     re.compile(r"\d{1,3}/\d{1,3}(?:/[A-Za-z]+)?"),
     re.compile(r"\d{1,3}/[A-Za-z]{1,3}-?P"),
+    re.compile(r"[A-Za-z]{2,4}\d{1,2}[A-Za-z]{0,2}/[A-Za-z]+-\d{1,2}-\d{1,3}"),  # UA03BT/HTR-1-037
+    re.compile(r"(?:OP|EB|ST|PRB|RB|SP)\d{1,2}-\d{2,3}", re.I),  # OP18-118 / eb04-061
     re.compile(r"[A-Z]{1,4}\d{1,2}[A-Z]?-\d{2,3}"),
 ]
+
+# ---- 誤爆防止ガード（2026-12-24 追加） --------------------------------------
+# 販売・入荷・告知ツイート（買取表ではない）を丸ごとスキップする
+SALES_ONLY_RE = re.compile(
+    r"商品案内|入荷しました|入荷いたしました|入荷致しました|入荷情報|再入荷|販売中|販売します|販売いたします"
+    r"|で販売|販売開始|販売価格|店頭販売|特価販売|特価|お求めの|お買い求め|お探しの方|予約受付|予約開始"
+    r"|受付開始|完売|お買い得品|値下げ|お安くなって|くじ作成|クジ作成|オリパ|1口|全\d+口")
+# 明確な買取見出しがあれば販売語が混ざっていても買取投稿として扱う
+BUYBACK_HEADING_RE = re.compile(
+    r"買取表|買取価格|買取価格表|買取情報|高価買取|高額買取|強化買取|買取強化|買取募集|買取大募集|買取中"
+    r"|買取致します|買取いたします|買取しております|買取っております|買い取ります|買い取って|本日の買取"
+    r"|買取保証|買取査定|超強化買取|高く買い取|買取速報")
+# カード（5タイトル）買取ではない投稿
+NON_TCG_POST_RE = re.compile(
+    r"フィギュア|プライズ|一番くじ|カードダス|SOFVIMATES|#3DS|#Switch|Switch2|ゲーム\s*買取|#ゲーム"
+    r"|ヴァイスシュヴァルツ|WSBuyList|#デュエマ|デュエル・マスターズ")
+
+def guarded_post_reason(text):
+    """投稿丸ごとスキップすべきなら理由文字列、そうでなければ空文字。"""
+    t = preprocess(text or "")
+    m = NON_TCG_POST_RE.search(t)
+    if m:
+        return "non_tcg_post:" + m.group(0)[:20]
+    if SALES_ONLY_RE.search(t) and not BUYBACK_HEADING_RE.search(t):
+        return "sales_post"
+    return ""
+
+
+# BOXのシュリンク有/無ペア（5900/5200 等、4桁以上）だけを対象にする（カード番号 347/190 等は除外）
+_RATIO_PAIR_RE = re.compile(r"[1-9]\d{3,5}\s*/\s*[1-9]\d{3,5}")
+
+_SMALL_PRICE_RE = re.compile(r"(?:¥|￥)\s*[0-9]{1,2}(?![0-9,])|(?<![0-9,])[0-9]{1,2}\s*円")
+
+def count_price_tokens(text):
+    spans = []
+    for pat in PRICE_PATTERNS + [_SMALL_PRICE_RE]:
+        for m in pat.finditer(text):
+            spans.append((m.start(), m.end()))
+    spans.sort()
+    merged = []
+    for s, e in spans:
+        if merged and s < merged[-1][1]:
+            continue
+        merged.append((s, e))
+    return len(merged)
+
+def ambiguous_ocr_line(line):
+    """OCR合成行が2商品・2価格（A 7300/6500 ¥70 B ¥13,000 等）を1行に混ぜている場合は誤爆の温床なので使わない。"""
+    t = preprocess(line)
+    n = count_price_tokens(t)
+    if n >= 2:
+        return "multi_price"
+    if n >= 1 and _RATIO_PAIR_RE.search(t):
+        return "ratio_pair_with_price"
+    return ""
+
 COND_WORDS = ("買取", "買取価格", "買取表", "価格", "更新", "本日", "BOX", "ボックス", "未開封",
               "シュリンク", "あり", "なし", "有", "無", "テープカット", "テープあり", "テープなし",
               "高価", "高額", "単価", "強化", "募集", "募集中", "大募集", "限定", "1ED",
@@ -207,6 +265,17 @@ def analyze_line(line, pending_name, master):
         name_part = clean_name(pending_name)
     psa_hint = re.search(r"PSA\s*(10|9)", ctx)
 
+    # --- 誤爆防止（2026-12-24）: 別商品の目印語が文脈にある候補は使わない
+    def single_ok(p):
+        return p is not None and not cs.variant_blocked(p, ctx)
+
+    def box_ok(p):
+        if p is None or cs.is_card_coded_box(p):
+            return False
+        if p.get("id") == cs.THIRTY_CELEBRATION_BOX_ID and cs.is_30th_mixin(ctx):
+            return False
+        return not cs.variant_blocked(p, ctx)
+
     out = []
     # 1) PSA
     if psa_hint and code:
@@ -220,13 +289,13 @@ def analyze_line(line, pending_name, master):
     if code:
         for nm in names:
             p = master.find_single(nm, code, rarity=rarity or None)
-            if p:
+            if single_ok(p):
                 out.append((p, price, _cond_candidates(p, flags), line))
                 return out
     else:
         for nm in names:
             p = master.find_single(nm, None, rarity=rarity or None)
-            if p:
+            if single_ok(p):
                 out.append((p, price, _cond_candidates(p, flags), line))
                 return out
     # 3) BOX
@@ -237,7 +306,7 @@ def analyze_line(line, pending_name, master):
                 box_names.append(v)
     for nm in box_names:
         p = master.find_box(nm, allow_fuzzy=len(nm) >= 5)
-        if p:
+        if box_ok(p):
             out.append((p, price, _cond_candidates(p, flags), line))
             return out
     return out
@@ -760,6 +829,10 @@ def process_posts(posts, target, master, now, ocr_results, official_source, kind
         dt = _parse_iso_jst(post.get("time"))
         if not dt:
             continue
+        guard = guarded_post_reason(post.get("text") or "")
+        if guard:
+            skipped.append({"url": post.get("url"), "why": guard, "posted": dt.isoformat(timespec="seconds")})
+            continue
         obs = dt.date().isoformat()
         posted = dt.isoformat(timespec="seconds")
         checked = now.isoformat(timespec="seconds")
@@ -821,6 +894,11 @@ def process_posts(posts, target, master, now, ocr_results, official_source, kind
                 synth_lines = ocr_lines_to_text(lines)
                 pending = ""
                 for ln in synth_lines:
+                    amb = ambiguous_ocr_line(ln)
+                    if amb:
+                        skipped.append({"name": ln[:80], "why": "ocr_" + amb, "excerpt": ln[:120]})
+                        pending = ""
+                        continue
                     pz = extract_price(ln)
                     if not pz:
                         c = clean_name(ln)

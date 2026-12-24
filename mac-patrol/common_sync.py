@@ -57,6 +57,46 @@ COND_ALIAS = {
 BANNED_COND = re.compile(r"未確認|未記載|未明記|不明")
 CODE_RE = re.compile(r"\d{1,3}/\d{1,3}|\d{1,3}/[A-Za-z0-9\-]+|[A-Z]{1,3}-?\d{3}")
 
+# ---- 誤爆防止ガード（2026-12-24 追加） --------------------------------------
+THIRTY_CELEBRATION_BOX_ID = "product_c99e20968866a7d74559"
+# 通常の 30th celebration BOX とは別商品を示す語（FUTURISTIC BOX・プロモセット・パック等）
+THIRTY_MIXIN_RE = re.compile(r"FUTURISTIC|プロモ|パック", re.I)
+# 商品名に無い『別商品の目印語』が投稿・行の文脈に含まれていたら、その候補は誤爆として拒否する
+VARIANT_BLOCK_TERMS = (
+    "FUTURISTIC", "プロモ", "パック", "プレミアムデッキセット", "デッキセット", "カードセット",
+    "9種セット", "カートン", "スペシャルセット", "サプライ", "デッキシールド", "スリーブ",
+    "ファイルセット", "コレクションファイル", "カードファイル", "プレイマット",
+    "スターターセット", "スタートデッキ", "カードダス", "SOFVIMATES", "フィギュア", "プライズ", "一番くじ",
+)
+SINGLE_CARD_CODE_RE = re.compile(r"^\d{1,3}/\d{1,3}(?:/[A-Za-z]+)?$")
+
+
+def is_30th_mixin(text: str) -> bool:
+    """通常の 30th celebration BOX に混ぜてはいけない語（FUTURISTIC/プロモ/パック）を含むか。"""
+    return bool(THIRTY_MIXIN_RE.search(N(text or "")))
+
+
+def variant_blocked(product, context: str) -> bool:
+    """候補商品の名前には無い別商品の目印語が文脈にあるなら True（誤爆として拒否）。"""
+    if not product:
+        return False
+    pname = N(product.get("n") or "").lower()
+    ctx = N(context or "").lower()
+    if pname and not ctx:
+        return False
+    for term in VARIANT_BLOCK_TERMS:
+        tl = term.lower()
+        if tl in ctx and tl not in pname:
+            return True
+    return False
+
+
+def is_card_coded_box(product) -> bool:
+    """box なのに型番がカード番号（例 092/101）になっているマスタ異常（シークレットボックス等）。"""
+    if not product or product.get("y") != "box":
+        return False
+    return bool(SINGLE_CARD_CODE_RE.match(str(product.get("c") or "").strip()))
+
 
 # --------------------------------------------------------------------------- text utils
 def N(x) -> str:
@@ -356,7 +396,11 @@ class Master:
 
     # ---------------------------------------------------------------- box / sealed
     def find_box(self, name, title=None, *, allow_fuzzy=True):
-        return self._find_sealed(name, title, kinds=("box",), allow_fuzzy=allow_fuzzy)
+        p = self._find_sealed(name, title, kinds=("box",), allow_fuzzy=allow_fuzzy)
+        # box なのに型番がカード番号のマスタ異常（シークレットボックス 092/101 等）は box として返さない
+        if is_card_coded_box(p):
+            return None
+        return p
 
     def find_sealed(self, name, title=None, kinds=None):
         return self._find_sealed(name, title, kinds=kinds)

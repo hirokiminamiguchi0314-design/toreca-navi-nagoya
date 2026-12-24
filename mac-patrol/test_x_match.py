@@ -951,6 +951,120 @@ def main():
         else:
             os.environ.pop("X_BEARER_TOKEN", None)
 
+    # ======================================================================
+    # 誤爆防止ガードの回帰テスト（2026-12-24 追加）
+    # ======================================================================
+    THIRTY = cs.THIRTY_CELEBRATION_BOX_ID
+
+    # A) 販売・入荷・告知ツイートは丸ごとスキップ（買取見出しが無い）
+    sales_cases = [
+        ("playze 商品案内/入荷",
+         "【#プレイズ大須 商品案内📢】\n\n#遊戯王OCG \n\n遊戯王OCG CHRONICLES DECK DX\nマギストス\n\n入荷しました！！\n\nお求めの方は是非当店までお越しくださいませ💁\n皆様のご来店お待ちしております‼️\n#プレイズ"),
+        ("girafull 入荷いたしました",
+         "#ポケカ #ポケモンカードゲーム ポケモンカード入荷いたしました✨ お求めのお客様は是非当店までお越しください #ジラフル名古屋大須店"),
+        ("girafull キズアリ特価入荷",
+         "#ポケカ ポケカ キズアリ特価 入荷いたしました✨ ぜひお買い求めくださいませ🌈 #GIRAFULL名古屋大須店"),
+        ("raion 1BOX 6,000円で販売します",
+         "🎅らいおんから少し早めのクリスマスプレゼント🎄🎁 🔥ハドウシーカー🔥 ✨シュリンクあり✨ 🎁【1BOX 6,000円】で販売します‼️ 数はなんと50箱相当❣️ 個数制限なし！！ 欲しい方はらいおんへお急ぎください💨 #ポケカ #ハドウシーカー"),
+        ("champion 20000円くじ販売",
+         "✨ワンピース20000円くじ作成いたしました✨ 16時より販売いたします 大当たりには『モンキー・Ⅾ・ルフィ 手配書』🔥🔥 ※お1人様1口までとさせていただきます ぜひ当店までお越しください🙌 ＃大須 ＃ワンピース ＃オリパ"),
+        ("labo ポケカオリパ販売情報",
+         "【ポケカオリパ販売情報】 ただいまカードラボ豊橋店では3種類のオリパを展開中です‼ 🎉カードラボ15周年 1口5,000円 全100口 ✊マキシマム 1口 3,000円 全100口 🌳エンシェント 1口 3,000円 全100口 お好きなものを選んでぜひお試しください‼"),
+        ("torecatchi 入荷情報/値下げ",
+         "#ユニアリ #ユニオンアリーナ ユニオンアリーナ入荷情報📣 ウマ娘デッキ販売コーナー‼️ 大幅値下げしました✨️ ダスカウオッカ ¥13800 オグリキャップ ¥9980 シンボリルドルフ ¥6980 お求めの方は名古屋トレカっちまで‼️"),
+        ("arashi キズあり特価コーナー販売価格",
+         "🔥嵐の商品情報🔥 キズあり特価コーナーの 補充&販売価格を更新しました🔥 是非に……🙇 #嵐のワンピースカード"),
+        ("toremaster お買い得品追加",
+         "🔥遊戯王ゲートボールコーナーお買い得品追加🔥 #黄泉ガエル ウルトラ ¥1280 #EHEROエアーマン VJMP ウルトラ ¥380 などお安くなってます✨ 是非ご来店下さい☺️"),
+    ]
+    for label, text in sales_cases:
+        r, sk = run_text(m, text)
+        check(f"sales post skip: {label}", len(r) == 0 and any(str(s.get("why", "")).startswith("sales_post") or str(s.get("why", "")).startswith("non_tcg") for s in sk), (r, sk))
+        check(f"guarded_post_reason: {label}", bool(jx.guarded_post_reason(text)))
+
+    # B) カード買取ではない投稿（ゲーム・フィギュア・カードダス・デュエマ・WS）もスキップ
+    nontcg_cases = [
+        ("game 3DS ウルトラサン", "🎮#ゲーム 買取情報👾 #3DS #DS ★ポケットモンスターウルトラサン ⇨2,200円買取 ★妖怪ウォッチバスターズ白犬隊 ⇨2,200円買取 #お宝創庫"),
+        ("game Switch2 進撃の巨人", "🎮#ゲーム 買取情報👾 #Switch2 ★進撃の巨人3 通常版 ⇨6,000円買取 ★ゼルダの伝説 #お宝創庫"),
+        ("figure カメックス", "【買取情報】 一番くじ・新作プライズフィギュアの買取価格を更新しました！！ #お宝創庫大府店"),
+        ("carddass ギャラドス", "🔥【ポケモンカードダス ジャンク買取保証】🔥 カードダスもめちゃくちゃ高く買い取ります！！ 🔸ギャラドス 2,000円 🔸ゼニガメ 2,000円"),
+        ("duelmasters 三洋堂", "＃デュエマ 高価買取情報更新 原死殻と宙星始の決断(SR)(S11/S11) ￥1,300 #三洋堂トレカ館 #梅坪"),
+        ("weiss ドラゴンスター", "#ドラスタオタ中 #ヴァイスシュヴァルツ #買取 明日12/25からのWSBuyListです✨ 累 ¥5000"),
+    ]
+    for label, text in nontcg_cases:
+        r, sk = run_text(m, text)
+        check(f"non-tcg post skip: {label}", len(r) == 0 and any(str(s.get("why", "")).startswith("non_tcg") for s in sk), (r, sk))
+
+    # C) 明確な買取見出しがある買取投稿はスキップしない（販売語が混ざっても）
+    buy_text = "🔥 30th CELEBRATION 買取強化中 🔥\n💰 BOX（シュリンクあり） 17,400円\n💰 BOX（シュリンクなし） 14,200円\n※パック買取は10パックからとなります。\n🐥 全国から郵送買取受付中！"
+    r_b, _ = run_text(m, buy_text)
+    check("buyback post not skipped: ひよこ30th", (THIRTY, 17400, "シュリンク有") in keyset(r_b) and (THIRTY, 14200, "シュリンク無") in keyset(r_b), str(keyset(r_b)))
+    check("guarded_post_reason empty for buyback post", jx.guarded_post_reason(buy_text) == "", jx.guarded_post_reason(buy_text))
+
+    # D) FUTURISTIC BOX が通常 30th celebration BOX に誤マッチしない（買取番長 12/23 本文）
+    bancho_text = ("30th CELEBRATION 関連商品買取しております‼️\n\n30th CELEBRATION FUTURISTIC BOX買取\n🔥🔥🔥36000円🔥🔥🔥\n🔥🔥🔥36000円🔥🔥🔥\n\n"
+                   "プレミアムデッキセット エーフィ&ブラッキー\n🔥🔥🔥9500円🔥🔥🔥\n\n"
+                   "30th CELEBRATION 9種セット\n（ポケセンダンボール未開封のみ）\n🔥🔥🔥12600円🔥🔥🔥\n\n"
+                   "30th CELEBRATION カードセット\n初代御三家（ヒトカゲ、ゼニガメ、フシギダネ）プロモ 未開封\n🔥🔥🔥500円🔥🔥🔥")
+    r_ban, _ = run_text(m, bancho_text)
+    check("bancho FUTURISTIC 36000 が 30th celebration に入らない",
+          all(not (x["product"] == THIRTY and x["price"] == 36000) for x in r_ban), str(keyset(r_ban)))
+    check("bancho エーフィ&ブラッキー 9500 は残る", any(x["price"] == 9500 and "エーフィ" in x["name"] for x in r_ban), str([(x["name"], x["price"]) for x in r_ban]))
+
+    # E) プロモ／FUTURISTIC／パック 混入行は 30th celebration BOX に誤マッチしない（ホムラ公式表記）
+    check("variant_blocked プロモ9種セット→30th BOX", cs.variant_blocked(m.by_id[THIRTY], "【プロモセット】30th CELEBRATIONプロモ9種セット(未開封)"))
+    check("variant_blocked FUTURISTIC→30th BOX", cs.variant_blocked(m.by_id[THIRTY], "30th CELEBRATION FUTURISTIC BOX"))
+    check("variant_blocked パック→30th BOX", cs.is_30th_mixin("30th CELEBRATION 1パック 370円"))
+    check("variant_blocked 通常30thはFalse", not cs.variant_blocked(m.by_id[THIRTY], "30th CELEBRATION"))
+
+    # F) 30th CELEBRATION プレミアムデッキセット が 30th celebration BOX に誤マッチしない（バズーカ）
+    bazuka_text = ("📣ポケカ未開封BOX(スペシャルBOX)買取中📣\n\n30th CELEBRATION FUTURISTIC BOX  ¥29000\n"
+                   "30th CELEBRATION プレミアムデッキセット  ¥7500\n30th CELEBRATION カードセット９種セット ￥12000")
+    r_bz, _ = run_text(m, bazuka_text)
+    check("bazuka プレミアムデッキセット7500 が 30th BOX に入らない",
+          all(not (x["product"] == THIRTY and x["price"] in (7500, 29000)) for x in r_bz), str(keyset(r_bz)))
+    check("bazuka カードセット9種セット 12000 は正しく入る",
+          any(x["price"] == 12000 and "9種セット" in x["name"] for x in r_bz), str([(x["name"], x["price"]) for x in r_bz]))
+
+    # G) 型番を持つ買取行の誤マッチ（シークレット／ボックス等）
+    r_sec, _ = run_text(m, "シークレットボックス ¥400")
+    check("シークレットボックス(boxマスタ異常)はboxとして採用しない", all(x["type"] != "box" for x in r_sec), str(keyset(r_sec)))
+    check("is_card_coded_box: シークレットボックス", cs.is_card_coded_box(m.by_id.get("product_0fbb69f03950772b2894")))
+    r_sup, _ = run_text(m, "【✨デッキシールド買取情報✨】\nデッキシールド ビッパ ￥2,500\nデッキシールド プレミアム・グロス ミネズミ ￥1,000")
+    check("デッキシールド→ポケカ単体カードに誤マッチしない", len(r_sup) == 0, str(keyset(r_sup)))
+    r_n, _ = run_text(m, "⚡コレクションファイルセット\n・N 2,000円")
+    check("コレクションファイルセット→単体カードNに誤マッチしない", len(r_n) == 0, str(keyset(r_n)))
+
+    # H) OCR合成行の誤爆（2商品・2価格・特有ペア）をスキップ
+    check("ambiguous_ocr_line: 2価格/ペア混在行", jx.ambiguous_ocr_line("ストームエメラルダ 6500/5600 ¥70 ポケモンカード151 ¥37,500") != "", jx.ambiguous_ocr_line("ストームエメラルダ 6500/5600 ¥70 ポケモンカード151 ¥37,500"))
+    check("ambiguous_ocr_line: 2価格行", jx.ambiguous_ocr_line("メガシンフォニア ¥980 パラダイムトリガー ¥18,500") == "multi_price")
+    check("ambiguous_ocr_line: ペア+価格行", jx.ambiguous_ocr_line("アビスアイ 7100/6000 ¥100") == "ratio_pair_with_price")
+    check("ambiguous_ocr_line: カード番号+価格は正常", jx.ambiguous_ocr_line("ミュウex 347/190 50,000円") == "", jx.ambiguous_ocr_line("ミュウex 347/190 50,000円"))
+    ocr_post = {"text": "🔥郵送買取🔥 本日の買取価格🐥", "time": "2026-12-20T05:00:00Z", "url": "https://x.com/test/status/2", "author": "test",
+                "media": [{"cache_key": "k1", "url": "https://example.com/a.jpg"}]}
+    ocr_res = {"k1": [
+        {"text": "ストームエメラルダ 6500/5600 ¥70 ポケモンカード151 ¥37,500", "conf": 0.95, "x": 0.1, "y": 0.9, "w": 0.8, "h": 0.04},
+        {"text": "アビスアイ 7100/6000 ¥100", "conf": 0.95, "x": 0.1, "y": 0.8, "w": 0.8, "h": 0.04},
+        {"text": "ブラックボルト", "conf": 0.95, "x": 0.1, "y": 0.7, "w": 0.5, "h": 0.04},
+        {"text": "18,700円", "conf": 0.95, "x": 0.6, "y": 0.7, "w": 0.3, "h": 0.04},
+    ]}
+    now_o = cs.parse_now("2026-12-21T00:30:00+09:00")
+    r_ocr, sk_ocr = jx.process_posts([ocr_post], {"handle": "test", "shop": "テスト店", "region": "愛知", "method": "bring_in"}, m, now_o, ocr_res, "x-auto-test", "「買取価格」")
+    check("OCR 曖昧行はスキップ（ストームエメラルダ37500/アビスアイ100を作らない）",
+          all(x["price"] not in (37500, 100) for x in r_ocr) and any(str(s.get("why", "")).startswith("ocr_") for s in sk_ocr), (keyset(r_ocr), sk_ocr))
+    check("OCR 正常な1価格行は採用（ブラックボルト18700）",
+          any(x["name"] == "ブラックボルト" and x["price"] == 18700 for x in r_ocr), str(keyset(r_ocr)))
+
+    # I) 型番突合：UA/OP型番を抽出し別弾の同名カードに誤マッチしない
+    r_cl, _ = run_text(m, "✨✨#ユニオンアリーナ #買取✨✨ \n➤クロロ(SR)(UA03BT/HTR-1-037)￥700\n➤クラピカ(SR)(UA03BT/HTR-1-074)￥800")
+    check("クロロ UA03BT/HTR-1-037 が別弾 EX01BT に誤マッチしない",
+          all(not (x["name"] == "クロロ" and "EX01BT" in str(x.get("terms", "")) + str(x.get("officialSource", ""))) for x in r_cl)
+          and all(not (x["name"] == "クロロ" and x["product"].startswith("ua:card:EX01BT")) for x in r_cl), str([(x["name"], x["product"]) for x in r_cl]))
+    r_lf, _ = run_text(m, "✨ワンピース買取表✨\nモンキー・Ⅾ・ルフィ eb04-061 ￥1,100,000🔥🔥")
+    check("ルフィ eb04-061 が OP18-118 に誤マッチしない",
+          all(not (x["name"] == "モンキー・D・ルフィ" and x["price"] == 1100000 and "OP18-118" in str(x.get("terms", ""))) for x in r_lf)
+          and all(not (x["product"] == "product_6a081dac768a42106447" and x["price"] == 1100000) for x in r_lf), str([(x["name"], x["price"], x["product"]) for x in r_lf]))
+
     print(f"\nRESULT: {passed} passed, {failed} failed")
     sys.exit(1 if failed else 0)
 
