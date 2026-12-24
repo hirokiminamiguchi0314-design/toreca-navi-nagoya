@@ -191,6 +191,18 @@ header.light.singleHead{padding:14px 13px 8px;margin:-12px -13px 8px;background:
 .dshopWrap{background:#fffdf8;border:1px solid #e6d9be;border-radius:16px;box-shadow:0 6px 18px #57400010;padding:4px 12px;margin-bottom:4px}
 .dshopGroupHead{display:flex;align-items:center;gap:6px;padding:10px 0 2px;font-size:11.5px;font-weight:800;color:#4d4433}
 .dshopGroupHead small{font-size:9.5px;font-weight:600;color:#8a8071}
+.dshopExpiredMore{display:block}
+.dshopExpiredMore>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;padding:11px 2px;font-size:11.5px;font-weight:800;color:#6d6455;line-height:1.4;-webkit-tap-highlight-color:transparent}
+.dshopExpiredMore>summary::-webkit-details-marker{display:none}
+.dshopExpiredMore>summary:before{content:'▶';font-size:7.5px;color:#8a8071;display:inline-block;transition:transform .15s}
+.dshopExpiredMore[open]>summary:before{transform:rotate(90deg)}
+.dpastTable{padding:0 0 8px}
+.dpastRow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:10px;align-items:baseline;padding:7px 2px;border-top:1px solid #efe6d2;font-size:11.5px;line-height:1.4}
+.dpastShop{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700;color:#3f3a33}
+.dpastShop small{margin-left:4px;font-size:9.5px;font-weight:600;color:#8a8071}
+.dpastPrice{font-size:12px;font-weight:800;color:#2b2733;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dpastDate{font-size:10.5px;font-weight:600;color:#8a8071;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dshopWrapPast{padding-top:0;padding-bottom:2px}
 .dshopRankRow{display:grid;grid-template-columns:32px minmax(0,1fr) auto;column-gap:8px;align-items:start;padding:12px 0;border-bottom:1px solid #efe6d2}
 .dshopRankRow:last-child{border-bottom:none}
 .dshopRankRow.is-top{background:linear-gradient(90deg,#fffbf0,#fffdf8);margin:0 -8px;padding:12px 8px;border-radius:12px}
@@ -3012,6 +3024,38 @@ header.bkHead h1{font-size:15.5px;font-weight:800;letter-spacing:-.01em;line-hei
 .f7page .f7MapBtn span{white-space:nowrap}
 .f7page .f7MetricsCard{padding:11px 12px}
 .f7page .f7MetricsCard .f7Metrics{margin-top:0}
+/* cm=47 top card: consolidated actions & facts (duplicate info card removed) */
+.f7page .f7ShopHeroTop .f7Heart{margin-left:auto}
+.f7page .f7ShopHeroMeta{display:block;margin:8px 0 0;font-size:11px;color:#6d6455;line-height:1.5}
+.f7page .f7ShopHeroBoxInner{min-width:0}
+.f7page .f7ShopHeroBox{margin-top:9px}
+.f7page .f7OpenRow .f7ShopToday{margin:0;font-size:12px;line-height:1.4}
+.f7page .f7ShopAddr{margin:6px 0 0;font-size:13px;font-weight:700;color:#14111b}
+.f7page .f7ShopFacts{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:11.5px;font-weight:700;color:#3f3a33;line-height:1.5}
+.f7page .f7ShopFacts>span{display:inline-flex;align-items:baseline;gap:5px;min-width:0}
+.f7page .f7ShopFacts small{font-size:9.5px;font-weight:800;color:#8a8071;letter-spacing:.02em;white-space:nowrap}
+.f7page .f7ShopActs{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.f7page .f7ActBtn{flex:1 1 auto;display:flex;align-items:center;justify-content:center;min-height:42px;padding:8px 10px;border-radius:12px;border:1.5px solid #cbbd9f;background:#fffdf8;color:#5b21b6;font-size:12px;font-weight:800;line-height:1.2;text-decoration:none;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+.f7page .f7ActBtn:active{transform:scale(.98)}
+.f7page .f7ActBtn.primary{border-color:transparent;background:linear-gradient(125deg,#8b5cf6,#5b21b6);color:#fff;box-shadow:0 3px 8px #6d28d933}
+/* cm=47 summary: 確定件数を主役に1行・0の項目は控えめ */
+.f7page .f7SumCard{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;padding:11px 13px}
+.f7page .f7SumMain{display:flex;align-items:baseline;gap:5px}
+.f7page .f7SumMain b{font-size:23px;font-weight:900;color:#14111b;line-height:1.05;font-variant-numeric:tabular-nums}
+.f7page .f7SumMain small{font-size:10.5px;font-weight:800;color:#4d4433}
+.f7page .f7SumSub{display:flex;align-items:center;gap:11px;flex-wrap:wrap;font-size:10.5px;font-weight:700;color:#4d4433}
+.f7page .f7SumSub>span{display:inline-flex;align-items:baseline;gap:2px;white-space:nowrap}
+.f7page .f7SumSub b{font-size:12.5px;font-weight:800;color:#14111b;font-variant-numeric:tabular-nums}
+.f7page .f7SumSub span.zero{color:#b8ae9b}
+.f7page .f7SumSub span.zero b{color:#b8ae9b;font-weight:700}
+.f7page .f7SumSub span.zero i{opacity:.4}
+/* cm=47 item card: 状態別の価格を並べて表示（シュリ有・無など） */
+.f7page .f7CondLine{display:flex;align-items:baseline;justify-content:flex-end;gap:5px;line-height:1.25}
+.f7page .f7CondLine small{font-size:10px;font-weight:800;color:#5b5343;white-space:nowrap}
+.f7page .f7CondLine b{font-size:17px;font-weight:900;color:#14111b;font-variant-numeric:tabular-nums;white-space:nowrap}
+.f7page .f7CondLine.sub b{font-size:13.5px;font-weight:800;color:#4d4433}
+.f7page .f7CondLine.sub small{font-size:9.5px;color:#6d6455}
+.f7page .f7CondLine+.f7CondLine{margin-top:2px}
 .f7page .f7Links{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 10px}
 .f7page .f7Links a{display:block;border:1.5px solid #8b5cf6;border-radius:12px;background:#fffdf8;color:#5b21b6;font-weight:800;font-size:12.5px;padding:12px 6px;text-align:center;text-decoration:none}
 .f7page .f7AlertBtn{display:inline-block;background:linear-gradient(125deg,#8b5cf6,#5b21b6);color:#fff!important;font-weight:800;font-size:12.5px;border-radius:10px;padding:12px 22px;margin:2px 0 10px;text-decoration:none}

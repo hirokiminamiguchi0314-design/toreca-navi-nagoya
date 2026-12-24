@@ -74,6 +74,8 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  const card=x=>`<div class="card">${x||'<p>該当するデータがありません</p>'}</div>`
  const note=x=>`<div class="note">${x}</div>`
  const chips=(k,items)=>'<div class="chips">'+Object.entries(items).sort(([a],[b])=>Number(b===''||b==='all')-Number(a===''||a==='all')).map(([v,label])=>`<button type="button" data-key="${k}" data-value="${h(v)}" class="${get(k)===v?'active':''}">${h(label)}</button>`).join('')+'</div>'
+ // 期間ボタンは 7日間 → 30日間 → 90日間 → 全期間 の順（数値キーの自動ソートを避けるため配列で並べる）
+ const rangeChips=()=>{const cur=get('range')||'';return '<div class="chips">'+[['','7日間'],['30','30日間'],['90','90日間'],['0','全期間']].map(([v,label])=>`<button type="button" data-key="range" data-value="${v}" class="${cur===v?'active':''}">${label}</button>`).join('')+'</div>'}
  const select=(k,label,items)=>`<select aria-label="${label}" data-key="${k}"><option value="">${label}：すべて</option>${[...new Set(items.filter(Boolean))].sort().map(x=>`<option ${get(k)===x?'selected':''}>${h(x)}</option>`).join('')}</select>`
  const nav=[[1,'⌂','HOME'],[56,'⌕','検索'],[46,'▦','店舗'],[5,'↗','差益'],[7,'▤','在庫']]
  const side='<aside><b></b>'+titles.map((t,i)=>link(route([1,2,3,5,7,8,9,10,11,12,13,14,32,34,35,42,44,46,48,56,57].includes(page)?page:1,{t:title===t?'':t,id:'',set:'',shop:''},true),`<i>0${i+1}</i><span>${['ポケカ','ワンピース','遊戯王','ユニアリ','ＤＢ'][i]}</span>`,title===t?'on':'')).join('')+'</aside>'
@@ -1402,7 +1404,8 @@ function detailShopList(p,x){
   const multi=groups.length>1
   let sparkUid=0
   const shortCond=c=>String(c||'').replace(/シュリンク有|シュリンク付き?/,'シュリ有').replace(/シュリンクなし|シュリンク無/,'シュリ無').replace(/未開封BOX.*/,'未開封').replace(/通常/,'')||'標準'
-  return `<div class="dshopWrap">`+groups.map(({name,group})=>{
+  const pastEntries=[]
+  const activeHtml=groups.map(({name,group})=>{
     let n=0
     const renderRow=({lead,items})=>{
       n++
@@ -1446,13 +1449,20 @@ function detailShopList(p,x){
     }
     const active=group.filter(g=>g.lead.state==='確定価格'||g.lead.state.includes('参考')||g.lead.state==='本日受付終了')
     const stale=group.filter(g=>!(g.lead.state==='確定価格'||g.lead.state.includes('参考')||g.lead.state==='本日受付終了'))
+    for(const g of stale)for(const it of g.items)pastEntries.push(it.o)
+    if(!active.length)return ''
     const activeShops=active.filter(g=>g.lead.state!=='本日受付終了').length
-    const head=multi?`<div class="dshopGroupHead">${h(name)}<small>${(activeShops||group.length)}店舗</small></div>`:''
-    if(active.length&&stale.length){
-      return head+active.map(renderRow).join('')+`<details class="sMore dshopExpiredMore"><summary>期限切れ・過去の掲載（${stale.length}店舗）</summary>${stale.map(renderRow).join('')}</details>`
-    }
-    return head+group.map(renderRow).join('')
-  }).join('')+`</div>`
+    const head=multi?`<div class="dshopGroupHead">${h(name)}<small>${(activeShops||active.length)}店舗</small></div>`:''
+    return head+active.map(renderRow).join('')
+  }).join('')
+  /* 期限切れ・過去の掲載は店舗｜金額｜日付の1行表に畳む（カードで縦に並べない） */
+  const dpastDate=o=>{const dt=jstDay(time(o));const s=/^\d{4}-\d{2}-\d{2}$/.test(dt)?dt:String(o[5]||'');return /^\d{4}-\d{2}-\d{2}$/.test(s)?s.slice(5).replace('-','/'):'—'}
+  const pastHtml=pastEntries.length?`<details class="sMore dshopExpiredMore"><summary>過去の掲載（${pastEntries.length}件）</summary><div class="dpastTable">`+[...pastEntries].sort((a,b)=>time(b)-time(a)||b[2]-a[2]).map(e=>{
+    const sh=SHOPS[e[0]]?.[0]||'店舗不明'
+    const cl=shortCond(condOf(e))
+    return `<div class="dpastRow"><span class="dpastShop">${h(sh)}${cl&&cl!=='標準'?`<small>${h(cl)}</small>`:''}</span><b class="dpastPrice">${money(e[2])}</b><span class="dpastDate">${dpastDate(e)}</span></div>`
+  }).join('')+`</div></details>`:''
+  return `<div class="dshopWrap${activeHtml?'':' dshopWrapPast'}">${activeHtml}${pastHtml}</div>`
 }
 function detailLineChart(rows){
   const W=320,H=156,padL=12,padR=12,padT=22,padB=24
@@ -1474,7 +1484,7 @@ function detailLineChart(rows){
 function detailChart(p,anchor,title='価格履歴',en='PRICE HISTORY'){
   const rVal=get('range');const days=(rVal===''||rVal==null)?7:Number(rVal)
   const rows=series(p,anchor,days)
-  return dsec(h(title),en)+chips('range',{'':'7日間',30:'30日間',90:'90日間',0:'全期間'})+(rows.length?`<div class="dchartCard">${detailLineChart(rows)}</div>`+note('同一状態・地域・方法の記録日だけを表示します。'):note('比較できる確定履歴がありません。'))
+  return dsec(h(title),en)+rangeChips()+(rows.length?`<div class="dchartCard">${detailLineChart(rows)}</div>`+note('同一商品・同一状態の記録日です。過去掲載・期限切れも含みます（最高買取・平均・店舗数の集計には使用しません）。'):note('比較できる確定履歴がありません。'))
 }
 function detailActions(p,kind){
   const act=(href,label,svg)=>`<a class="dact" href="${h(href)}"><span class="dactIco" aria-hidden="true">${svg}</span><b>${h(label)}</b><i class="dactGo" aria-hidden="true">›</i></a>`
@@ -6115,51 +6125,73 @@ function f7ShopDetail(){
   const siteUrl=(facts&&facts.site)||(dir&&/^https?:\/\//.test(dir.official_website||'')?dir.official_website:'')||metas.map(r=>r.url).find(u=>/^https?:\/\//.test(u||'')&&!/^https?:\/\/(?:x|twitter)\.com\//i.test(u))||''
   const xHandle=((facts&&facts.x)||hist?.x||(dir?.official_x_handle&&dir.official_x_handle!=='未確認'?String(dir.official_x_handle).replace(/^@/,''):''))||''
   const xUrl=xHandle?'https://x.com/'+xHandle:''
-  const officialLinks=[siteUrl?`<a class="f7ValLink" href="${h(siteUrl)}" target="_blank" rel="noopener">公式サイト 開く ›</a>`:'',xUrl?`<a class="f7ValLink" href="${h(xUrl)}" target="_blank" rel="noopener">公式X 開く ›</a>`:''].filter(Boolean).join(' ')||'<span class="f7Unconf">未確認</span>'
   const mapUrl=/(店舗なし|実店舗なし|店舗がありません)/.test(addr)?'':`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr!=='未確認'?name+' '+addr:name)}`
   const applyUrl=siteUrl||((dir&&/^https?:\/\//.test(dir.source_url||'')?dir.source_url:'')||'')
-  const field=(l,v)=>`<div class="f7FieldRow"><span>${l}</span><span class="f7FieldVal">${v}</span></div>`
+  const phone=(facts&&facts.phone)||hist?.phone||(dir&&dir.phone&&dir.phone!=='未確認'?dir.phone:'')||''
   const hs=f7ShopHoursStatus(hours)
   const badgeCls=hs.status==='open'?'open':hs.status==='closed'?'closed':hs.status==='holiday'?'holiday':'unknown'
   const badgeTxt=hs.status==='open'?'営業中':hs.status==='closed'?'営業時間外':hs.status==='holiday'?'定休日':'営業時間未確認'
-  const memo=((hist&&hist.area&&hist.area!=='未確認'?hist.area:'').trim())||((shop[2]&&!/^未確認$/.test(shop[2])&&!/^全国$/.test(shop[2]))?String(shop[2]).replace(/^名古屋市中区・/,'名古屋市中区 ').replace(/\(/g,'（').replace(/\)/g,'）'):'')
-  const xBtn=xUrl?`<a class="f7XBtn" href="${h(xUrl)}" target="_blank" rel="noopener" aria-label="公式Xを開く"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>`:''
+  const heroArea=(all[0]&&all[0].x.all[0]?area(all[0].x.all[0]):'')||'地域未確認'
+  const heroMeta=f7ShopMetaLine(sid,{last:all[0]?.x.all[0]||null,methods:new Set(all.flatMap(d=>d.x.all).map(o=>o[1])),titles:new Set(),types:new Set(),valid:new Set(),refs:new Set(),rises:new Set(),falls:new Set()},shop)
+  const favNow=favorites().has(shopKey(sid))
+  const actBtns=[
+    mapUrl?`<a class="f7ActBtn" href="${h(mapUrl)}" target="_blank" rel="noopener">地図を開く</a>`:'',
+    applyUrl?`<a class="f7ActBtn primary" href="${h(applyUrl)}" target="_blank" rel="noopener">買取申込</a>`:'',
+    xUrl?`<a class="f7ActBtn" href="${h(xUrl)}" target="_blank" rel="noopener">公式X</a>`:'',
+    (siteUrl&&siteUrl!==applyUrl&&siteUrl!==xUrl)?`<a class="f7ActBtn" href="${h(siteUrl)}" target="_blank" rel="noopener">公式</a>`:''
+  ].filter(Boolean)
+  const holidayShown=holiday&&holiday!=='未確認'&&!(hours&&hours!=='未確認'&&String(hours).includes(holiday))
+  const factLines=[
+    (hours&&hours!=='未確認')?`<span><small>営業時間</small>${h(hours)}</span>`:'',
+    (buyHours&&buyHours!=='未確認')?`<span><small>買取受付</small>${h(buyHours)}</span>`:'',
+    holidayShown?`<span><small>定休日</small>${h(holiday)}</span>`:'',
+    phone?`<span><small>電話</small>${h(phone)}</span>`:''
+  ].filter(Boolean)
+  /* 上部カードに住所・営業時間・地図/買取申込/公式X/公式ボタンを集約。下の重複カードは出さない */
   const heroCard=`<div class="f7Card f7ShopHero">`+
     `<div class="f7ShopHeroTop">${f7ShopIconHtml(name,'f7ShopLetter',52)}`+
-      `<div class="f7ShopHeroTitle"><b>${h(name)}</b><em class="f7MiniPill">${h((all[0]&&all[0].x.all[0]?area(all[0].x.all[0]):'')||'地域未確認')}</em></div>${xBtn}</div>`+
-    (memo?`<p class="f7ShopMemo">${h(memo)}</p>`:'')+
+      `<div class="f7ShopHeroTitle"><b>${h(name)}</b><em class="f7MiniPill">${h(heroArea)}</em></div>`+
+      `<button type="button" class="heart f7Heart" aria-label="お気に入り" aria-pressed="${favNow}" data-star="${h(shopKey(sid))}">${favNow?'♥':'♡'}</button></div>`+
+    `<small class="f7ShopHeroMeta">${h(heroMeta)}</small>`+
     `<div class="f7ShopHeroBox"><div class="f7ShopHeroInfo">`+
-      `<b class="f7ShopHeroBoxName">${h(name)}</b>`+
-      `<div class="f7OpenRow"><span class="f7OpenBadge ${badgeCls}"><i aria-hidden="true"></i>${badgeTxt}</span></div>`+
+      `<div class="f7OpenRow"><span class="f7OpenBadge ${badgeCls}"><i aria-hidden="true"></i>${badgeTxt}</span>${hs.todayText?`<span class="f7ShopToday">本日: <b>${h(hs.todayText)}</b></span>`:''}</div>`+
       `<p class="f7ShopAddr">${addr!=='未確認'?h(addr):'住所 未確認'}</p>`+
-      (hs.todayText?`<p class="f7ShopToday">本日: <b>${h(hs.todayText)}</b></p>`:'')+
-    `</div>${mapUrl?`<a class="f7MapBtn" href="${h(mapUrl)}" target="_blank" rel="noopener" aria-label="Googleマップで開く"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>マップ</span></a>`:''}</div>`+
+      (factLines.length?`<div class="f7ShopFacts">${factLines.join('')}</div>`:'')+
+    `</div></div>`+
+    (actBtns.length?`<div class="f7ShopActs">${actBtns.join('')}</div>`:'')+
   `</div>`
-  const infoCard=`<div class="f7Card f7ShopInfoCard">`+
-    `<div class="f7ShopInfoHead">${f7ShopIconHtml(name,'f7ShopLetter',60)}<div class="f7ShopInfoName"><b>${h(name)}</b><em class="f7MiniPill">${h((all[0]&&all[0].x.all[0]?area(all[0].x.all[0]):'')||'地域未確認')}</em><small>${h(f7ShopMetaLine(sid,{last:all[0]?.x.all[0]||null,methods:new Set(all.flatMap(d=>d.x.all).map(o=>o[1])),titles:new Set(),types:new Set(),valid:new Set(),refs:new Set(),rises:new Set(),falls:new Set()},shop))}</small></div>`+
-    `<button type="button" class="heart f7Heart" aria-label="お気に入り" aria-pressed="${favorites().has(shopKey(sid))}" data-star="${h(shopKey(sid))}">${favorites().has(shopKey(sid))?'♥':'♡'}</button></div>`+
-    field('営業時間',h(hours))+field('買取受付時間',h(buyHours!=='未確認'?buyHours:holiday!=='未確認'&&hours!=='未確認'?hours:'未確認'))+
-    field('定休日',h(holiday))+field('公式サイト／公式X',officialLinks)+field('店舗住所',h(addr))+
-    field('地図',mapUrl?`<a class="f7ValLink" href="${h(mapUrl)}" target="_blank" rel="noopener">地図を開く ›</a>`:'<span class="f7Unconf">未確認</span>')+
-    field('買取申込ページ',applyUrl?`<a class="f7ValLink" href="${h(applyUrl)}" target="_blank" rel="noopener">開く ›</a>`:(xUrl?`<a class="f7ValLink" href="${h(xUrl)}" target="_blank" rel="noopener">開く ›</a>`:'<span class="f7Unconf">未確認</span>'))+
-  `</div>`
-  const metricsBox=`<div class="f7Card f7MetricsCard"><div class="f7Metrics">${[[validCnt,'確定価格'],[refCnt,'参考価格'],[`<i class="f7Up">▲</i>${rises}`,'値上がり'],[`<i class="f7Down">▼</i>${falls}`,'値下がり']].map(([v,l])=>`<span class="f7Metric"><b>${v}</b><small>${l}</small></span>`).join('')}</div></div>`
+  /* 買取情報サマリーは確定件数を主役に1行へ。0の項目は控えめに表示する */
+  const metricsBox=`<div class="f7Card f7MetricsCard f7SumCard">`+
+    `<div class="f7SumMain"><b>${validCnt.toLocaleString('ja-JP')}</b><small>確定価格</small></div>`+
+    `<div class="f7SumSub">`+
+      `<span class="${refCnt?'':'zero'}"><b>${refCnt}</b>参考</span>`+
+      `<span class="${rises?'':'zero'}"><i class="f7Up">▲</i><b>${rises}</b>値上がり</span>`+
+      `<span class="${falls?'':'zero'}"><i class="f7Down">▼</i><b>${falls}</b>値下がり</span>`+
+    `</div></div>`
   const titleChips=chips('t',{'':'すべて',...TITLES})
   const typeChips=chips('type',{'':'すべて',box:'BOX',single:'シングル',psa:'PSA',ars:'ARS',carton:'カートン',pack:'バラパック'})
-  const sourceOf=o=>{const r=meta36(o)||{};const src=r.officialSource||r.source||r.acquisition||'';return `取得元 ${src||'未確認'}`}
+  const condShort=c=>String(c||'').normalize('NFKC').replace(/シュリンク\s*(有|付き?|あり)/,'シュリ有').replace(/シュリンク\s*(無|なし?)/,'シュリ無').replace(/未開封BOX.*/,'未開封').replace(/通常/,'').trim()||'標準'
   const itemCard=d=>{
     const {p,x}=d,top=x.valid[0]||x.refs[0],conf=!!x.valid.length
     if(!top)return ''
     const mv=conf?movement(p,top,1,true):null
     const r=meta36(top)||{}
-    const badge=`${f7CondLabel(p)}・${conf?'確定':'参考'}`
-    const sub=`${[p.c,p.s||setOf(p)].filter(Boolean).join('／')}${p.c||p.s?'・':''}上限 ${r.limit||'未確認'}・${sourceOf(top)}`
+    const condPool=conf?x.valid:x.refs
+    const condRows=(()=>{const m=new Map();for(const o of condPool){const c=String(meta36(o)?.condition||'').normalize('NFKC').trim();if(!m.has(c))m.set(c,o)}return [...m.entries()]})()
+    const multiCond=condRows.length>1
+    const badge=multiCond?(conf?'確定':'参考'):`${f7CondLabel(p)}・${conf?'確定':'参考'}`
+    const seriesTxt=String(p.s||setOf(p)||'').trim()
+    const sub=[p.c,(seriesTxt&&!(String(p.c||'').normalize('NFKC').includes(seriesTxt.normalize('NFKC'))))?seriesTxt:''].filter(Boolean).join('／')+((r.limit&&r.limit!=='未確認')?`・上限 ${h(r.limit)}`:'')
+    /* 同じ店舗でシュリンク有・無など複数状態の価格がある場合は、状態ごとの金額を並べて誤解を防ぐ */
+    const priceHtml=multiCond
+      ? condRows.map(([c,o],i)=>`<span class="f7CondLine${i?' sub':''}"><small>${h(c?condShort(c):f7UnitLabel(p,o))}</small><b>${money(o[2])}</b></span>`).join('')
+      : `<b class="f7Price${conf?'':' ref'}">${money(top[2])}</b><small class="f7PriceLbl">買取価格／${h(f7UnitLabel(p,top))}</small>${conf?f7DeltaHtml(mv?mv.delta:null):''}`
     return `<a class="f7Card f7RowCard" href="${h(f7Dest(p))}">`+
       `<span class="f7Thumb">${f7ImgHtml(p)}${f7Graded(p)?`<em class="f7GradeTag">${h(f7GradeLabel(p)||'鑑定')}</em>`:''}</span>`+
-      `<span class="f7Info"><span class="f7BadgeRow"><span class="f7Badge">${h(badge)}</span></span><b class="f7Name">${sdNameHtml(p)}${p.r&&p.r!=='未確認'?sdRarHtml(p.r):''}</b><small class="f7Sub">${h(sub)}</small></span>`+
+      `<span class="f7Info"><span class="f7BadgeRow"><span class="f7Badge${conf?'':' ref'}">${h(badge)}</span></span><b class="f7Name">${sdNameHtml(p)}${p.r&&p.r!=='未確認'?sdRarHtml(p.r):''}</b><small class="f7Sub">${h(sub)}</small></span>`+
       `<span class="f7Chev" aria-hidden="true">›</span>`+
       `<span class="f7MetaBox"><small class="f7Time">取得 ${h(fmtMDHM(offerChecked(top)))}</small></span>`+
-      `<span class="f7PriceCol"><b class="f7Price${conf?'':' ref'}">${money(top[2])}</b><small class="f7PriceLbl">買取価格／${h(f7UnitLabel(p,top))}</small>${conf?f7DeltaHtml(mv?mv.delta:null):''}</span></a>`
+      `<span class="f7PriceCol">${priceHtml}</span></a>`
   }
   const items=listData.slice(0,limit).map(itemCard).join('')
   const gs=(window.CM_HISTORY?.guarantees||[]).filter(g=>hist&&g.storeId===hist.id)
@@ -6178,7 +6210,7 @@ function f7ShopDetail(){
   const links=[['BOX相場',route(42)],['シングル相場',route(2)],['PSA・ARS相場',route(44)],['PRICE RADAR',route(48)],['需要レーダー',route(3)],['差益レーダー',route(5)],['売却先比較',route(18)],['複数店舗売却',route(20)]]
   const dockBack=`<a class="sdGhostBtn" href="${h(route(46,{shop:null},true))}">‹ 一覧に戻る</a>`
   const dockCta=`<a class="sdCta" href="market-alert.html?shop=${encodeURIComponent(name)}">MARKET ALERT登録 ›</a>`
-  return f7Sec(1,'店舗基本情報','SHOP INFO')+heroCard+infoCard+
+  return f7Sec(1,'店舗基本情報','SHOP INFO')+heroCard+
     f7Sec(2,'買取情報サマリー','SUMMARY',`最終取得 ${latest?h(fmtMDHM(latest)):'未取得'}`)+metricsBox+
     f7Sec(3,'商品別買取情報','BUYBACK PRICES','タイトル・種別で切替')+
     f7SearchForm('店舗内の商品を検索')+titleChips+typeChips+
@@ -7104,11 +7136,25 @@ async function shDeleteSale(){
  function series(p,anchor,days){
    const dayMap=new Map()
    if(!anchor)return []
-   /* 全期間(range=0)では、鮮度切れ(stale)になった過去の確定価格も履歴として表示する */
+   /* 状態（シュリンク有・無など）が判別できる場合はアンカーと一致する行だけを推移に使う */
+   const shrinkTag=c=>{const s=String(c||'').normalize('NFKC');const w=/シュリンク\s*(有|付|あり|付き)|シュリ有/.test(s);const wo=/シュリンク\s*(無|なし?)|シュリ無/.test(s);return w&&!wo?'with':wo&&!w?'without':''}
+   const aTag=shrinkTag((meta36(anchor)?.condition)||anchor[9]||'')
+   /* 過去掲載・期限切れ（鮮度切れ/stale含む）の確定価格も、同一商品・同一状態なら推移グラフの点として表示する。
+      現在の最高買取・平均・店舗数（valid）には一切混ぜない。 */
    const pastOk=o=>{
-     if(archived(p,o))return true
      const r=meta36(o),t=time(o)
-     return o[3]===0&&!!r&&r.state==='stale'&&!r.conflict&&!r.issue&&/^\d{4}-\d{2}-\d{2}$/.test(o[5]||'')&&Number.isSafeInteger(o[2])&&o[2]>0&&Number.isFinite(t)&&t<=Date.now()
+     const c=String((r&&r.condition)||o[9]||'').normalize('NFKC').trim()
+     const oTag=shrinkTag(c)
+     if(aTag&&oTag&&aTag!==oTag)return false
+     if(archived(p,o))return true
+     if(!Number.isSafeInteger(o[2])||o[2]<=0)return false
+     if(!Number.isFinite(t)||t>Date.now()||!/^\d{4}-\d{2}-\d{2}$/.test(String(o[5]||'')))return false
+     if(!r)return o[3]===0
+     if(r.conflict||r.issue||r.masterStatus==='pending'||r.superseded)return false
+     if(r.state&&!['confirmed','stale'].includes(r.state))return false
+     if(['ended','closed','paused','excluded'].includes(r.acceptance||r.accept)||o[4]===2)return false
+     if(!r.url)return false
+     return true
    }
    for(const o of p.o){
      if(get('shop')&&String(o[0])!==get('shop'))continue
@@ -7125,7 +7171,7 @@ async function shDeleteSale(){
    const rVal=get('range');const days=(rVal===''||rVal==null)?7:Number(rVal)
    const rows=series(p,anchor,days)
    const high=Math.max(1,...rows.map(x=>x.o[2]))
-   return chips('range',{'':'7日間',30:'30日間',90:'90日間',0:'全期間'})+(rows.length?card('<div class="bars">'+rows.map(({day,o})=>`<div><b>${money(o[2])}</b><i style="height:${Math.round(o[2]/high*90)}px"></i>${day.slice(5)}</div>`).join('')+'</div>')+note('同一状態・地域・方法の記録日だけを表示します。'):note('比較できる確定履歴がありません。'))
+   return rangeChips()+(rows.length?card('<div class="bars">'+rows.map(({day,o})=>`<div><b>${money(o[2])}</b><i style="height:${Math.round(o[2]/high*90)}px"></i>${day.slice(5)}</div>`).join('')+'</div>')+note('同一商品・同一状態の記録日です。過去掲載・期限切れも含みます（最高買取・平均・店舗数の集計には使用しません）。'):note('比較できる確定履歴がありません。'))
  }
  // ===== MARKET ALERT (cm=49) : ideal design (IMG_9639) =====
  const ALERT_KEY='cm49-market-alert-v1', ALERT_LEGACY_KEY='cm44-preview-gallery-alert-v1', ALERT_TTL=72*3600000
