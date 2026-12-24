@@ -47,6 +47,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  const scoped=[1,2,3,4,5,6,7,8,11,12,13,14,16,18,19,21,42,43,44,45,46,47,48,49,53,56,57].includes(page)
  const f7DefaultScope=[42,44,46,47,48,56,57].includes(page)
  const capDefaulted=page===2&&!u.has('cap')&&!u.get('q')
+ const autoScopeDefault=page===2&&!u.has('region')&&!u.has('method')&&!u.has('fb')&&!u.has('state')&&!u.has('tab')&&!u.has('q')
  if(archiveRequested&&!u.has('hmethod'))u.set('hmethod',u.get('method')||(f7DefaultScope?'':'bring'))
  if(scoped){
    if(!u.has('region'))u.set('region',u.get('method')==='mail'?'':'愛知')
@@ -68,6 +69,12 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
    }
    return 'market.html?'+v
  }
+ /* ===== cm=2 愛知・店頭0件のときだけ初回表示を全国（全方法）へ自動フォールバック ===== */
+ const autoFbState={checked:false}
+ const autoFbActive=()=>page===2&&u.get('fb')==='1'&&get('region')===''&&get('method')===''
+ const autoFbSwitch=()=>{u.set('region','');u.set('method','');u.set('fb','1')}
+ const autoFbBackHref=()=>route(2,{region:'愛知',method:'bring',fb:null,shop:null},true)
+ const autoFbBanner=()=>autoFbActive()?`<div class="sAutoFb" role="status"><span class="sAutoFbMsg"><b>愛知・店頭</b>は現在0件のため、<b>全国</b>を表示しています</span><a class="sAutoFbBack" href="${h(autoFbBackHref())}">愛知・店頭に戻す</a></div>`:''
  const old=(mode,p)=>'market.html?'+new URLSearchParams({mode,title:p?.t||title,product:p?.id||'',region:get('region'),method:get('method'),condition:p?.cond||'',company:p?.company||p?.y||'',grade:p?.g||''})
  const link=(url,label,c='')=>`<a class="${c}" href="${h(url)}">${label}</a>`
  const bar=(n,name)=>`<h2 data-no="0${n}">${h(name)}</h2>`
@@ -1121,6 +1128,16 @@ const invLotPlanned=(inv,id)=>(inv.plans||[]).filter(pl=>pl.status==='active').r
  function listings(){
    const shopMatches=page===46&&query?new Set(SHOPS.flatMap((s,i)=>s[0].normalize('NFKC').toLowerCase().includes(query.normalize('NFKC').toLowerCase())?[i]:[])):new Set()
    let base=master.filter(p=>match(p,shopMatches.size>0))
+   if(page===2&&autoScopeDefault&&!autoFbState.checked){
+     autoFbState.checked=true
+     let hasLocal=false
+     for(const p of base){if(offers(p,{shop:'',area:'愛知',method:'bring'}).valid.length){hasLocal=true;break}}
+     if(!hasLocal){
+       let hasNation=false
+       for(const p of base){if(R3Prices.offers(p,{shop:'',area:'',method:''}).valid.length){hasNation=true;break}}
+       if(hasNation)autoFbSwitch()
+     }
+   }
    let filters=page===2?singleFilters():fields()+([42,44,46,47,57].includes(page)?chips('state',{'':'価格ありのみ',all:'未取得も含む',confirmed:'確定価格あり',reference:'参考価格あり',unknown:'未確認・受付終了',expired:'期限切れ',none:'価格未取得'}):'')
    if([12,13].includes(page)){base.forEach(released);base.sort(recentFirst)}
    if(page===13){
@@ -1269,7 +1286,7 @@ const invLotPlanned=(inv,id)=>(inv.plans||[]).filter(pl=>pl.status==='active').r
    }
    if(page===2){
      const refLink=get('region')==='愛知'&&get('method')==='bring'&&!get('shop')?menu(route(2,{region:'未確認',method:'bring',state:'reference',shop:null},true),'本部の店頭参考表を見る（愛知への適用未確認）'):''
-     return filters+singleTabs(singleCtx.tab,singleCtx.counts)+singleFilterDetails()+summary+(singleCtx.autoCapNote?'<div class="note">'+h(singleCtx.autoCapNote)+'</div>':'')+'<section class="slist">'+(data.length?data.slice(0,limit).map((x,i)=>singleCard(x,i)).join(''):singleEmptyGuide(singleCtx.guides))+'</section>'+more(data.length)+'<details class="sMore"><summary>状態・収録弾・レアリティ別の表示</summary><div class="note">買取強化：複数店舗が買取中／前回比上昇／店舗が強化・数量限定高価買取を告知したカード。値上がり：前回（直近の以前の取得日）の最高確定買取より上昇したカード。新着：最新の取得バッチ（'+fmtMDHM(singleCtx.latestT)+'）で取得したカード。</div>'+singleMoreFilters()+'</details>'+note('最高買取は72時間以内の確定価格のみ。参考価格・未確認価格は集計対象外です。前回比は同一地域・同一方法の直近の以前の取得日の最高確定買取との比較です。')+'<div class="spFoot">'+historyEntrance()+refLink+'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div></div>'
+     return filters+singleTabs(singleCtx.tab,singleCtx.counts)+singleFilterDetails()+summary+(singleCtx.autoCapNote?'<div class="note">'+h(singleCtx.autoCapNote)+'</div>':'')+autoFbBanner()+'<section class="slist">'+(data.length?data.slice(0,limit).map((x,i)=>singleCard(x,i)).join(''):singleEmptyGuide(singleCtx.guides))+'</section>'+more(data.length)+'<details class="sMore"><summary>状態・収録弾・レアリティ別の表示</summary><div class="note">買取強化：複数店舗が買取中／前回比上昇／店舗が強化・数量限定高価買取を告知したカード。値上がり：前回（直近の以前の取得日）の最高確定買取より上昇したカード。新着：最新の取得バッチ（'+fmtMDHM(singleCtx.latestT)+'）で取得したカード。</div>'+singleMoreFilters()+'</details>'+note('最高買取は72時間以内の確定価格のみ。参考価格・未確認価格は集計対象外です。前回比は同一地域・同一方法の直近の以前の取得日の最高確定買取との比較です。')+'<div class="spFoot">'+historyEntrance()+refLink+'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div></div>'
    }
    return (page===2?filters+summary:summary+filters)+(page===2?'':chips('sort',{'':([42,44].includes(page)?'発売日順':page===3?'需要順':'検索一致度順'),profit:'利益順',price:get('state')==='reference'?'参考価格順':'最高確定買取価格順',time:'価格更新日時順',...([2,42,44].includes(page)?{up:'上昇順',down:'下落順'}:{}),name:'商品名順'}))+bar(1,heading+'　'+data.length+'件')+card('<section class="'+([2,3,7].includes(page)?'ranking':'')+'">'+(data.slice(0,limit).map((x,i)=>{const rowHtml=item(x.p,x).replace('class="row">','class="row">'+([2,3].includes(page)?'<span class="rank">'+(i+1)+'</span>':''));return page===3?rowHtml+demandBars(x):rowHtml}).join('')||'<p>検索結果なし</p>')+'</section>')+more(data.length)+note('最高買取は72時間以内の確定価格のみ。参考価格・未確認価格は集計対象外です。')+(page===57?'<footer>'+link(route(56,{},true),'‹ 検索TOPに戻る')+link(route(56,{t:''}),'検索条件をクリア','cta')+'</footer>':'')
  }
@@ -1683,6 +1700,10 @@ function demand(p,x){
 function detail(){
   const p=master.find(x=>x.id===product)
   if(!p)return note('商品ID未照合・保留')
+  if(page===2&&autoScopeDefault&&!autoFbState.checked){
+    autoFbState.checked=true
+    if(!offers(p,{shop:'',area:'愛知',method:'bring'}).valid.length&&R3Prices.offers(p,{shop:'',area:'',method:''}).valid.length)autoFbSwitch()
+  }
   boxStateCur=''
   const st43=page===43&&!p.masterOnly?boxStateInfo(p):null
   if(st43&&st43.both){const v=get('shrink');boxStateCur=((v==='with'&&st43.with)||(v==='without'&&st43.without))?v:(st43.with?'with':'without')}
@@ -1713,7 +1734,7 @@ function detail(){
   /* 店舗詳細から開いた単一店舗モードでは、同じ店の重複カードを出さず1行のリンクに置き換える */
   const sidNow=get('shop'),shopNow=sidNow!==''&&SHOPS[sidNow]?SHOPS[sidNow]:null
   const shopOneLine=shopNow?`<div class="dshopOneLine"><a class="dshopOneBack" href="${h(route(47,{shop:sidNow,q:''},true))}">← ${h(shopNow[0])}</a><a class="dshopOneAll" href="${h(route(43,{shop:null},true))}">全店舗で比較する ›</a></div>`:''
-  return detailHero(p,x,false)+st43Tabs+
+  return autoFbBanner()+detailHero(p,x,false)+st43Tabs+
     dsec('需要分析','DEMAND ANALYSIS')+detailStatsGrid(p,x)+
     (groups.size?dsec('状態別・地域別比較','STATE / AREA')+detailCompare(groups):'')+
     (shopOneLine||dsec('店舗別買取価格'+dscopeLabel(),'BUYBACK BY STORE')+detailShopList(p,x))+
@@ -1857,6 +1878,7 @@ function render(){
    if(k==='region'&&(v===''||v==='未確認')&&page!==47&&get('state')!=='reference')changes.method=''
    if(k==='region')changes.chosenRegion='1'
    if(['region','method'].includes(k)&&page!==47)changes.shop=null
+   if(['region','method','shop'].includes(k))changes.fb=null
    if(k==='t')Object.assign(changes,{set:'',cond:'',grade:''})
    location.href=route(page,changes,true)
  }
