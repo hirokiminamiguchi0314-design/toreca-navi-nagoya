@@ -1092,6 +1092,252 @@ def main():
     check("validate_row は未知の acceptance=stopped を弾く",
           bool(bad_acc) and m.validate_row(bad_acc)[1] == "state", str(m.validate_row(bad_acc) if bad_acc else None))
 
+    # =========================================================================
+    # 25) DBFW 公式シングル（db:card:*）: カードラッシュ/フルアヘッド/カードラボ/おたちゅう/PRICE BASE/トレカライン
+    # =========================================================================
+    now_d = cs.parse_now("2026-12-25T08:30:00+09:00")
+    chk_d = now_d.isoformat(timespec="seconds")
+
+    def _db(model, rar, par=False, name="", set_code=""):
+        return ex.resolve_db_single(m, model, rar, par, name, set_code=set_code)
+
+    pA, sA = _db("FB12-001", "L")
+    check("DB 通常 L → base", pA and pA["id"] == "db:card:FB12-001" and sA == "ok", (pA and pA["id"], sA))
+    pB, sB = _db("FB12-001", "L★")
+    check("DB パラレル L★ → _p1", pB and pB["id"] == "db:card:FB12-001_p1", (pB and pB["id"], sB))
+    pC, sC = _db("FB12-001", "L★★")
+    check("DB 存在しない★数は保留（通常へ誤フォールバックしない）", pC is None and sC == "no_variant", (pC, sC))
+    pD, sD = _db("FB12-122", "SCR★★", False, "孫悟空")
+    check("DB SCR★★ → _p2", pD and pD["id"] == "db:card:FB12-122_p2", (pD and pD["id"], sD))
+    pE, sE = _db("FB05-119", "SCR★★", False, "孫悟空", "SB01")
+    check("DB 別弾再録（FB05-119 SCR★★ を SB01 区分）は set_mismatch で保留", pE is None and sE == "set_mismatch",
+          (pE and pE["id"], sE))
+    pF, sF = _db("FB05-119[SB01]", "SCR★★", False, "孫悟空")
+    check("DB 型番注記 [SB01] 付きは注記を除いて★数で variant を決める", pF and pF["id"] == "db:card:FB05-119_p2",
+          (pF and pF["id"], sF))
+    pG, sG = _db("FB01-140", "SCR★★", False, "孫悟飯：少年期", "SB02")
+    check("DB SB02 再録 p2 は set 一致で確定", pG and pG["id"] == "db:card:FB01-140_p2", (pG and pG["id"], sG))
+    pH, sH = _db("FB09-121", "L")
+    check("DB レア不一致（FB09-121 は SCR）は保留", pH is None and sH == "rarity_mismatch", (pH, sH))
+    pI, sI = _db("FB09-121", "SCR★", False, "別人")
+    check("DB カード名不一致は保留", pI is None and sI == "name_mismatch", (pI, sI))
+    pJ, sJ = _db("FB10-025", "L★", False, "ベジット")
+    check("DB リーダーは裏面名（ベジット）でも一致", pJ and pJ["id"] == "db:card:FB10-025_p1", (pJ and pJ["id"], sJ))
+    pK, sK = _db("E-42★", "", False, "エナジーマーカー", "SB01")
+    check("DB 型番★付き（E-42★）→ パラレル", pK and pK["id"] == "db:card:E-42_p1", (pK and pK["id"], sK))
+    pL, sL = _db("FB1-001", "L")
+    check("DB 型番の0埋め欠け（FB1-001）を正規化", pL and pL["id"] == "db:card:FB01-001", (pL and pL["id"], sL))
+    pM, sM = _db("FB01-090", "R★")
+    check("DB PR版パラレルは基本レア（R）の★指定でも一致", pM and pM["id"] == "db:card:FB01-090_p1", (pM and pM["id"], sM))
+
+    # 25b) カードラッシュ DBFW: extra_difference のサブタイプ除外・エナジーマーカーの表紙注記許容・pack_code セット検証
+    def _cri(**kw):
+        d = {"id": 1, "name": "", "extra_difference": "", "rarity": "", "model_number": "", "amount": 0,
+             "product_category": "シングル", "display_category": "通常弾", "pack_code": "",
+             "updated_at": "2026-12-25T07:20:10+09:00"}
+        d.update(kw)
+        return d
+
+    cr_rows, cr_st = ex._parse_cardrush_items(m, [
+        _cri(id=1, name="ゴジータ：BR", model_number="FB09-121", rarity="SCR★", extra_difference="パラレル",
+             amount=2500, pack_code="FB09"),
+        _cri(id=2, name="ゴジータ：BR", model_number="FB09-121", rarity="SCR", extra_difference="", amount=300,
+             pack_code="FB09"),
+        _cri(id=3, name="ベジット", model_number="FB04-130", rarity="SCR☆", extra_difference="パラレル/金文字/CS",
+             amount=700000),
+        _cri(id=4, name="エナジーマーカー", model_number="E-42", rarity="☆", extra_difference="パラレル/1巻表紙",
+             amount=800000, pack_code="SB01"),
+        _cri(id=5, name="孫悟空", model_number="FB05-119[SB01]", rarity="SCR☆☆", extra_difference="パラレル/漫画絵",
+             amount=90000, pack_code="SB01"),
+        _cri(id=6, name="ベジータ", model_number="FB12-001", rarity="L★", extra_difference="パラレル", amount=2800,
+             pack_code="FB12"),
+        _cri(id=7, name="孫悟空", model_number="FB05-119", rarity="SCR★", extra_difference="パラレル", amount=3000,
+             pack_code="SB01"),  # pack_code と p1 の収録弾(FB05)が食い違う再録 → 保留
+    ], "dragon_ball", "ドラゴンボール", "https://cardrush.media/dragon_ball/buying_prices", now_d, chk_d)
+    crk = {(r["product"], r["price"], r["condition"], r["shop"]) for r in cr_rows}
+    check("CR DB パラレル → _p1・condition=パラレル", ("db:card:FB09-121_p1", 2500, "パラレル", "カードラッシュ") in crk,
+          str(crk))
+    check("CR DB 通常 → base", ("db:card:FB09-121", 300, "通常", "カードラッシュ") in crk, str(crk))
+    check("CR DB エナジーマーカーの表紙注記は許容（E-42_p1）",
+          ("db:card:E-42_p1", 800000, "パラレル", "カードラッシュ") in crk, str(crk))
+    check("CR DB 金文字/CS はサブタイプ除外・型番注記[SB01]付きは既存ガードで除外",
+          cr_st.get("held_db_subtype") == 1 and cr_st.get("skip_annotated_model") == 1, dict(cr_st))
+    check("CR DB pack_code と収録弾が食い違う再録は set_mismatch で保留", cr_st.get("held_db_set_mismatch") == 1,
+          dict(cr_st))
+    check("CR DB 採用は4行", len(cr_rows) == 4, len(cr_rows))
+    cr_good, cr_bad = cs.finalize_rows(m, cr_rows)
+    check("CR DB 行 validate_row 全通過", len(cr_good) == 4 and not cr_bad, str(cr_bad[:2]))
+
+    # 25c) フルアヘッド DBFW: 【パラレル】/★数・別版注記（特別再録等）除外・エナジーマーカーの注記許容・MEMO停止除外
+    def _fhd(name, price, p2="ブースターパック【FB01~】", p3="FB09", memo=""):
+        return {"PRODUCT_NAME": {"value": name}, "PURCHASE_PRICE": {"value": str(price)},
+                "ORGIN_CODE": {"value": "fw-x"}, "CATEGORY_PATH_2": {"value": p2},
+                "CATEGORY_PATH_3": {"value": p3}, "MEMO": {"value": memo}}
+
+    fh_rows, fh_st = ex._parse_fullahead_db(m, [
+        _fhd("【パラレル】FB09-121 ゴジータ:BR SCR★", 2500, p3="FB09"),
+        _fhd("FB09-121 ゴジータ:BR SCR", 300, p3="FB09"),
+        _fhd("【特別再録】【パラレル】FB05-119 孫悟空 SCR★", 12000, p3="FB05"),
+        _fhd("【パラレル】E01-01 ★エナジーマーカー【FS01-01 孫悟空】", 4200, p2="エナジーマーカー",
+             p3="エナジーマーカーパック【E01】"),
+        _fhd("E01-01 エナジーマーカー【FS01-01 孫悟空】", 700, p2="エナジーマーカー",
+             p3="エナジーマーカーパック【E01】"),
+        _fhd("FB09-121 ゴジータ:BR SCR", 0, p3="FB09"),
+        _fhd("【パラレル】FB09-121 ゴジータ:BR SCR★", 999, p3="FB09", memo="※禁止、制限情報に伴い買取を停止いたします。"),  # noqa
+        _fhd("【パラレル】FB05-119 孫悟空 SCR★★", 90000, p3="SB01"),  # p2 は FB05 収録 → set_mismatch
+    ], now_d, chk_d)
+    fhk = {(r["product"], r["price"], r["condition"], r["shop"]) for r in fh_rows}
+    check("FH DB パラレル ★ → _p1", ("db:card:FB09-121_p1", 2500, "パラレル", "フルアヘッド(郵送買取)") in fhk, str(fhk))
+    check("FH DB 通常 → base", ("db:card:FB09-121", 300, "通常", "フルヘッド(郵送買取)".replace("フルヘッド", "フルアヘッド"))
+          in fhk, str(fhk))
+    check("FH DB エナジーマーカー★付き注記は許容（E01-01_p1 / base）",
+          ("db:card:E01-01_p1", 4200, "パラレル", "フルアヘッド(郵送買取)") in fhk
+          and ("db:card:E01-01", 700, "通常", "フルアヘッド(郵送買取)") in fhk, str(fhk))
+    check("FH DB 特別再録・MEMO停止・set不一致は保留",
+          fh_st.get("skip_annotation") == 1 and fh_st.get("skip_memo") == 1 and fh_st.get("held_db_set_mismatch") == 1,
+          dict(fh_st))
+    check("FH DB 採用は4行", len(fh_rows) == 4, len(fh_rows))
+    fh_good, fh_bad = cs.finalize_rows(m, fh_rows)
+    check("FH DB 行 validate_row 全通過", len(fh_good) == 4 and not fh_bad, str(fh_bad[:2]))
+
+    # フルアヘッド: DBFW が0件（12/25 14時以降の買取停止）でも UA は継続し DBFW は安全スキップ、全0件なら ok=False
+    orig_fh_fetch = ex._fullahead_fetch
+    try:
+        ex._fullahead_fetch = lambda query=None: ([], 0) if query else ([{
+            "PRODUCT_NAME": {"value": "UA01BT/CGH-1-017 ルルーシュ・ランペルージ SR★"},
+            "PURCHASE_PRICE": {"value": "55000"}, "ORGIN_CODE": {"value": "ua-1"}}], 1)
+        fh_skip = ex.collect_fullahead(m, now_d)
+        ex._fullahead_fetch = lambda query=None: ([], 0)
+        fh_skip2 = ex.collect_fullahead(m, now_d)
+    finally:
+        ex._fullahead_fetch = orig_fh_fetch
+    check("FH DBFW 0件でも UA は成功・DBFW は db_skipped（既存行維持の合図）",
+          fh_skip.get("ok") is True and fh_skip["stats"].get("db_skipped") is True
+          and fh_skip["stats"].get("db_records") == 0, fh_skip.get("stats"))
+    check("FH 全0件は安全スキップ（ok=False / skipped）", fh_skip2.get("ok") is False and fh_skip2.get("skipped") is True,
+          fh_skip2)
+
+    # 25d) カードラボ: HTMLパース・〔別版〕除外・set 検証
+    cl_html = ('<div class="list_item_data"><p class="item_name">'
+               '<span class="goods_name">【DBFW】ベジータ〔パラレル〕【L★】FB12-001</span></p>'
+               '<p class="selling_price"><span class="figure">3,200<span class="currency_label">円</span></span></p></div>'
+               '<div class="list_item_data"><p class="item_name">'
+               '<span class="goods_name">【DBFW】孫悟空〔金文字/モノクロ〕【SCR★★】FB01-139</span></p>'
+               '<p class="selling_price"><span class="figure">55,000<span>円</span></span></p></div>'
+               '<div class="list_item_data"><p class="item_name">'
+               '<span class="goods_name">【DBFW】タイムマシン【UC】FB01-065</span></p>'
+               '<p class="selling_price"><span class="figure">50<span>円</span></span></p></div>'
+               '<div class="list_item_data"><p class="item_name">'
+               '<span class="goods_name">【DBFW】孫悟飯：少年期【R★】FB01-090</span></p>'
+               '<p class="selling_price"><span class="figure">800<span>円</span></span></p></div>')
+    cl_items = ex._parse_cardlabo_page(cl_html)
+    check("CL HTMLパース 4行", len(cl_items) == 4 and cl_items[0]["price"] == 3200
+          and cl_items[2]["name"].endswith("FB01-065"), cl_items)
+    cl_rows, cl_st = ex._parse_cardlabo_db(m, cl_items, "FB12", "https://www.c-labo-kaitori.jp/product-list/1153",
+                                           now_d, chk_d)
+    clk = {(r["product"], r["price"], r["condition"], r["shop"], r["region"], r["method"]) for r in cl_rows}
+    check("CL DB パラレル確定（全国・mail_in）", ("db:card:FB12-001_p1", 3200, "パラレル", "カードラボオンライン買取",
+          "全国", "mail_in") in clk, str(clk))
+    check("CL DB 〔金文字〕別版は skip_subtype", cl_st.get("skip_subtype") == 1, dict(cl_st))
+    check("CL DB 別弾 FB01 は set_mismatch で保留", cl_st.get("held_db_set_mismatch") == 2, dict(cl_st))
+    cl_good, cl_bad = cs.finalize_rows(m, cl_rows)
+    check("CL DB 行 validate_row 全通過", len(cl_good) == 1 and not cl_bad, str(cl_bad[:2]))
+
+    # 25e) おたちゅう DBFW: 見出し行→弾コード・SB01 再録の set_mismatch・エナジーマーカー表（パラレル/通常）
+    ot_dbfw_html = otachu_html(
+        ("シングルカード 買取価格", ["NO.", "レア", "カード名", "買取金額", "日付"], [
+            ["", "", "REACH THE GOD", "", ""],
+            ["FB12-001", "L★", "ベジータ【パラレル】", "¥2,800", "12/22"],
+            ["FB12-001", "L", "ベジータ", "¥100", "12/22"],
+            ["", "", "FB09 DUAL EVOLUTION", "", ""],
+            ["FB09-121", "SCR★", "ゴジータ:BR", "¥2,500", "12/22"],
+            ["", "", "SB01 MANGA BOOSTER", "", ""],
+            ["FB05-119", "SCR★", "孫悟空", "¥3,000", "12/13"],
+            ["FB05-100", "SR★", "孫悟空（金文字）", "¥1,200", "12/10"],
+        ]),
+        ("エナジーマーカー【プロモ】買取価格", ["Ｎｏ．", "", "カード名", "買取金額", "日付"], [
+            ["", "", "エナジーマーカー", "", ""],
+            ["E-42", "パラレル", "(1巻表紙)エナジーマーカー", "¥800,000", "12/17"],
+            ["E-42", "通常", "(1巻表紙)エナジーマーカー", "¥45,000", "12/17"],
+            ["E-69", "モノクロ", "(GOD RANK)エナジーマーカー", "¥35,000", "12/17"],
+        ]))
+    ot_rows, ot_st = ex._parse_otachu_dbfw_page(m, ot_dbfw_html,
+                                               "https://otachu-akiba.com/1gocard/buying_price/fusionworld/",
+                                               "ドラゴンボールFW シングル", now_d, chk_d)
+    otk = {(r["product"], r["price"], r["condition"], r["shop"], r["region"], r["method"]) for r in ot_rows}
+    check("OT DB パラレル/通常 確定（東京・both）",
+          ("db:card:FB12-001_p1", 2800, "パラレル", "おたちゅう秋葉原5号店", "東京", "both") in otk
+          and ("db:card:FB12-001", 100, "通常", "おたちゅう秋葉原5号店", "東京", "both") in otk, str(otk))
+    check("OT DB エナジーマーカー表 パラレル/通常",
+          ("db:card:E-42_p1", 800000, "パラレル", "おたちゅう秋葉原5号店", "東京", "both") in otk
+          and ("db:card:E-42", 45000, "通常", "おたちゅう秋葉原5号店", "東京", "both") in otk, str(otk))
+    check("OT DB SB01 見出し下の FB05-119（再録）は set_mismatch、金文字は subtype で保留",
+          ot_st.get("held_db_set_mismatch") == 1 and ot_st.get("skip_subtype") == 2, dict(ot_st))
+    check("OT DB 採用は5行", len(ot_rows) == 5, len(ot_rows))
+    ot_good, ot_bad = cs.finalize_rows(m, ot_rows)
+    check("OT DB 行 validate_row 全通過", len(ot_good) == 5 and not ot_bad, str(ot_bad[:2]))
+
+    # 25f) PRICE BASE DBFW: meta の レア+型番・N（レア無し）・括弧内サブタイプ除外・pack→弾 set 検証
+    pb_db_items = [
+        {"pack": "REACH THE GOD", "name": "孫悟空(パラレル)", "meta": "SCR★ FB12-122", "price": 4000,
+         "date": "2026-12-25"},
+        {"pack": "REACH THE GOD", "name": "孫悟空", "meta": "SCR★★ FB12-122", "price": 90000, "date": "2026-12-25"},
+        {"pack": "REACH THE GOD", "name": "ベジット(未開封/パラレル/金文字/CS)", "meta": "SCR★ FB12-121",
+         "price": 700000, "date": "2026-12-25"},
+        {"pack": "エナジーマーカー", "name": "エナジーマーカー", "meta": "N E-157", "price": 1000,
+         "date": "2026-12-25"},
+        {"pack": "REACH THE GOD", "name": "ウイス", "meta": "SR★ FB12-077", "price": 0, "date": "2026-12-25"},
+        {"pack": "覚醒の鼓動", "name": "ベジータ", "meta": "L★ FB12-001", "price": 2700, "date": "2026-12-25"},
+    ]
+    pb_db_rows, pb_db_st = ex._parse_pricebase_db(m, pb_db_items, now_d, chk_d)
+    pbk = {(r["product"], r["price"], r["condition"], r["shop"], r["region"], r["method"]) for r in pb_db_rows}
+    check("PB DB パラレル/★★ 確定（全国・mail_in）",
+          ("db:card:FB12-122_p1", 4000, "パラレル", "PRICE BASE", "全国", "mail_in") in pbk
+          and ("db:card:FB12-122_p2", 90000, "パラレル", "PRICE BASE", "全国", "mail_in") in pbk, str(pbk))
+    check("PB DB エナジーマーカー N レアは base", ("db:card:E-157", 1000, "通常", "PRICE BASE", "全国", "mail_in") in pbk,
+          str(pbk))
+    check("PB DB 括弧内サブタイプ・価格0・pack と弾の不一致は保留",
+          pb_db_st.get("skip_subtype") == 1 and pb_db_st.get("skip_price0") == 1
+          and pb_db_st.get("held_db_set_mismatch") == 1, dict(pb_db_st))
+    check("PB DB 採用は3行", len(pb_db_rows) == 3, len(pb_db_rows))
+    pb_db_good, pb_db_bad = cs.finalize_rows(m, pb_db_rows)
+    check("PB DB 行 validate_row 全通過", len(pb_db_good) == 3 and not pb_db_bad, str(pb_db_bad[:2]))
+
+    # 25g) トレカライン DBFW: 日本語レア→★・PSA10/BOX除外・未開封品 condition・★型番
+    tl_db = {"data": {"cards": [
+        {"category": "ﾄﾞﾗｺﾞﾝﾎﾞｰﾙSCGFW", "name": "孫悟空", "rarity": "シークレットスーパーパラレル", "model": "FB01-139",
+         "price": 60000, "grade": "", "updatedAtIso": "2026-12-22"},
+        {"category": "ﾄﾞﾗｺﾞﾝﾎﾞｰﾙSCGFW", "name": "孫悟飯：少年期", "rarity": "レアパラレル", "model": "FB01-090",
+         "price": 800, "grade": "", "updatedAtIso": "2026-12-09"},
+        {"category": "ﾄﾞﾗｺﾞﾝﾎﾞｰﾙSCGFW", "name": "孫悟空", "rarity": "スーパーレアパラレル", "model": "FB01-015",
+         "price": 50000, "grade": "未開封品", "updatedAtIso": "2026-12-09"},
+        {"category": "ﾄﾞﾗｺﾞﾝﾎﾞｰﾙSCGFW", "name": "孫悟空", "rarity": "シークレットスーパーパラレル", "model": "FB01-139",
+         "price": 99000, "grade": "PSA10", "updatedAtIso": "2026-12-22"},
+        {"category": "ﾄﾞﾗｺﾞﾝﾎﾞｰﾙSCGFW", "name": "エナジーマーカー", "rarity": "なし", "model": "E-42★", "price": 500000,
+         "grade": "", "updatedAtIso": "2026-12-23"},
+        {"category": "ﾄﾞﾗｺﾞﾝﾎﾞｰﾙSCGFW", "name": "STORY BOOSTER 01", "rarity": "", "model": "", "price": 6500,
+         "grade": "", "updatedAtIso": "2026-12-23"},
+        {"category": "ユニオンアリーナ", "name": "x", "rarity": "SR", "model": "UA01BT/CGH-1-017", "price": 100,
+         "grade": "", "updatedAtIso": "2026-12-23"},
+    ]}}
+    tl_db_rows, tl_db_st = ex._parse_torecaline_db(m, tl_db, now_d, chk_d)
+    tlk = {(r["product"], r["price"], r["condition"], r["observed"]) for r in tl_db_rows}
+    check("TL DB シークレットスーパーパラレル → _p2", ("db:card:FB01-139_p2", 60000, "パラレル", "2026-12-22") in tlk,
+          str(tlk))
+    check("TL DB レアパラレル → FB01-090_p1（PR版）", ("db:card:FB01-090_p1", 800, "パラレル", "2026-12-09") in tlk,
+          str(tlk))
+    check("TL DB 未開封品は condition=未開封", ("db:card:FB01-015_p1", 50000, "未開封", "2026-12-09") in tlk, str(tlk))
+    check("TL DB ★型番 E-42★ → _p1", ("db:card:E-42_p1", 500000, "パラレル", "2026-12-23") in tlk, str(tlk))
+    check("TL DB PSA10/BOX/型番なし/他タイトルは除外",
+          tl_db_st.get("skip_grade_PSA10") == 1 and tl_db_st.get("held_no_model") == 1 and len(tl_db_rows) == 4,
+          (len(tl_db_rows), dict(tl_db_st)))
+    tl_db_good, tl_db_bad = cs.finalize_rows(m, tl_db_rows)
+    check("TL DB 行 validate_row 全通過", len(tl_db_good) == 4 and not tl_db_bad, str(tl_db_bad[:2]))
+
+    bad_db = [m.validate_row(r) for r in cr_good + fh_good + cl_good + ot_good + pb_db_good + tl_db_good
+              if not m.validate_row(r)[0]]
+    check("DBFW 新ソース行も validate_row 全行通過", not bad_db, str(bad_db[:3]))
+
     print(f"\nRESULT: {passed} passed, {failed} failed")
     sys.exit(1 if failed else 0)
 

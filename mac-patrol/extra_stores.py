@@ -1165,11 +1165,13 @@ OTACHU_PAGES_SINGLE = [
     ("promo", "promotional-card/", "pokemon", "ポケカ プロモーションカード"),
     ("op-single", "onepiececard/", "one_piece", "ワンピース シングルカード"),
     ("yg-single", "yugioh/", "yu_gi_oh", "遊戯王 シングルカード"),
+    ("db-fw", "fusionworld/", "dragon_ball", "ドラゴンボールFW シングル"),
 ]
 OTACHU_PAGES_BOX = [
     ("poke-box", "pokemon-card-game/", "pokemon", "ポケカ BOX"),
     ("op-box", "onepiecscardgame-box/", "one_piece", "ワンピース BOX"),
     ("psa", "psa-pokemon-cards/", "pokemon", "ポケカ PSA"),
+    ("db-box", "fusionworld/", "dragon_ball", "ドラゴンボールFW BOX"),
 ]
 
 
@@ -1437,7 +1439,10 @@ def collect_otachu_single(master, now):
         try:
             raw, _ = http_get(url, timeout=60)
             html_text = raw.decode("utf-8", "replace")
-            prows, st = _parse_otachu_single_page(master, html_text, url, label, title, now, checked)
+            if title == "dragon_ball":
+                prows, st = _parse_otachu_dbfw_page(master, html_text, url, label, now, checked)
+            else:
+                prows, st = _parse_otachu_single_page(master, html_text, url, label, title, now, checked)
             rows.extend(prows)
             stats.update(st)
             page_info[key] = {"rows": len(prows), "detail": dict(st)}
@@ -1626,6 +1631,7 @@ def collect_rudeya(master, now):
 CARDRUSH_TITLES = [
     ("onepiece", "one_piece", "ワンピース"),
     ("yugioh", "yu_gi_oh", "遊戯王"),
+    ("dragon_ball", "dragon_ball", "ドラゴンボール"),
 ]
 
 
@@ -1765,6 +1771,10 @@ def _parse_cardrush_items(master, items, title, label, url, now, checked):
             cd0 = cs.code_norm(mn)
             multi = (cd0, _cardrush_op_class(x)) in op_multi
             p = _resolve_cardrush_onepiece(master, x, multi=multi)
+        elif title == "dragon_ball":
+            p, db_why = _resolve_cardrush_db(master, x)
+            if not p:
+                stats["held_db_" + db_why] += 1
         else:
             p = _resolve_cardrush_yugioh(master, x)
         if not p:
@@ -1782,7 +1792,8 @@ def _parse_cardrush_items(master, items, title, label, url, now, checked):
                  + "）の掲載価格。状態・在庫・受付は公式で要確認。 表記: " + shown)
         row = _make_row(
             master, p["id"], shop=SHOP_CARDRUSH, region=REGION_UNKNOWN, method="mail_in",
-            price=amt, condition="通常", source="cardrush-media", url=url, terms=terms,
+            price=amt, condition=((cs.N(p.get("cond") or "") or "通常") if title == "dragon_ball" else "通常"),
+            source="cardrush-media", url=url, terms=terms,
             observed=obs, checked_at=checked, posted=posted, unit="枚",
             src_key="cardrush-media:" + str(x.get("id")), src_name=shown)
         if row:
@@ -2194,12 +2205,13 @@ def _fh_val(rec, key):
     return v
 
 
-def _fullahead_fetch():
+def _fullahead_fetch(query=None):
     recs = []
     last = -1
     pages = 0
+    q = query or _FULLAHEAD_QUERY
     while pages < 60:
-        params = [("app", _FULLAHEAD_APP), ("query", _FULLAHEAD_QUERY),
+        params = [("app", _FULLAHEAD_APP), ("query", q),
                   ("apiToken", _FULLAHEAD_TOKEN), ("lastRecId", str(last))]
         params += [("fields[]", f) for f in _FULLAHEAD_FIELDS]
         qs = urllib.parse.urlencode(params)
@@ -2277,16 +2289,22 @@ def _parse_fullahead_ua(master, recs, now, checked):
 def collect_fullahead(master, now):
     checked = now.isoformat(timespec="seconds")
     recs, pages = _fullahead_fetch()
-    if not recs:
+    db_recs, db_pages = _fullahead_fetch(_FULLAHEAD_DB_QUERY)
+    if not recs and not db_recs:
         # 年末年始の買取停止等で0件のときは既存行を消さず安全スキップ
         return {"ok": False, "skipped": True, "reason": "fullahead: 0 records (safe skip)",
-                "rows": [], "stats": {"rows": 0, "pages": pages}, "rejected": []}
-    rows, stats = _parse_fullahead_ua(master, recs, now, checked)
+                "rows": [], "stats": {"rows": 0, "pages": pages, "db_pages": db_pages}, "rejected": []}
+    rows, stats = _parse_fullahead_ua(master, recs, now, checked) if recs else ([], collections.Counter())
+    db_rows, db_stats = _parse_fullahead_db(master, db_recs, now, checked) if db_recs else ([], collections.Counter())
+    stats.update({"db_" + k: v for k, v in db_stats.items()})
+    rows = rows + db_rows
     rows = _ua_conflict_filter(rows, stats)
     good, bad = cs.finalize_rows(master, rows)
     stats["rejected"] = len(bad)
     return {"ok": True, "rows": good,
-            "stats": {"rows": len(good), "rejected": len(bad), "pages": pages, "detail": dict(stats)},
+            "stats": {"rows": len(good), "rejected": len(bad), "pages": pages, "db_pages": db_pages,
+                      "ua_records": len(recs), "db_records": len(db_recs),
+                      "db_skipped": (not db_recs), "detail": dict(stats)},
             "rejected": bad}
 
 
@@ -2428,6 +2446,9 @@ def collect_torecaline(master, now):
         return {"ok": False, "skipped": True, "reason": "torecaline: empty cards (safe skip)",
                 "rows": [], "stats": {"rows": 0}, "rejected": []}
     rows, stats = _parse_torecaline_ua(master, data, now, checked)
+    db_rows, db_stats = _parse_torecaline_db(master, data, now, checked)
+    stats.update({"db_" + k: v for k, v in db_stats.items()})
+    rows = rows + db_rows
     rows = _ua_conflict_filter(rows, stats)
     good, bad = cs.finalize_rows(master, rows)
     stats["rejected"] = len(bad)
@@ -2461,8 +2482,8 @@ def _http_post(url, form, *, timeout=TIMEOUT, limit=8_000_000, retries=2):
     raise last
 
 
-def _pricebase_packs():
-    html_text = http_get(PRICEBASE_PAGE, timeout=50, limit=8_000_000)[0].decode("utf-8", "replace")
+def _pricebase_packs(page_url=None):
+    html_text = http_get(page_url or PRICEBASE_PAGE, timeout=50, limit=8_000_000)[0].decode("utf-8", "replace")
     packs = []
     seen = set()
     for m in re.finditer(r'class="pack-section[^"]*"\s+data-pack="([^"]+)"\s+data-field="(\d+)"', html_text):
@@ -2546,32 +2567,37 @@ def _parse_pricebase_ua(master, items, now, checked):
 def collect_pricebase(master, now):
     from concurrent.futures import ThreadPoolExecutor
     checked = now.isoformat(timespec="seconds")
-    packs = _pricebase_packs()
-    if not packs:
+    packs_ua = _pricebase_packs(PRICEBASE_PAGE)
+    packs_db = _pricebase_packs(PRICEBASE_DB_PAGE)
+    if not packs_ua and not packs_db:
         return {"ok": False, "skipped": True, "reason": "pricebase: no packs (safe skip)",
                 "rows": [], "stats": {"rows": 0}, "rejected": []}
     # 高額カード枠は他パックと重複するため除外（指示どおり）
-    fetch_packs = [(p, f) for p, f in packs if p != "高額カード"]
+    fetch_packs = [(p, f, "ua") for p, f in packs_ua if p != "高額カード"]
+    fetch_packs += [(p, f, "db") for p, f in packs_db if p != "高額カード"]
     htmls = {}
     errors = collections.Counter()
     with ThreadPoolExecutor(max_workers=4) as ex:
-        futs = {ex.submit(_pricebase_fetch_pack, p, f): p for p, f in fetch_packs}
-        for fut, p in futs.items():
+        futs = {ex.submit(_pricebase_fetch_pack, p, f): (p, kind) for p, f, kind in fetch_packs}
+        for fut, key in futs.items():
             try:
-                htmls[p] = fut.result()
+                htmls[key] = fut.result()
             except Exception:  # noqa: BLE001
-                errors[p] += 1
-    items = []
-    for p, _f in fetch_packs:
-        if p in htmls:
-            items.extend(_parse_pricebase_html(p, htmls[p]))
+                errors[key] += 1
+    items_ua, items_db = [], []
+    for p, _f, kind in fetch_packs:
+        if (p, kind) in htmls:
+            (items_db if kind == "db" else items_ua).extend(_parse_pricebase_html(p, htmls[(p, kind)]))
     stats0 = collections.Counter({"skipped_high_pack": 1, "pack_errors": len(errors)})
-    if not items:
+    if not items_ua and not items_db:
         return {"ok": False, "skipped": True, "reason": "pricebase: 0 items (safe skip)",
-                "rows": [], "stats": {"rows": 0, "packs": len(packs), "pack_errors": len(errors)},
+                "rows": [], "stats": {"rows": 0, "packs": len(packs_ua) + len(packs_db), "pack_errors": len(errors)},
                 "rejected": []}
-    rows, stats = _parse_pricebase_ua(master, items, now, checked)
+    rows, stats = _parse_pricebase_ua(master, items_ua, now, checked) if items_ua else ([], collections.Counter())
+    db_rows, db_stats = _parse_pricebase_db(master, items_db, now, checked) if items_db else ([], collections.Counter())
+    stats.update({"db_" + k: v for k, v in db_stats.items()})
     stats.update(stats0)
+    rows = rows + db_rows
     rows = _ua_conflict_filter(rows, stats)
     good, bad = cs.finalize_rows(master, rows)
     stats["rejected"] = len(bad)
@@ -2579,3 +2605,543 @@ def collect_pricebase(master, now):
             "stats": {"rows": len(good), "rejected": len(bad), "packs": len(fetch_packs),
                       "pack_errors": dict(errors), "detail": dict(stats)},
             "rejected": bad}
+
+
+# =========================================================================== DRAGON BALL FW 公式シングル（db:card:*）
+# 2026-12-25 追加: market-data.js の DBFW 公式カード 3,499件（id: db:card:<公式型番>[_pN]）へ、
+# カードラッシュ / フルアヘッド / カードラボ オンライン買取 / おたちゅう秋葉原5号店 / PRICE BASE / トレカライン の
+# 買取表を突合する。
+#
+# 誤爆ゼロ方針:
+#   * 公式型番＋版（base / p1..p5）が一意に決まる行だけ採用する。
+#   * パラレルの★数は pN に対応（★→p1, ★★→p2）。該当しない★数は通常版へフォールバックせず保留。
+#   * 金文字・漫画絵・フルアート・シリアル・未開封・CS・特別再録・限定パック等の別版注記は保留。
+#   * 店の収録弾区分が公式 variant の収録弾と食い違う行（別弾の再録）は保留。
+#   * カード名が公式（表・裏の両方）と食い違う行は保留。
+DB_OFFICIAL_PREFIX = "db:card:"
+SHOP_CARDLABO = "カードラボオンライン買取"
+
+CARDLABO_DBFW_PAGE = "https://www.c-labo-kaitori.jp/page/64"
+CARDLABO_BASE = "https://www.c-labo-kaitori.jp/"
+
+FULLAHEAD_DB_PAGE = "https://fullahead-buy.com/shopbrand/no-dbscfw/"
+_FULLAHEAD_DB_QUERY = ('(CATEGORY_PATH_1 like "フュージョンワールド") and PURCHASE_PRICE > 0 '
+                       'and VALID_INVALID in ("有効")')
+
+PRICEBASE_DB_PAGE = "https://price-base.com/useful/fusionworld-kaitorilist"
+PRICEBASE_DB_FIELD = "5"
+
+TORECALINE_DB_CATEGORY = "ﾄﾞﾗｺﾞﾝﾎﾞｰﾙSCGFW"
+
+# 別版・特殊仕様の注記トークン（1つでも含めば保留）
+_DB_SUB_TOKENS = frozenset({
+    "金文字", "漫画絵", "フルアート", "シリアル", "CS", "未開封", "未開封品", "フレーム有", "フレーム無",
+    "白文字", "カラー", "正面", "背面", "ASIA", "赤背景", "モノクロ", "金箔加工", "SRイラスト",
+    "アニメイラスト", "DOKKAN BATTLE", "Sparking ZEROロゴ", "ロゴ", "原作絵", "再録", "再録SP", "プロモ",
+    "NOT FOR SALE", "プロモーション", "記念品", "限定カード", "ナンバー", "金枠", "白枠", "フレーム", "箔",
+})
+_DB_OK_PAR_TOKENS = frozenset({"パラレル", "スーパーパラレル", "ウルトラパラレル"})
+
+# トレカラインの日本語レアリティ → 公式レア＋★数
+_DB_TL_RAR = {
+    "スーパーレアパラレル": "SR★", "シークレットスーパーパラレル": "SCR★★", "シークレットパラレル": "SCR★",
+    "レアパラレル": "R★", "アンコモンパラレル": "UC★", "コモンパラレル": "C★", "プロモパラレル": "PR★",
+    "スーパーレア": "SR", "レア": "R", "リーダー": "L", "シークレット": "SCR",
+    "プロモーションカード": "PR", "プロモ": "PR", "レアスーパーパラレル": "R★★",
+    "スーパーレアスーパーパラレル": "SR★★", "なし": "", "": "",
+    "SR★": "SR★", "R★": "R★", "アンコモン": "UC", "コモン": "C",
+}
+
+# PRICE BASE のパック名 → 収録弾コード（該当なしはセット検証をスキップ）
+_DB_PB_PACK_SET = {
+    "REACH THE GOD": "FB12", "BRIGHTNESS OF HOPE": "FB11", "STORY BOOSTER 01": "ST01", "CROSS FORCE": "FB10",
+    "DUAL EVOLUTION": "FB09", "誇り高き戦闘民族": "FB08", "MANGA BOOSTER02": "SB02", "神龍への願い": "FB07",
+    "MANGA BOOSTER01": "SB01", "迫り来る脅威": "FB06", "未知なる冒険": "FB05", "限界を超えし者": "FB04",
+    "怒りの咆哮": "FB03", "烈火の闘気": "FB02", "覚醒の鼓動": "FB01", "エナジーマーカー": "", "スタートデッキ": "",
+    "プロモーションカード": "PROMO",
+}
+# おたちゅうの弾見出し（コードを含まないもの）→ 収録弾コード
+_DB_OTACHU_GROUP_SET = {"REACH THE GOD": "FB12", "BRIGHTNESS OF HOPE": "FB11", "STORY BOOSTER 01": "ST01"}
+
+
+def _db_sq(x):
+    x = cs.N(x or "")
+    return re.sub(r"[\s\u3000・「」『』（）()【】\[\]/／\-–—:：’'\"“”!！?？.。、,〜~★☆]", "", x).lower()
+
+
+def _db_set_of(p):
+    s = str(p.get("s") or "")
+    m = re.search(r"\[([A-Z0-9]+)\]\s*$", s)
+    if m:
+        return m.group(1)
+    if "プロモーションカード" in s:
+        return "PROMO"
+    return ""
+
+
+def _db_norm_model(model):
+    x = cs.N(model or "").upper().replace(" ", "")
+    x = re.sub(r"\[[^\]]*\]|\([^)]*\)", "", x).strip("★")
+    m = re.match(r"^(FB|FS|SB|ST)(\d+)-(\d+)$", x)
+    if m:
+        pre, num, sub = m.groups()
+        return "%s%02d-%0*d" % (pre, int(num), 3 if pre in ("FB", "SB", "ST") else 2, int(sub))
+    m = re.match(r"^FP-(\d+)$", x)
+    if m:
+        return "FP-%03d" % int(m.group(1))
+    m = re.match(r"^E-(\d+)$", x)
+    if m:
+        return "E-%02d" % int(m.group(1))
+    m = re.match(r"^E(\d+)-(\d+)$", x)
+    if m:
+        return "E%02d-%02d" % (int(m.group(1)), int(m.group(2)))
+    return x
+
+
+def _db_index(master):
+    idx = getattr(master, "_db_idx", None)
+    if idx:
+        return idx
+    by_code = collections.defaultdict(dict)
+    for p in master.market_products:
+        if p.get("t") != "dragon_ball" or p.get("y") != "single":
+            continue
+        if not str(p.get("id", "")).startswith(DB_OFFICIAL_PREFIX):
+            continue
+        by_code[cs.N(p.get("c") or "").upper()][p.get("variant") or "base"] = p
+    master._db_idx = dict(by_code)
+    return master._db_idx
+
+
+def _db_name_ok(p, src_name):
+    b = _db_sq(src_name)
+    if not b:
+        return True
+    names = [a for a in (_db_sq(p.get("n")), _db_sq(p.get("nb"))) if a]
+    if not names:
+        return True
+    return any(a == b or a in b or b in a for a in names)
+
+
+def resolve_db_single(master, model, rarity="", par_flag=False, src_name="", set_code=""):
+    """DBFW 公式シングル1件へ厳密に解決する。戻り値 (product or None, status)。"""
+    raw = cs.N(model or "").upper().replace(" ", "")
+    star_suffix = 1 if raw.endswith("★") else 0
+    code = _db_norm_model(model)
+    if not code:
+        return None, "no_code"
+    variants = _db_index(master).get(code)
+    if not variants:
+        return None, "no_code"
+    rar = cs.rar_norm(rarity or "")
+    stars = rar.count("★") + star_suffix
+    base_rar = rar.replace("★", "")
+    if stars == 0 and par_flag:
+        stars = 1
+    variant = "base" if stars == 0 else "p%d" % stars
+    p = variants.get(variant)
+    if not p:
+        return None, "no_variant"
+    if set_code:
+        ps = _db_set_of(p)
+        if ps and ps != str(set_code).upper():
+            return None, "set_mismatch"
+    br = base_rar if base_rar not in ("", "-", "_", "=", "—", "–") else ""
+    if br:
+        allowed = {cs.rar_norm(variants.get("base", {}).get("r") or ""), cs.rar_norm(p.get("r") or "")}
+        if br not in allowed:
+            return None, "rarity_mismatch"
+    if src_name and not _db_name_ok(p, src_name):
+        return None, "name_mismatch"
+    return p, "ok"
+
+
+def _db_make_row(master, p, *, shop, region, method, price, source, url, terms, observed, checked_at,
+                 posted=None, condition=None):
+    cond = condition or (cs.N(p.get("cond") or "") or "通常")
+    return _make_row(
+        master, p["id"], shop=shop, region=region, method=method, price=int(price), condition=cond,
+        source=source, url=url, terms=terms, observed=observed, checked_at=checked_at,
+        posted=posted, unit="枚")
+
+
+# --------------------------------------------------------------------------- ① カードラッシュ（DBFW）
+def _resolve_cardrush_db(master, x):
+    ed = str(x.get("extra_difference") or "").strip()
+    model = cs.N(x.get("model_number") or "")
+    toks = [t.strip() for t in ed.split("/") if t.strip()]
+    if any(t in _DB_SUB_TOKENS for t in toks):
+        return None, "subtype"
+    code = _db_norm_model(model)
+    if not code.startswith("E") and any(t not in _DB_OK_PAR_TOKENS for t in toks):
+        return None, "subtype"
+    return resolve_db_single(master, model, x.get("rarity") or "", "パラレル" in toks,
+                             str(x.get("name") or ""), set_code=cs.N(x.get("pack_code") or ""))
+
+
+# --------------------------------------------------------------------------- ② フルアヘッド（DBFW）
+def _parse_fullahead_db(master, recs, now, checked):
+    rows = []
+    stats = collections.Counter()
+    obs = now.date().isoformat()
+    terms_base = ("フルアヘッド公式 ドラゴンボール フュージョンワールド買取価格表（郵送・全国・" + obs +
+                  "取得）。12/25 14:00〜1/4は買取申込停止の告知あり（停止中は0件・既存行を維持）。"
+                  "状態・枚数で減額あり。")
+    for rec in recs:
+        nm = cs.N(_fh_val(rec, "PRODUCT_NAME") or "")
+        try:
+            price = int(str(_fh_val(rec, "PURCHASE_PRICE") or "0").replace(",", ""))
+        except Exception:  # noqa: BLE001
+            price = 0
+        if price <= 0:
+            stats["skip_price0"] += 1
+            continue
+        stats["fetched"] += 1
+        memo = str(_fh_val(rec, "MEMO") or "")
+        if FULLAHEAD_CONFLICT_RE.search(memo) or "買取を停止" in memo or "誤り" in memo:
+            stats["skip_memo"] += 1
+            continue
+        p2 = str(_fh_val(rec, "CATEGORY_PATH_2") or "")
+        par_flag = nm.startswith("【パラレル】")
+        body = nm[len("【パラレル】"):] if par_flag else nm
+        extra = re.findall(r"【([^】]*)】", body)
+        body_clean = re.sub(r"【[^】]*】", " ", body).strip()
+        if p2 != "エナジーマーカー" and any(not re.search(r"[A-Z]{1,3}\d{0,2}-\d+", e) for e in extra):
+            stats["skip_annotation"] += 1
+            continue
+        m = re.search(r"(?:FB|FS|SB|ST)\d{2}-\d{3}|(?:FB|FS|SB|ST)\d{2}-\d{2}|E\d{2}-\d{2}|E-\d{2,3}|FP-\d{3}",
+                      body_clean)
+        if not m:
+            stats["held_no_model"] += 1
+            continue
+        model = m.group(0)
+        tail = body_clean[m.end():].strip()
+        star_suffix = 0
+        if tail.startswith("★"):
+            star_suffix = 1
+            tail = tail[1:].strip()
+        rm = re.search(r"(SCR★*|SR★*|R★*|UC★*|C★*|L★*|PR★*)\s*$", tail)
+        if rm:
+            rarity = rm.group(1)
+            cname = tail[:rm.start()].strip()
+        else:
+            rarity = ""
+            cname = tail
+        rarity = ("★" * star_suffix) + rarity
+        p3 = str(_fh_val(rec, "CATEGORY_PATH_3") or "")
+        mset = re.search(r"【([A-Z0-9]+)】", p3)
+        set_code = mset.group(1) if mset else p3
+        if set_code.startswith("プロモーション") or re.fullmatch(r"E0\d", set_code):
+            set_code = "PROMO"
+        if p2 == "エナジーマーカー":
+            set_code = ""
+        p, code = resolve_db_single(master, model, rarity, par_flag, cname, set_code=set_code)
+        if not p:
+            stats["held_db_" + code] += 1
+            continue
+        row = _db_make_row(master, p, shop=SHOP_FULLAHEAD, region="全国", method="mail_in", price=price,
+                           source="fullahead-web", url=FULLAHEAD_DB_PAGE, terms=terms_base,
+                           observed=obs, checked_at=checked)
+        if row:
+            rows.append(row)
+            stats["matched"] += 1
+    return rows, stats
+
+
+# --------------------------------------------------------------------------- ③ カードラボ オンライン買取（DBFW）
+def _cardlabo_dbfw_lists():
+    html_text = http_get(CARDLABO_DBFW_PAGE, timeout=50)[0].decode("utf-8", "replace")
+    out = []
+    seen = set()
+    for m in re.finditer(r'href="[^"]*/product-(list|group)/(\d+)[^"]*"[^>]*>([^<]*)</a>', html_text):
+        kind, pid, text = m.group(1), m.group(2), H.unescape(m.group(3)).strip()
+        if not text:
+            continue
+        key = (kind, pid)
+        if key in seen:
+            continue
+        seen.add(key)
+        mset = re.search(r"\[([A-Z0-9]+)\]", text)
+        set_code = mset.group(1) if mset else ("PROMO" if "プロモ" in text else "")
+        out.append((kind, pid, text, set_code))
+    return out
+
+
+def _parse_cardlabo_page(html_text):
+    out = []
+    for block in html_text.split('class="list_item_data"')[1:]:
+        m = re.search(r'<span class="goods_name">(.*?)</span>', block, re.S)
+        if not m:
+            continue
+        name = _plain(m.group(1))
+        mp = re.search(r'<span class="figure">\s*([0-9,]+)', block)
+        price = int(mp.group(1).replace(",", "")) if mp else 0
+        out.append({"name": name, "price": price})
+    return out
+
+
+def _cardlabo_fetch_list(kind, pid):
+    base = "%sproduct-%s/%s" % (CARDLABO_BASE, kind, pid)
+    first = http_get(base, timeout=50)[0].decode("utf-8", "replace")
+    pages = {1: first}
+    nums = [int(n) for n in re.findall(r"[?&]page=(\d+)", first)]
+    last = min(max(nums) if nums else 1, 8)
+    for n in range(2, last + 1):
+        raw, _ = http_get("%s?page=%d" % (base, n), timeout=50)
+        pages[n] = raw.decode("utf-8", "replace")
+    items = []
+    for n in sorted(pages):
+        items.extend(_parse_cardlabo_page(pages[n]))
+    return items, last, base
+
+
+def _parse_cardlabo_db(master, items, set_code, page_url, now, checked):
+    rows = []
+    stats = collections.Counter()
+    terms_base = ("カードラボ オンライン買取 公式 ドラゴンボール フュージョンワールド買取表（" +
+                  now.date().isoformat() + "取得・オンライン買取/郵送）。お振込停止 12/26〜1/5 の告知あり。"
+                  "状態・在庫で変動あり。")
+    for x in items:
+        nm = cs.N(x.get("name") or "")
+        if not nm.startswith("【DBFW】"):
+            stats["skip_not_dbfw"] += 1
+            continue
+        stats["fetched"] += 1
+        body = nm[len("【DBFW】"):]
+        # 〔...〕 は版の注記。無地の「パラレル」だけ許容し、金文字・白文字・漫画絵・枠・収録弾注記などは別版として保留
+        par_flag = False
+        an = re.findall(r"〔([^〕]*)〕", body)
+        if an:
+            atoks = [t.strip() for t in "/".join(an).split("/") if t.strip()]
+            if any(t not in _DB_OK_PAR_TOKENS for t in atoks):
+                stats["skip_subtype"] += 1
+                continue
+            par_flag = "パラレル" in atoks
+            body = re.sub(r"〔[^〕]*〕", " ", body).strip()
+        m = re.search(r"【([^【】]*)】([A-Za-z0-9]+-?\d*★?)$", body)
+        if not m:
+            stats["held_parse"] += 1
+            continue
+        rarity, code = m.group(1), m.group(2)
+        cname = body[:m.start()].strip()
+        if rarity == "-":
+            rarity = ""
+        p, why = resolve_db_single(master, code, rarity, par_flag, cname, set_code=set_code)
+        if not p:
+            stats["held_db_" + why] += 1
+            continue
+        price = int(x.get("price") or 0)
+        if price <= 0:
+            stats["skip_price0"] += 1
+            continue
+        row = _db_make_row(master, p, shop=SHOP_CARDLABO, region="全国", method="mail_in", price=price,
+                           source="cardlabo-web", url=page_url, terms=terms_base,
+                           observed=now.date().isoformat(), checked_at=checked)
+        if row:
+            rows.append(row)
+            stats["matched"] += 1
+    return rows, stats
+
+
+def collect_cardlabo(master, now):
+    checked = now.isoformat(timespec="seconds")
+    lists = _cardlabo_dbfw_lists()
+    if not lists:
+        return {"ok": False, "skipped": True, "reason": "cardlabo: no lists (safe skip)",
+                "rows": [], "stats": {"rows": 0}, "rejected": []}
+    rows = []
+    stats = collections.Counter()
+    info = {}
+    ok_lists = 0
+    for kind, pid, text, set_code in lists:
+        try:
+            items, last, base = _cardlabo_fetch_list(kind, pid)
+            got, st = _parse_cardlabo_db(master, items, set_code, base, now, checked)
+            rows.extend(got)
+            stats.update(st)
+            info[pid] = {"label": text, "set": set_code, "items": len(items), "rows": len(got),
+                         "pages": last, "detail": dict(st)}
+            ok_lists += 1
+        except Exception as e:  # noqa: BLE001
+            info[pid] = {"label": text, "error": str(e)[:160]}
+    if ok_lists == 0:
+        raise RuntimeError("cardlabo: all lists failed")
+    rows = _ua_conflict_filter(rows, stats)
+    good, bad = cs.finalize_rows(master, rows)
+    stats["rejected"] = len(bad)
+    return {"ok": True, "rows": good,
+            "stats": {"rows": len(good), "rejected": len(bad), "lists": info, "detail": dict(stats)},
+            "rejected": bad}
+
+
+# --------------------------------------------------------------------------- ④ おたちゅう秋葉原5号店（DBFW）
+def _otachu_db_group_set(group):
+    m = re.search(r"(FB|SB|ST|FS)\s?(\d{2})", group or "")
+    if m:
+        return m.group(1) + m.group(2)
+    return _DB_OTACHU_GROUP_SET.get(cs.N(group or ""), "")
+
+
+def _parse_otachu_dbfw_page(master, html_text, page_url, page_label, now, checked):
+    rows = []
+    stats = collections.Counter()
+    for hdr, trows in _iter_tables(html_text):
+        price_idx = next((i for i, h in enumerate(hdr) if "金額" in h), None)
+        name_idx = next((i for i, h in enumerate(hdr) if "カード名" in h), None)
+        if price_idx is None or name_idx is None or len(hdr) < 4:
+            continue
+        date_idx = next((i for i in range(len(hdr) - 1, -1, -1) if "更新" in hdr[i] or "日付" in hdr[i]),
+                        len(hdr) - 1)
+        code_idx, rar_idx = 0, 1
+        # シングル表は2列目が「レア」。エナジーマーカー表は2列目が見出し空欄で「パラレル/通常/モノクロ」の版表記。
+        energy_tbl = "レア" not in (hdr[rar_idx] if len(hdr) > rar_idx else "")
+        group = ""
+        for td in trows:
+            if len(td) <= max(price_idx, name_idx):
+                continue
+            code = _plain(td[code_idx]) if code_idx < len(td) else ""
+            name_raw = _plain(td[name_idx])
+            if not code:
+                if name_raw:
+                    group = cs.N(name_raw)
+                stats["skip_group_row"] += 1
+                continue
+            price = _parse_price_cell(td[price_idx])
+            if price <= 0:
+                stats["skip_price0"] += 1
+                continue
+            dt = _md_to_dt(_plain(td[date_idx]) if date_idx < len(td) else "", now)
+            if not dt:
+                stats["skip_nodate"] += 1
+                continue
+            nm = cs.N(name_raw)
+            paren = re.findall(r"[（(]([^）)]*)[）)]", nm)
+            ptoks = [t.strip() for t in "/".join(paren).split("/") if t.strip()] if paren else []
+            if any(t in _DB_SUB_TOKENS for t in ptoks) or re.search(
+                    r"原作絵|再録|NOT FOR SALE|金文字|漫画絵|フルアート|シリアル|未開封", nm):
+                stats["skip_subtype"] += 1
+                continue
+            par_flag = "パラレル" in nm
+            cname = re.sub(r"【[^】]*】|［[^］]*］", "", nm)
+            cname = re.sub(r"[（(][^）)]*[）)]", "", cname).strip()
+            col2 = _plain(td[rar_idx]) if rar_idx < len(td) else ""
+            if energy_tbl:
+                kind = cs.N(col2)
+                if kind == "パラレル":
+                    par_flag = True
+                elif kind in ("通常", ""):
+                    pass
+                else:  # モノクロ 等の別版
+                    stats["skip_subtype"] += 1
+                    continue
+                rar = ""
+            else:
+                rar = col2
+            # エナジーマーカー表はカード名がキャラ名表記（公式名は全て「エナジーマーカー」）のため名前検証をしない
+            p, why = resolve_db_single(master, code, rar, par_flag, ("" if energy_tbl else cname),
+                                       set_code=_otachu_db_group_set(group))
+            if not p:
+                stats["held_db_" + why] += 1
+                continue
+            obs = dt.date().isoformat()
+            posted = dt.isoformat(timespec="seconds")
+            terms = ("おたちゅう秋葉原5号店 公式買取価格表「" + page_label + "」（"
+                     + now.strftime("%Y-%m-%d %H:%M") + " 取得・更新日 " + dt.strftime("%Y-%m-%d")
+                     + "）の掲載価格。店頭・宅配共通表示。状態・在庫により変動、受付は公式で要確認。")
+            row = _db_make_row(master, p, shop=SHOP_OTACHU, region=REGION_TOKYO, method="both", price=price,
+                               source="otachu-akiba", url=page_url, terms=terms, observed=obs,
+                               checked_at=checked, posted=posted)
+            if row:
+                rows.append(row)
+                stats["matched"] += 1
+    return rows, stats
+
+
+# --------------------------------------------------------------------------- ⑤ PRICE BASE（DBFW）
+def _parse_pricebase_db(master, items, now, checked):
+    rows = []
+    stats = collections.Counter()
+    terms_base = ("PRICE BASE公式 ドラゴンボール フュージョンワールド宅配買取表（" +
+                  now.date().isoformat() + "現在・郵送/全国）。")
+    for x in items:
+        stats["fetched"] += 1
+        if int(x.get("price") or 0) <= 0:
+            stats["skip_price0"] += 1
+            continue
+        toks = cs.N(x.get("meta") or "").split()
+        if not toks:
+            stats["held_no_model"] += 1
+            continue
+        model = toks[-1]
+        rarity = " ".join(toks[:-1])
+        if rarity == "N":
+            rarity = ""
+        nm = cs.N(x.get("name") or "")
+        paren = re.findall(r"[（(]([^）)]*)[）)]", nm)
+        ptoks = [t.strip() for t in "/".join(paren).split("/") if t.strip()] if paren else []
+        if any(t in _DB_SUB_TOKENS for t in ptoks):
+            stats["skip_subtype"] += 1
+            continue
+        par_flag = "パラレル" in nm
+        cname = re.sub(r"[（(][^）)]*[）)]", "", nm).strip()
+        p, why = resolve_db_single(master, model, rarity, par_flag, cname,
+                                   set_code=_DB_PB_PACK_SET.get(cs.N(x.get("pack") or ""), ""))
+        if not p:
+            stats["held_db_" + why] += 1
+            continue
+        obs = x.get("date") or now.date().isoformat()
+        row = _db_make_row(master, p, shop=SHOP_PRICEBASE, region="全国", method="mail_in", price=x["price"],
+                           source="pricebase-web", url=PRICEBASE_DB_PAGE,
+                           terms=terms_base + "パック: " + str(x.get("pack") or "") + "。状態により変動あり。",
+                           observed=obs, checked_at=checked)
+        if row:
+            rows.append(row)
+            stats["matched"] += 1
+    return rows, stats
+
+
+# --------------------------------------------------------------------------- ⑥ トレカライン（DBFW）
+def _parse_torecaline_db(master, data, now, checked):
+    rows = []
+    stats = collections.Counter()
+    cards = ((data.get("data") or {}).get("cards")) or []
+    terms_base = ("トレカライン公式 ドラゴンボール フュージョンワールド買取表（ベータ版・大阪オタロード店・" +
+                  now.date().isoformat() + "取得）。状態・在庫で変動あり。")
+    for x in cards:
+        if x.get("category") != TORECALINE_DB_CATEGORY:
+            continue
+        stats["db_rows"] += 1
+        gr = cs.N(x.get("grade") or "")
+        if gr in ("PSA10", "BOX"):
+            stats["skip_grade_" + gr] += 1
+            continue
+        try:
+            amt = int(x.get("price") or 0)
+        except Exception:  # noqa: BLE001
+            amt = 0
+        if amt <= 0:
+            stats["skip_price0"] += 1
+            continue
+        model = cs.N(x.get("model") or "")
+        if not model:
+            stats["held_no_model"] += 1
+            continue
+        rar = cs.N(x.get("rarity") or "")
+        if rar not in _DB_TL_RAR:
+            stats["held_unknown_rarity"] += 1
+            continue
+        stats["fetched"] += 1
+        p, code = resolve_db_single(master, model, _DB_TL_RAR[rar], False, str(x.get("name") or ""))
+        if not p:
+            stats["held_db_" + code] += 1
+            continue
+        cond = "未開封" if gr == "未開封品" else None
+        up = str(x.get("updatedAtIso") or "")
+        obs = up if re.match(r"^\d{4}-\d{2}-\d{2}$", up) else now.date().isoformat()
+        row = _db_make_row(master, p, shop=SHOP_TORECALINE, region="大阪", method="bring_in", price=amt,
+                           source="torecaline-web", url=TORECALINE_PAGE, terms=terms_base,
+                           observed=obs, checked_at=checked, condition=cond)
+        if row:
+            rows.append(row)
+            stats["matched"] += 1
+    return rows, stats

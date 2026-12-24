@@ -13,6 +13,8 @@
   * ローリエ本舗 AKIHABARA本店 公式UNION ARENA買取表（GAS API JSON・UA singles）
   * トレカライン          公式UNION ARENA買取表 ベータ版 JSON（UA singles）
   * PRICE BASE            公式UNION ARENA宅配買取価格表（admin-ajax・高額カード枠除外・UA singles）
+  * ドラゴンボールFW       同6ソース（カードラッシュ・フルアヘッド・カードラボオンライン・おたちゅう・PRICE BASE・トレカライン）の
+                         DBFW公式シングル（db:card:*）突合。フルアヘッドは14時以降の買取停止中0件でも既存行を消さない。
 
 AMTAF の取得結果は state/amtaf_cache.json に保存し、①BOXジョブが BOX 突合に再利用する。
 使い方:
@@ -283,7 +285,7 @@ def owned_single_row(r):
     if src in ("hareruya2", "yuyu-tei"):
         return r.get("type") == "single"
     if src in ("amtaf-official", "shinsoku", "otachu-akiba", "cardrush-media", "bigweb-api",
-               "fullahead-web", "laurier-honten", "torecaline-web", "pricebase-web"):
+               "fullahead-web", "laurier-honten", "torecaline-web", "pricebase-web", "cardlabo-web"):
         return r.get("type") == "single"
     return False
 
@@ -306,7 +308,7 @@ def main():
     ap.add_argument("--state", default=str(cs.DEFAULT_STATE))
     ap.add_argument("--now", default="")
     ap.add_argument("--out", default="")
-    ap.add_argument("--skip", default="", help="カンマ区切り除外: hareruya,amtaf,shinsoku,yuyu,otachu,cardrush,bigweb,fullahead,laurier,torecaline,pricebase")
+    ap.add_argument("--skip", default="", help="カンマ区切り除外: hareruya,amtaf,shinsoku,yuyu,otachu,cardrush,bigweb,fullahead,laurier,torecaline,pricebase,cardlabo")
     ap.add_argument("--amtaf-slug", default="", help="デバッグ用: AMTAFを1タイトルだけクロール (pokemon/onepiece/dragon_ball/yugioh)")
     args = ap.parse_args()
     now = cs.parse_now(args.now)
@@ -332,6 +334,7 @@ def main():
         ("laurier", "laurier-honten", lambda: ex.collect_laurier(master, now)),
         ("torecaline", "torecaline-web", lambda: ex.collect_torecaline(master, now)),
         ("pricebase", "pricebase-web", lambda: ex.collect_pricebase(master, now)),
+        ("cardlabo", "cardlabo-web", lambda: ex.collect_cardlabo(master, now)),
     ]
     results = {}
     all_rows = []
@@ -358,11 +361,17 @@ def main():
         sys.exit(1)
 
     replace_sources = set(succeeded)
+    rows_dedup = list({(r["product"], r["shop"], r.get("condition")): r for r in all_rows}.values())
+    # 取得元×タイトル単位で置き換える（例: フルアヘッドがUAだけ返しDBFWが買取停止で0件のとき、
+    # DBFWの既存行を消さない）。今回1行も採れなかったタイトルの既存行はそのまま残す。
+    title_sets = collections.defaultdict(set)
+    for r in rows_dedup:
+        title_sets[r.get("officialSource")].add(r.get("title"))
 
     def owned(r):
-        return owned_single_row(r) and r.get("officialSource") in replace_sources
-
-    rows_dedup = list({(r["product"], r["shop"], r.get("condition")): r for r in all_rows}.values())
+        src = r.get("officialSource")
+        return (owned_single_row(r) and src in replace_sources
+                and r.get("title") in title_sets.get(src, set()))
 
     def mutate(f, n):
         purged_amtaf = _purge_amtaf_official(f)
