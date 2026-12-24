@@ -1293,7 +1293,7 @@ const dico={
   refresh:dsvgIco('M20 11a8 8 0 0 0-14.9-4M4 4v4h4M4 13a8 8 0 0 0 14.9 4M20 20v-4h-4',12)
 }
 const dsec=(title,en)=>`<div class="dsec"><h2>${title}</h2><span>${h(en)}</span></div>`
-const dscopeLabel=()=>{const r=get('region'),m=get('method'),mt=m==='mail'?'郵送':m==='unknown'?'方法未確認':m==='bring'?'店頭':'',sh=shrinkFilter();const parts=[r==='未確認'?'郵送・全国':r||'全国',mt,sh?(title==='one_piece'?{with:'テープ付のみ',without:'テープカットのみ'}:{with:'シュリ有のみ',without:'シュリ無のみ'})[sh]:''].filter(Boolean);return (r||mt||sh)?`<small>（${h(parts.join('・'))}）</small>`:''}
+const dscopeLabel=()=>{const r=get('region'),m=get('method'),mt=m==='mail'?'郵送':m==='unknown'?'方法未確認':m==='bring'?'店頭':'',sh=page===43?'':shrinkFilter();const parts=[r==='未確認'?'郵送・全国':r||'全国',mt,sh?(title==='one_piece'?{with:'テープ付のみ',without:'テープカットのみ'}:{with:'シュリ有のみ',without:'シュリ無のみ'})[sh]:''].filter(Boolean);return (r||mt||sh)?`<small>（${h(parts.join('・'))}）</small>`:''}
 const dfoot=(href,label)=>`<div class="dfoot"><button type="button" id="back" class="dbackBtn">‹ 戻る</button>${href?`<a class="dcta" href="${h(href)}">${h(label)}</a>`:''}</div>`+dspFoot()
 const dspFoot=()=>`<div class="spFoot">${historyEntrance()}<div id="syncInfo" role="status">${h(scopeInfo())}</div></div>`
 function detailStats(p,x){
