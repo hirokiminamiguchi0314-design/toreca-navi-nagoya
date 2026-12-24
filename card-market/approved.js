@@ -75,7 +75,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  const note=x=>`<div class="note">${x}</div>`
  const chips=(k,items)=>'<div class="chips">'+Object.entries(items).sort(([a],[b])=>Number(b===''||b==='all')-Number(a===''||a==='all')).map(([v,label])=>`<button type="button" data-key="${k}" data-value="${h(v)}" class="${get(k)===v?'active':''}">${h(label)}</button>`).join('')+'</div>'
  // 期間ボタンは 7日間 → 30日間 → 90日間 → 全期間 の順（数値キーの自動ソートを避けるため配列で並べる）
- const rangeChips=()=>{const cur=get('range')||'';return '<div class="chips">'+[['','7日間'],['30','30日間'],['90','90日間'],['0','全期間']].map(([v,label])=>`<button type="button" data-key="range" data-value="${v}" class="${cur===v?'active':''}">${label}</button>`).join('')+'</div>'}
+ const rangeChips=(curArg)=>{const cur=curArg!==undefined?curArg:(get('range')||'');return '<div class="chips">'+[['7','7日間'],['30','30日間'],['90','90日間'],['0','全期間']].map(([v,label])=>`<button type="button" data-key="range" data-value="${v}" class="${cur===v?'active':''}">${label}</button>`).join('')+'</div>'}
  const select=(k,label,items)=>`<select aria-label="${label}" data-key="${k}"><option value="">${label}：すべて</option>${[...new Set(items.filter(Boolean))].sort().map(x=>`<option ${get(k)===x?'selected':''}>${h(x)}</option>`).join('')}</select>`
  const nav=[[1,'⌂','HOME'],[56,'⌕','検索'],[46,'▦','店舗'],[5,'↗','差益'],[7,'▤','在庫']]
  const side='<aside><b></b>'+titles.map((t,i)=>link(route([1,2,3,5,7,8,9,10,11,12,13,14,32,34,35,42,44,46,48,56,57].includes(page)?page:1,{t:title===t?'':t,id:'',set:'',shop:''},true),`<i>0${i+1}</i><span>${['ポケカ','ワンピース','遊戯王','ユニアリ','ＤＢ'][i]}</span>`,title===t?'on':'')).join('')+'</aside>'
@@ -1473,27 +1473,113 @@ function detailShopList(p,x){
   }).join('')+`</div></details>`:''
   return `<div class="dshopWrap${activeHtml?'':' dshopWrapPast'}">${activeHtml}${pastHtml}</div>`
 }
+/* ===== 価格推移グラフ: 実データ100%の履歴シード（window.CM_PRICE_HISTORY）をグラフ計算だけに使用 =====
+   現在の最高買取・平均・店舗数（直近72時間ルール）の集計には一切混ぜない。 */
+const PHS=window.CM_PRICE_HISTORY||null
+const phDates=PHS&&PHS.dates||[],phProducts=PHS&&PHS.products||[],phAreas=PHS&&PHS.areas||[],phAlias=PHS&&PHS.alias||{}
+const phByProduct=(()=>{const m=new Map();if(PHS&&Array.isArray(PHS.rows))for(const r of PHS.rows){const pid=phProducts[r[0]];if(!pid)continue;const a=m.get(pid);if(a)a.push(r);else m.set(pid,[r])}return m})()
+const phMD=d=>{if(!d)return '';const m=+d.slice(5,7),dd=+d.slice(8,10);return (Number.isFinite(m)?m:d.slice(5,7))+'/'+(Number.isFinite(dd)?dd:d.slice(8,10))}
+const phYen=n=>'¥'+Number(n||0).toLocaleString('ja-JP')
+const phStateLabel=s=>s==='w'?'シュリ有':s==='o'?'シュリ無':s==='u'?'状態未明記':s==='s'?'同一状態':(s||'')
+function historyPoints(p,ctx){
+  const rows=phByProduct.get(p.id)
+  if(!rows||!ctx)return []
+  const map=new Map(),cut=ctx.days?jstDay(Date.now()-(ctx.days-1)*86400000):''
+  for(const r of rows){
+    if(ctx.state&&r[3]!==ctx.state)continue
+    if(ctx.shopKey>=0){if(r[2]!==ctx.shopKey)continue}
+    else if(ctx.areaCode&&(phAreas[r[2]]||0)!==ctx.areaCode)continue
+    const day=phDates[r[1]]
+    if(!day||cut&&day<cut)continue
+    const prev=map.get(day)
+    if(prev==null||r[4]>prev)map.set(day,r[4])
+  }
+  return [...map].map(([day,price])=>({day,price})).sort((a,b)=>a.day.localeCompare(b.day))
+}
+function historyCtx(p,anchor){
+  const sidRaw=get('shop'),shopName=sidRaw!==''&&SHOPS[sidRaw]?SHOPS[sidRaw][0]:''
+  let shopKey=-1
+  if(shopName)shopKey=Object.prototype.hasOwnProperty.call(phAlias,shopName)?phAlias[shopName]:-2
+  let state
+  if(p.y==='box'){
+    if(page===43&&boxStateCur)state=boxStateCur==='without'?'o':'w'
+    else{const t=anchor?shrinkOf(anchor):'';state=t==='with'?'w':t==='without'?'o':'u'}
+  }else state='s'
+  const areaCode=shopKey>=0?0:({愛知:1,大阪:2,東京:3}[get('region')]||0)
+  return {state,shopKey,areaCode,shopName}
+}
+function historyBadge(p,all){
+  if(!all||all.length<2)return ''
+  const end=all[all.length-1]
+  const rel=released(p)||''
+  const relPt=/^\d{4}-\d{2}-\d{2}$/.test(rel)?all.find(x=>x.day===rel):null
+  const base=relPt||all[0]
+  if(!base||base.price<=0)return ''
+  const delta=end.price-base.price
+  const pct=Math.round(delta*100/base.price)
+  const dir=delta>0?'up':delta<0?'down':'flat'
+  const sign=delta>0?'+':delta<0?'-':'±'
+  const pctTxt=(delta>0?'+':delta<0?'-':'')+Math.abs(pct)+'%'
+  return `<span class="dchartBadge ${dir}"><em>${relPt?'発売日比':'記録開始比'}</em>（${phMD(base.day)}→${phMD(end.day)}）<b>${sign}${phYen(Math.abs(delta))}</b>（${pctTxt}）</span>`
+}
 function detailLineChart(rows){
-  const W=320,H=156,padL=12,padR=12,padT=22,padB=24
-  const vals=rows.map(r=>r.o[2])
+  const W=320,H=180,padL=14,padR=14,padT=34,padB=24
+  const vals=rows.map(r=>r.price)
   const max=Math.max(...vals),min=Math.min(...vals),span=(max-min)||1
   const n=rows.length
   const X=i=>n===1?(padL+(W-padL-padR)/2):padL+(W-padL-padR)*i/(n-1)
   const Y=v=>padT+(H-padT-padB)*(n===1?0.5:1-(v-min)/span)
-  const pts=rows.map((r,i)=>[X(i),Y(r.o[2])])
+  const pts=rows.map((r,i)=>[X(i),Y(r.price)])
   const line=pts.map((q,i)=>(i?'L':'M')+q[0].toFixed(1)+' '+q[1].toFixed(1)).join(' ')
   const area=line+` L ${pts[n-1][0].toFixed(1)} ${H-padB} L ${pts[0][0].toFixed(1)} ${H-padB} Z`
   const grid=[0,.5,1].map(t=>{const y=(padT+(H-padT-padB)*t).toFixed(1);return `<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#e9dfc9" stroke-width="1"${t===1?'':' stroke-dasharray="3 4"'}/>`}).join('')
   const dots=pts.map((q,i)=>`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${i===n-1?3.6:2.6}" fill="#7c3aed" stroke="#fff" stroke-width="1.5"/>`).join('')
+  /* 点ラベル: 4点以下は全点、それ以上は「最初・最高値・最安値・最新」に 12/9 ¥6,200 形式で衝突回避して配置 */
+  let iMax=0,iMin=0
+  for(let i=1;i<n;i++){if(rows[i].price>rows[iMax].price)iMax=i;if(rows[i].price<rows[iMin].price)iMin=i}
+  const prio=n<=4?rows.map((_,i)=>i):[0,n-1,...[...new Set([iMax,iMin])].filter(i=>i>0&&i<n-1)]
+  const placed=[{x0:padL-2,y0:2,x1:padL+54,y1:16}]
+  const dotBoxes=pts.map(q=>[q[0]-4,q[1]-4,q[0]+4,q[1]+4])
+  const overlaps=a=>placed.some(b=>!(a.x1<b.x0-1||a.x0>b.x1+1||a.y1<b.y0-1||a.y0>b.y1+1))
+  const pointLabels=[]
+  for(const i of prio){
+    const [x,y]=pts[i]
+    const txt=`${phMD(rows[i].day)} ${money(rows[i].price)}`
+    const w=Math.min(100,txt.length*5.4+4),hgt=10
+    const cands=[
+      ['middle',x,y-7,x-w/2,x+w/2,y-7-hgt,y-7+2],
+      ['middle',x,y+16,x-w/2,x+w/2,y+16-hgt,y+16+2],
+      ['start',x+7,y-7,x+7,x+7+w,y-7-hgt,y-7+2],
+      ['end',x-7,y-7,x-7-w,x-7,y-7-hgt,y-7+2],
+      ['start',x+7,y+16,x+7,x+7+w,y+16-hgt,y+16+2],
+      ['end',x-7,y+16,x-7-w,x-7,y+16-hgt,y+16+2]
+    ]
+    for(const [anc,tx,ty,x0,x1,y0,y1] of cands){
+      if(x0<2||x1>W-2||y0<10||y1>H-padB-1)continue
+      const box={x0,x1,y0,y1}
+      if(overlaps(box))continue
+      if(dotBoxes.some((b,bi)=>bi!==i&&!(x1<b[0]||x0>b[2]||y1<b[1]||y0>b[3])))continue
+      placed.push(box)
+      pointLabels.push(`<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anc}" font-size="9.5" font-weight="700" fill="#4c1d95" font-family="-apple-system,sans-serif" stroke="#fffdf8" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke">${h(txt)}</text>`)
+      break
+    }
+  }
   const labelIdx=n<=5?rows.map((_,i)=>i):[...new Set([0,Math.round((n-1)/4),Math.round((n-1)/2),Math.round((n-1)*3/4),n-1])]
-  const xlabels=labelIdx.map(i=>`<text x="${X(i).toFixed(1)}" y="${H-6}" text-anchor="${n===1?'middle':i===0?'start':i===n-1?'end':'middle'}" font-size="9.5" fill="#6d6455" font-family="-apple-system,sans-serif">${h(rows[i].day.slice(5).replace('-','/'))}</text>`).join('')
-  const ylab=`<text x="${padL}" y="${padT-8}" font-size="10" font-weight="700" fill="#5b21b6" font-family="-apple-system,sans-serif">${money(max)}</text>`
-  return `<svg class="dchartSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="価格推移グラフ"><defs><linearGradient id="dchartGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b5cf6" stop-opacity=".26"/><stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/></linearGradient></defs>${grid}${ylab}${n>1?`<path d="${area}" fill="url(#dchartGrad)"/>`:''}<path d="${line}" fill="none" stroke="#7c3aed" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>${dots}${xlabels}</svg>`
+  const xlabels=labelIdx.map(i=>`<text x="${X(i).toFixed(1)}" y="${H-6}" text-anchor="${n===1?'middle':i===0?'start':i===n-1?'end':'middle'}" font-size="9.5" fill="#6d6455" font-family="-apple-system,sans-serif">${h(phMD(rows[i].day))}</text>`).join('')
+  const ylab=`<text x="${padL}" y="13" font-size="10" font-weight="700" fill="#5b21b6" font-family="-apple-system,sans-serif">${money(max)}</text>`
+  return `<svg class="dchartSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="価格推移グラフ"><defs><linearGradient id="dchartGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b5cf6" stop-opacity=".26"/><stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/></linearGradient></defs>${grid}${n>1?`<path d="${area}" fill="url(#dchartGrad)"/>`:''}<path d="${line}" fill="none" stroke="#7c3aed" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>${dots}${pointLabels.join('')}${xlabels}${ylab}</svg>`
 }
 function detailChart(p,anchor,title='価格履歴',en='PRICE HISTORY'){
-  const rVal=get('range');const days=(rVal===''||rVal==null)?7:Number(rVal)
-  const rows=series(p,anchor,days)
-  return dsec(h(title),en)+rangeChips()+(rows.length?`<div class="dchartCard">${detailLineChart(rows)}</div>`+note('同一商品・同一状態の記録日です。過去掲載・期限切れも含みます（最高買取・平均・店舗数の集計には使用しません）。'):note('比較できる確定履歴がありません。'))
+  const ctx=historyCtx(p,anchor)
+  const all=historyPoints(p,{...ctx,days:0})
+  const rVal=get('range')
+  const auto=(all.length&&all[0].day<jstDay(Date.now()-6*86400000))?'0':'7'
+  const eff=rVal!==''?rVal:auto
+  const days=eff==='0'?0:Number(eff)
+  const rows=historyPoints(p,{...ctx,days})
+  const scopeTxt=(ctx.shopKey>=0?`${ctx.shopName}のみ`:(ctx.areaCode?`${get('region')||'全国'}の全店舗 最高`:'全店舗 最高'))+' ／ '+phStateLabel(ctx.state)
+  const head=`<div class="dchartHead">${historyBadge(p,all)}<div class="dchartScope">${h(scopeTxt)}</div></div>`
+  return dsec(h(title),en)+rangeChips(eff)+(rows.length?`<div class="dchartCard">${head}${detailLineChart(rows)}</div>`+note('同一商品・同一状態の記録日です。過去掲載・期限切れも含みます（最高買取・平均・店舗数の集計には使用しません）。'):note('比較できる確定履歴がありません。'))
 }
 function detailActions(p,kind){
   const act=(href,label,svg)=>`<a class="dact" href="${h(href)}"><span class="dactIco" aria-hidden="true">${svg}</span><b>${h(label)}</b><i class="dactGo" aria-hidden="true">›</i></a>`
@@ -7256,10 +7342,10 @@ async function shDeleteSale(){
    return [...dayMap].sort(([a],[b])=>a.localeCompare(b)).map(([day,rows])=>({day,o:R3Prices.latest(rows,meta36,time)[0]})).filter(x=>x.o)
  }
  function chart(p,anchor){
-   const rVal=get('range');const days=(rVal===''||rVal==null)?7:Number(rVal)
+   const rVal=get('range');const eff=(rVal===''||rVal==null)?'7':rVal;const days=eff==='0'?0:Number(eff)
    const rows=series(p,anchor,days)
    const high=Math.max(1,...rows.map(x=>x.o[2]))
-   return rangeChips()+(rows.length?card('<div class="bars">'+rows.map(({day,o})=>`<div><b>${money(o[2])}</b><i style="height:${Math.round(o[2]/high*90)}px"></i>${day.slice(5)}</div>`).join('')+'</div>')+note('同一商品・同一状態の記録日です。過去掲載・期限切れも含みます（最高買取・平均・店舗数の集計には使用しません）。'):note('比較できる確定履歴がありません。'))
+   return rangeChips(eff)+(rows.length?card('<div class="bars">'+rows.map(({day,o})=>`<div><b>${money(o[2])}</b><i style="height:${Math.round(o[2]/high*90)}px"></i>${day.slice(5)}</div>`).join('')+'</div>')+note('同一商品・同一状態の記録日です。過去掲載・期限切れも含みます（最高買取・平均・店舗数の集計には使用しません）。'):note('比較できる確定履歴がありません。'))
  }
  // ===== MARKET ALERT (cm=49) : ideal design (IMG_9639) =====
  const ALERT_KEY='cm49-market-alert-v1', ALERT_LEGACY_KEY='cm44-preview-gallery-alert-v1', ALERT_TTL=72*3600000
