@@ -1441,7 +1441,7 @@ function detailShopList(p,x){
       return `<div class="dshopRankRow${isTop?' is-top':''}">`+
         `<span class="srank dshopRank" aria-hidden="true">${rank}</span>`+
         `<div class="dshopRankMid">`+
-          `<div class="dshopNameLine">${dshopIconHtml(shopName)}<a class="dshopName dshopNameLink" href="${h(route(47,{shop:o[0],q:''},true))}" aria-label="${h(shopName)} の店舗詳細">${h(shopName)}<span class="dshopGo" aria-hidden="true">›</span></a>${isTop?'<span class="topBadge"><i aria-hidden="true">👑</i> 最高</span>':''}<span class="dstate ${stateCls}">${h(stateLabel)}</span>${accepted?`<span class="dstate ${accepted==='受付中'?'ok':accepted==='受付終了'?'expired':'unknown'}">${h(accepted)}</span>`:''}</div>`+
+          `<div class="dshopNameLine">${dshopIconHtml(shopName)}<a class="dshopName dshopNameLink" href="${h(page===43?route(43,{id:p.id,shop:o[0],q:''},true):route(47,{shop:o[0],q:''},true))}" aria-label="${h(shopName)} の店舗詳細">${h(shopName)}<span class="dshopGo" aria-hidden="true">›</span></a>${isTop?'<span class="topBadge"><i aria-hidden="true">👑</i> 最高</span>':''}<span class="dstate ${stateCls}">${h(stateLabel)}</span>${accepted?`<span class="dstate ${accepted==='受付中'?'ok':accepted==='受付終了'?'expired':'unknown'}">${h(accepted)}</span>`:''}</div>`+
           `<div class="sshops dshopCondBadges">${condBadges}</div>`+
           `<small class="dshopAt">${h(area(o))}／${h(methodName)} ・ 取得 ${h(atLabel(o))}${mv?.prev?` ・ 前回 ${money(mv.prev[2])}`:''}</small>`+
           `<div class="dshopMiniActs">`+
@@ -1922,7 +1922,7 @@ function render(){
    const fav=favorites()
    const list=[...stores].filter(([id,s])=>(!get('fav')||fav.has(shopKey(id)))&&(!get('state')||get('state')==='none'&&!(s.valid.size+s.refs.size+s.other.size+s.expired.size)||get('state')==='expired'&&s.expired.size||get('state')==='unknown'&&s.other.size||get('state')==='reference'&&s.refs.size||get('state')==='confirmed'&&s.valid.size)).sort((a,b)=>b[1].valid.size-a[1].valid.size||b[1].refs.size-a[1].refs.size||time(b[1].last)-time(a[1].last))
    return filters+chips('fav',{'':'全店舗',yes:'お気に入り店舗'})+bar(1,'店舗比較')+list.slice(0,limit).map(([id,s])=>{
-     const label=`<div class="grow"><b>${h(SHOPS[id][0])}</b><small>${h(SHOPS[id][2])}</small><div class="metrics">${[s.valid.size,s.refs.size,s.rises.size,s.falls.size].map((v,i)=>'<div>'+v+'件<small>'+['確定価格','参考価格','値上がり','値下がり'][i]+'</small></div>').join('')}</div><small>最終取得　${h(atLabel(s.last))}</small></div>`
+     const label=`<div class="grow"><b>${h(SHOPS[id][0])}</b><small>${h(SHOPS[id][2])}</small><div class="metrics">${f7ShopMetricBadges(s.valid.size,s.refs.size,s.rises.size,s.falls.size)}</div><small>最終取得　${h(atLabel(s.last))}</small></div>`
      return card(favorite(shopKey(id))+menu(route(47,{shop:id,q:shopMatches.size?'':query},true),label))
    }).join('')+more(list.length)+(list.length?'':note('該当店舗なし'))
  }
@@ -2455,16 +2455,82 @@ function bulkStep3(){
    out.sort((a,b)=>a.setKey.localeCompare(b.setKey,'ja')||cdNumVal(a.c)-cdNumVal(b.c)||String(a.c).localeCompare(String(b.c),'ja',{numeric:true})||a.n.localeCompare(b.n,'ja'))
    cdTitleCache.set(t,out);return out
  }
+ /* 収録弾一覧のサムネイル：その弾のBOX／デッキ等のパッケージ画像を最優先（コード完全一致→正規化名完全一致）。無い弾だけカード画像へフォールバック */
+ const cdPkgNk=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[^0-9a-z\u3040-\u30ff\u4e00-\u9fff]+/g,'')
+ const cdPkgCode=s=>String(s||'').normalize('NFKC').toLowerCase().replace(/[^0-9a-z]+/g,'')
+ const cdPkgBadBracket=new Set(['box','set','pack','card','dx','new'])
+ const cdPkgCodeish=t=>{const x=String(t||'').trim();if(!/^[A-Za-z0-9\-]+$/.test(x))return false;if(/\d/.test(x))return true;return /^[A-Za-z]{3,6}$/.test(x)&&!cdPkgBadBracket.has(x.toLowerCase())}
+ const cdPkgPre=['遊戯王ocgデュエルモンスターズ','遊戯王ocg','遊戯王デュエルモンスターズ','遊戯王','yu-gi-oh!ocg','yu-gi-oh!','デュエルモンスターズ','ocg'].map(cdPkgNk)
+ function cdPkgCore(s){
+   let v=String(s||'').normalize('NFKC').replace(/[【\[（(]([^】\]）)]{1,24})[】\]）)]/g,(m,tok)=>cdPkgCodeish(tok)?' ':m)
+   v=v.replace(/(?:^|\s)(?:box|ボックス|初版|再販|第[12]版)(?=\s|$)/gi,' ')
+   let k=cdPkgNk(v),ch=true
+   while(ch){ch=false;for(const pre of cdPkgPre){if(pre&&k.startsWith(pre)&&k.length>pre.length){k=k.slice(pre.length);ch=true;break}}}
+   return k
+ }
+ function cdPkgCodes(name,img){
+   const out=new Set(),n=String(name||'').normalize('NFKC').toUpperCase()
+   for(const m of n.matchAll(/[【\[（(]([^】\]）)]{1,24})[】\]）)]/g)){const tok=m[1].trim();if(cdPkgCodeish(tok))out.add(cdPkgCode(tok))}
+   for(const m of n.matchAll(/(^|[^A-Za-z0-9])((?:OP|EB|ST|PRB|UA|EX|PC|FB|SB|FS)[-\s]?\d{2}[A-Z]{0,3})(?![A-Za-z0-9])/g))out.add(cdPkgCode(m[2]))
+   if(img&&!/\/dbfw_/.test(img)){
+     const b=String(img).split('/').pop().replace(/\.[a-z0-9]+$/i,'').toLowerCase()
+     if(/^[a-z]{1,4}\d{2}[a-z]{0,3}$/.test(b))out.add(cdPkgCode(b))
+   }
+   out.delete('');return out
+ }
+ let cdPkgCache=null
+ function cdSetPackageLookup(){
+   if(cdPkgCache)return cdPkgCache
+   const byCode=new Map(),byName=new Map()
+   const cat=window.pokemonBoxCatalog||{}
+   for(const [name,v] of Object.entries(cat)){
+     if(!v||!v.boxImage)continue
+     const nk='pokemon|'+cdPkgNk(name)
+     if(nk!=='pokemon|'&&!byName.has(nk))byName.set(nk,{img:v.boxImage,codes:new Set(v.set?[cdPkgCode(v.set)]:[])})
+     if(v.set){const ck='pokemon|'+cdPkgCode(v.set);if(!byCode.has(ck))byCode.set(ck,v.boxImage)}
+   }
+   for(const p of master){
+     if(p.y!=='box'&&p.y!=='pack')continue
+     const img=p.priorityImage||'';if(!img)continue
+     if(p.t!=='dragon_ball'&&/\/dbfw_/.test(img))continue
+     const codes=cdPkgCodes(p.n,img)
+     if(p.t==='dragon_ball'&&p.s)codes.add(cdPkgCode(p.s))
+     for(const c of codes){const k=p.t+'|'+c;if(c&&!byCode.has(k))byCode.set(k,img)}
+     const ck=p.t+'|'+cdPkgCore(p.n)
+     if(ck!==p.t+'|'&&!byName.has(ck))byName.set(ck,{img,codes})
+   }
+   cdPkgCache={byCode,byName};return cdPkgCache
+ }
+ function cdSetPackageImg(t,name,codes){
+   const L=cdSetPackageLookup()
+   const cs=new Set(codes||[])
+   for(const c of cdPkgCodes(name,''))cs.add(c)
+   // 1) セットコード完全一致
+   for(const c of cs){const m=L.byCode.get(t+'|'+c);if(m)return m}
+   // 2) 正規化した弾名の完全一致（双方にコードがある場合は一致するものだけ許可＝誤爆防止）
+   const cand=L.byName.get(t+'|'+cdPkgCore(name))
+   if(cand&&!(cs.size&&cand.codes.size&&![...cs].some(c=>cand.codes.has(c))))return cand.img
+   return ''
+ }
  function cdSetIndex(t){
    const m=new Map()
    for(const c of cdTitleCards(t)){
      let o=m.get(c.setKey)
-     if(!o){o={key:c.setKey,name:cdSetLabel(c.setKey),t,count:0,rel:'',img:'',best:null};m.set(c.setKey,o)}
+     if(!o){o={key:c.setKey,name:cdSetLabel(c.setKey),t,count:0,rel:'',img:'',best:null,codes:new Set()};m.set(c.setKey,o)}
      o.count++
      if(c.setKey!=='__none__'&&c.rel>o.rel)o.rel=c.rel
+     for(const r of (c.rows||[])){
+       if(r.setCode)o.codes.add(cdPkgCode(r.setCode))
+       if(t==='dragon_ball'&&r.s)o.codes.add(cdPkgCode(r.s))
+     }
+     if(t==='dragon_ball'&&c.setKey!=='__none__')o.codes.add(cdPkgCode(c.setKey))
      if(c.img){const cand={img:c.img,rank:cdRarOrder(c.r),num:cdNumVal(c.c)};if(!o.best||cand.rank<o.best.rank||(cand.rank===o.best.rank&&cand.num<o.best.num))o.best=cand}
    }
-   return [...m.values()].map(o=>({key:o.key,name:o.name,t,count:o.count,rel:o.rel,img:o.best?o.best.img:''})).sort((a,b)=>String(b.rel).localeCompare(String(a.rel))||b.count-a.count||a.name.localeCompare(b.name,'ja'))
+   return [...m.values()].map(o=>{
+     const cardImg=o.best?o.best.img:''
+     const pkg=o.key==='__none__'?'':cdSetPackageImg(t,o.name,o.codes)
+     return {key:o.key,name:o.name,t,count:o.count,rel:o.rel,img:pkg||cardImg}
+   }).sort((a,b)=>String(b.rel).localeCompare(String(a.rel))||b.count-a.count||a.name.localeCompare(b.name,'ja'))
  }
  function cdAllSets(t){return t?cdSetIndex(t):titles.flatMap(k=>cdSetIndex(k))}
  function cdSetCards(t,sk){return cdTitleCards(t).filter(c=>c.setKey===sk)}
@@ -6021,6 +6087,14 @@ function f7ShopMetaLine(sid,s,shop){
   const ch=f7ShopChannel(s,shop)
   return [reg,loc,ch].filter(Boolean).join('・')
 }
+function f7ShopMetricBadges(valid,refs,rises,falls){
+  const nf=v=>Number(v||0).toLocaleString('ja-JP')
+  let out=`<span class="f7MetricMain"><small>確定</small><b>${nf(valid)}件</b></span>`
+  if(refs)out+=`<span class="f7MetricTag ref"><small>参考</small><b>${nf(refs)}件</b></span>`
+  if(rises)out+=`<span class="f7MetricTag up"><i class="f7Up">▲</i><small>値上がり</small><b>${nf(rises)}件</b></span>`
+  if(falls)out+=`<span class="f7MetricTag down"><i class="f7Down">▼</i><small>値下がり</small><b>${nf(falls)}件</b></span>`
+  return out
+}
 function f7StoreCard(id,s){
   const shop=SHOPS[id]
   if(!shop)return ''
@@ -6028,7 +6102,7 @@ function f7StoreCard(id,s){
   const titles=[...s.titles].map(t=>TITLES[t]||t)
   const typesTxt=[...s.types].map(k=>types[k]||k).join('・')||'未確認'
   const status=s.valid.size?'買取受付中':s.refs.size?'参考価格のみ':'受付情報なし'
-  const metrics=[[s.valid.size,'確定価格'],[s.refs.size,'参考価格'],[`<i class="f7Up">▲</i>${s.rises.size}`,'値上がり'],[`<i class="f7Down">▼</i>${s.falls.size}`,'値下がり']]
+  const metrics=f7ShopMetricBadges(s.valid.size,s.refs.size,s.rises.size,s.falls.size)
   const href=route(47,{shop:id,q:''},true)
   return `<div class="f7Card f7ShopCard">`+
     `<a class="f7ShopLink" href="${h(href)}" aria-label="${h(shop[0])} 店舗詳細"></a>`+
@@ -6038,7 +6112,7 @@ function f7StoreCard(id,s){
       `<small class="f7ShopLine">取扱：${h(titles.slice(0,3).join('／')||'未確認')}${titles.length>3?' 他'+titles.length+'タイトル':''}</small>`+
       `<small class="f7ShopLine">${h(typesTxt)}</small></span>`+
     `<button type="button" class="heart f7Heart" aria-label="お気に入り" aria-pressed="${fav}" data-star="${h(shopKey(id))}">${fav?'♥':'♡'}</button>`+
-    `<span class="f7Metrics">${metrics.map(([v,l])=>`<span class="f7Metric"><b>${v}</b><small>${l}</small></span>`).join('')}</span>`+
+    `<span class="f7Metrics">${metrics}</span>`+
     `<span class="f7ShopFoot"><span class="f7StatusPill">${h(status)}</span><span>最終取得 ${h(s.last?fmtMDHM(time(s.last)):'未取得')} <a class="f7Inline" href="${h(href)}">店舗詳細 ›</a></span></span>`+
   `</div>`
 }

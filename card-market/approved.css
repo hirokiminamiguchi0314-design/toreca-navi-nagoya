@@ -2959,10 +2959,16 @@ header.bkHead h1{font-size:15.5px;font-weight:800;letter-spacing:-.01em;line-hei
 .f7page .f7ShopLine{display:block;font-size:11px;color:#6d6455;line-height:1.5;margin-top:1px}
 .f7page .f7Heart{position:relative!important;z-index:2;float:none!important;padding:2px 4px!important;font-size:21px!important;line-height:1;border:none!important;background:none!important;color:#8b8170!important;min-height:0;box-shadow:none}
 .f7page .f7Heart[aria-pressed=true]{color:#7c3aed!important}
-.f7page .f7Metrics{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:5px}
-.f7page .f7Metric{display:block;background:#f7f1e3;border:1px solid #e9dfc9;border-radius:10px;text-align:center;padding:7px 2px 5px}
-.f7page .f7Metric b{display:block;font-size:16px;font-weight:900;color:#14111b;line-height:1.2;white-space:nowrap}
-.f7page .f7Metric small{display:block;font-size:9px;font-weight:700;color:#6d6455;margin-top:2px}
+.f7page .f7Metrics{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:5px 6px;margin-top:4px}
+.f7page .f7MetricMain{display:inline-flex;align-items:baseline;gap:4px;background:#f7f1e3;border:1px solid #e9dfc9;border-radius:999px;padding:3px 11px;line-height:1.25;white-space:nowrap}
+.f7page .f7MetricMain small{font-size:10px;font-weight:800;color:#6d6455}
+.f7page .f7MetricMain b{font-size:13px;font-weight:900;color:#14111b;font-variant-numeric:tabular-nums}
+.f7page .f7MetricTag{display:inline-flex;align-items:baseline;gap:3px;background:#fffaf0;border:1px solid #e6d9be;border-radius:999px;padding:2px 8px;line-height:1.25;white-space:nowrap}
+.f7page .f7MetricTag small{font-size:9.5px;font-weight:800;color:#6d6455}
+.f7page .f7MetricTag b{font-size:11px;font-weight:900;font-variant-numeric:tabular-nums}
+.f7page .f7MetricTag.ref b{color:#5d5445}
+.f7page .f7MetricTag.up b{color:#00875a}
+.f7page .f7MetricTag.down b{color:#d93025}
 .f7page .f7Up{font-style:normal;color:#00875a;margin-right:1px}
 .f7page .f7Down{font-style:normal;color:#d93025;margin-right:1px}
 .f7page .f7ShopFoot{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10px;color:#6d6455;margin-top:2px;flex-wrap:wrap}
