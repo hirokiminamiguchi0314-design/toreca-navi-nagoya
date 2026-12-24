@@ -1483,7 +1483,7 @@ const phYen=n=>'¥'+Number(n||0).toLocaleString('ja-JP')
 const phStateLabel=s=>s==='w'?'シュリ有':s==='o'?'シュリ無':s==='u'?'状態未明記':s==='s'?'同一状態':(s||'')
 function historyPoints(p,ctx){
   const rows=phByProduct.get(p.id)
-  if(!rows||!ctx)return []
+  if(!rows||!ctx||ctx.shopKey===-2)return []
   const map=new Map(),cut=ctx.days?jstDay(Date.now()-(ctx.days-1)*86400000):''
   for(const r of rows){
     if(ctx.state&&r[3]!==ctx.state)continue
