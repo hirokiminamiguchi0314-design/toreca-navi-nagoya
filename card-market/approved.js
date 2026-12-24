@@ -1773,13 +1773,13 @@ function detail(){
  function archiveRows(){
    const db=window.CM_HISTORY
    const mochi=window.Mochi7
-   if(get('origin')==='照合保留')return menu(route(page,{origin:null},true),'履歴に戻る')+mochiReview()
    if(!db||!mochi)return note('履歴読込失敗')
    const rows=[],kinds={bring:'店頭',mail:'郵送',both:'店頭・郵送共通',unknown:'方法未確認'}
-   const region=get('region'),method=get('hmethod'),shop=get('hshop'),q=normSet(get('hquery')),kindFilter=get('htype')||([42,43].includes(page)?'box':[44,45].includes(page)?'psa':page===2?'single':'')
+   const region=get('region')
+   if(region==='未確認'&&get('hmethod')==='bring')u.set('hmethod','')
+   const method=get('hmethod'),shop=get('hshop'),q=normSet(get('hquery')),kindFilter=get('htype')||([42,43].includes(page)?'box':[44,45].includes(page)?'psa':page===2?'single':'')
    const scope=(p,s,m)=>p&&s&&(!region||region===s.region)&&(!title||p.t===title)&&(!method||m===method||m==='both'&&['bring','mail'].includes(method))&&(!kindFilter||kindFilter===p.y)
    function add(p,s,r){
-     if(get('origin')&&r.origin!==get('origin'))return
      if(!scope(p,s,r.method)||!r.day||!Number.isSafeInteger(r.price)||r.price<=0)return
      const label=[p.n,p.c,p.r,p.g,p.s].filter(Boolean).join(' ')
      if(q&&!normSet(label+' '+s.name+' '+p.s).includes(q))return
@@ -1814,15 +1814,15 @@ function detail(){
      const s=db.stores[g.storeId]
      return s&&(!shop||s.name===shop)&&(!region||s.region===region)&&(!title||title===({pokeca:'pokemon',onepiece:'one_piece'})[g.game])&&(!start||g.asOf>=start)&&(!end||g.asOf<=end)&&(!q||normSet(g.label+s.name).includes(q))
    })
-   const bulk=(!get('origin')||get('origin')==='ハナトレ')&&(!method||method==='unknown')&&guarantees.length?'<details><summary>最低保証・条件別の掲載履歴 '+guarantees.length+'件（方法未確認）</summary>'+guarantees.map(g=>card(report(h(db.stores[g.storeId].name),money(g.amount))+h([g.asOf,g.label,...(g.conditions||[]),g.note].filter(Boolean).join(' ／ '))+(/^https:\/\//.test(g.sourceUrl)?menu(g.sourceUrl,'出典 ↗'):''))).join('')+'</details>':''
+   const bulk=(!method||method==='unknown')&&guarantees.length?'<details><summary>最低保証・条件別の掲載履歴 '+guarantees.length+'件（方法未確認）</summary>'+guarantees.map(g=>card(report(h(db.stores[g.storeId].name),money(g.amount))+h([g.asOf,g.label,...(g.conditions||[]),g.note].filter(Boolean).join(' ／ '))+(/^https:\/\//.test(g.sourceUrl)?menu(g.sourceUrl,'出典 ↗'):''))).join('')+'</details>':''
    const html=list.slice(0,limit).map(a=>{
      const r=a.at(-1),v=a.map(x=>x.price),delta=(v.at(-1)/v[0]-1)*100
      const unambiguous=a[0].day!==r.day&&a.filter(x=>x.day===r.day).length===1&&a.filter(x=>x.day===a[0].day).length===1
      const rate=unambiguous?(delta>0?'+':'')+delta.toFixed(1)+'%':'比較不可'
-     return card('<details><summary><b>'+h(r.label)+'</b><br>'+h(r.s+' ／ '+kinds[r.method])+'<br>'+h(r.cond)+'　'+h(r.day)+'　'+money(v.at(-1))+'　'+a.length+'件</summary>'+report('最高 ／ 最安',money(Math.max(...v))+' ／ '+money(Math.min(...v)))+report('平均 ／ 期間変動率',money(Math.round(v.reduce((s,n)=>s+n,0)/v.length))+' ／ '+rate)+a.slice().reverse().map(x=>report(h(x.day),money(x.price))+'<small>'+h(x.origin+' ／ 掲載 '+fmt(x.posted)+' ／ 取得 '+fmt(x.acquired)+' ／ 最終確認 '+fmt(x.checked))+'<br>'+h(x.note||'')+'</small>'+(/^https:\/\//.test(x.url)?menu(x.url,'出典 ↗'):'出典未記録')).join('')+'</details>')
+     return card('<details><summary><b>'+h(r.label)+'</b><br>'+h(r.s+' ／ '+kinds[r.method])+'<br>'+h(r.cond)+'　'+h(r.day)+'　'+money(v.at(-1))+'　'+a.length+'件</summary>'+report('最高 ／ 最安',money(Math.max(...v))+' ／ '+money(Math.min(...v)))+report('平均 ／ 期間変動率',money(Math.round(v.reduce((s,n)=>s+n,0)/v.length))+' ／ '+rate)+a.slice().reverse().map(x=>report(h(x.day),money(x.price))+'<small>'+h('掲載 '+fmt(x.posted)+' ／ 取得 '+fmt(x.acquired)+' ／ 最終確認 '+fmt(x.checked))+'<br>'+h(x.note||'')+'</small>'+(/^https:\/\//.test(x.url)?menu(x.url,'出典 ↗'):'出典未記録')).join('')+'</details>')
    }).join('')
    const form='<form id="archiveSearch"><input name="hquery" type="search" value="'+h(get('hquery'))+'" placeholder="商品名・カード番号・店舗"><label>開始日<input type="date" name="hstart" value="'+h(start)+'"></label><label>終了日<input type="date" name="hend" value="'+h(end)+'"></label><button>検索</button></form>'
-   return bar(1,'買取履歴')+note('履歴専用。参考表を含み、最高買取・利益には使いません。方法未確認の記録は「方法未確認」または「全方法」で確認できます。')+form+chips('origin',{'':'全出典','もち':'もち','公式再照合':'公式再照合','照合保留':'照合保留','ハナトレ':'ハナトレ','CM44保存表':'CM44保存表','CM44巡回':'CM44巡回'})+chips('t',{'':'全タイトル',...TITLES})+chips('region',{'':'全国',愛知:'愛知',大阪:'大阪',東京:'東京',未確認:'郵送・全国'})+chips('hmethod',{'':'全方法',...kinds})+chips('htype',{'':'画面の種別',...types})+select('hshop','店舗',shopsInScope)+bulk+bar(2,'期間集計　'+filtered.length+'件')+(html||note('該当履歴なし'))+more(list.length)
+   return bar(1,'買取履歴')+note('履歴専用。参考表を含み、最高買取・利益には使いません。方法未確認の記録は「方法未確認」または「全方法」で確認できます。')+form+chips('t',{'':'全タイトル',...TITLES})+chips('region',{'':'全国',愛知:'愛知',大阪:'大阪',東京:'東京',未確認:'郵送・全国'})+chips('hmethod',{'':'全方法',...kinds})+chips('htype',{'':'画面の種別',...types})+select('hshop','店舗',shopsInScope)+bulk+bar(2,'期間集計　'+filtered.length+'件')+(html||note('該当履歴なし'))+more(list.length)
  }
 
  function scopeInfo(){
@@ -1867,7 +1867,8 @@ function render(){
    updateHints()
  }
  function change(k,v){
-   const changes={[k]:v};if(archiveMode&&['region','hmethod','htype','origin','t'].includes(k))changes.hshop=null
+   const changes={[k]:v};if(archiveMode&&['region','hmethod','htype','t'].includes(k))changes.hshop=null
+   if(archiveMode&&k==='region'&&v==='未確認'&&get('hmethod')==='bring')changes.hmethod=''
    if(page===7&&k!=='ip')changes.ip=null
    if(page===9&&['t','set','rare','cond','cat','sort'].includes(k))changes.pg=null
    if(page===9&&k==='t')changes.rare=''
