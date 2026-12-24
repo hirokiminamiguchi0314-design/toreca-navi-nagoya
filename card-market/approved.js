@@ -77,12 +77,12 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  const select=(k,label,items)=>`<select aria-label="${label}" data-key="${k}"><option value="">${label}：すべて</option>${[...new Set(items.filter(Boolean))].sort().map(x=>`<option ${get(k)===x?'selected':''}>${h(x)}</option>`).join('')}</select>`
  const nav=[[1,'⌂','HOME'],[56,'⌕','検索'],[46,'▦','店舗'],[5,'↗','差益'],[7,'▤','在庫']]
  const side='<aside><b></b>'+titles.map((t,i)=>link(route([1,2,3,5,7,8,9,10,11,12,13,14,32,34,35,42,44,46,48,56,57].includes(page)?page:1,{t:title===t?'':t,id:'',set:'',shop:''},true),`<i>0${i+1}</i><span>${['ポケカ','ワンピース','遊戯王','ユニアリ','ＤＢ'][i]}</span>`,title===t?'on':'')).join('')+'</aside>'
- const bottom='<nav>'+nav.map(([n,i,label])=>link(route(n),`<b>${i}</b>${label}`,page===n||(n===7&&([8,9,10,11].includes(page)||(page>=15&&page<=17)||[26,27,28,50].includes(page)||(page>=51&&page<=53)||[42,44,48].includes(page)))||(page===57||page===12||page===13||page===14)&&n===56||page===47&&n===46||(page>=18&&page<=19)&&n===5||(page>=20&&page<=25)&&n===1?'on':'')).join('')+'</nav>'
+ const bottom='<nav>'+nav.map(([n,i,label])=>link(route(n),`<b>${i}</b>${label}`,page===n||(n===7&&([8,9,10,11].includes(page)||(page>=15&&page<=17)||[26,27,28,50].includes(page)||(page>=51&&page<=53)))||(n===1&&[2,3,42,44,48].includes(page))||(page===57||page===12||page===13||page===14)&&n===56||page===47&&n===46||(page>=18&&page<=19)&&n===5||(page>=20&&page<=25)&&n===1?'on':'')).join('')+'</nav>'
  const brand=`<div class="flex"><a class="brand" href="${route(1)}">CARD MARKET<sub>TRADING CARD PRICE & INVENTORY</sub></a>${link(route(56),'⌕')}　${link('market-alert.html','♧')}</div>`
  const menu=(n,label)=>link(typeof n==='number'?route(n):n,label,'row')
  function homePrices(){
    const groups=[['愛知・店頭',{region:'愛知',method:'bring'}],['大阪・店頭',{region:'大阪',method:'bring'}],['東京・店頭',{region:'東京',method:'bring'}],['郵送',{method:'mail',region:''}]]
-   return card(groups.map(([name,params])=>{
+   return '<div class="card homeRegions">'+groups.map(([name,params])=>{
      let confirmed=0,refs=0
      for(const p of P){
        if(title&&p.t!==title)continue
@@ -90,10 +90,11 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
        confirmed+=Number(!!x.valid.length)
        refs+=Number(!!x.refs.length)
      }
-     return menu(route(57,params),name+'　確定 '+confirmed+'商品 ／ 参考 '+refs+'商品 ›')
-   }).join(''))
+     return `<a class="hrChip" href="${h(route(57,params))}"><span class="hrTop"><b>${h(name)}</b><em class="hrN">${confirmed.toLocaleString('ja-JP')}</em></span><small>確定商品${refs?' ／ 参考 '+refs.toLocaleString('ja-JP')+'商品':''}</small><i aria-hidden="true">›</i></a>`
+   }).join('')+'</div>'
  }
- const home=()=>brand+homePrices()+`<br><small style="text-align:right">HOME ━</small><br><div class="black" data-bg="ALERT"><h1>MARKET ALERT</h1><br>${menu('market-alert.html','↗　買取強化・価格上昇')}${menu('market-alert.html','♧　新着買取情報')}</div><h2>分析レーダー</h2>${card(menu(48,'↗　PRICE RADAR'))}${card(menu(3,'◎　需要レーダー'))}${card(menu(5,'↗　差益レーダー'))}<div class="grid"><section><h3>相場・比較</h3>${menu(42,'◇　BOX')}${menu(2,'▱　シングル')}${menu(44,'♢　PSA・ARS')}${menu(46,'▦　店舗比較')}</section><section><h3>管理</h3>${menu(12,'▤　CARD DB')}${menu(7,'▤　在庫管理')}${menu(50,'▣　売却管理')}${menu(32,'▦　抽選・予約')}</section></div>`
+ const homeHero=`<div class="homeHero"><a href="${h(route(2))}"><span><b>シングル相場</b><small>カードの最高買取を比較</small></span><i aria-hidden="true">›</i></a><a href="${h(route(42))}"><span><b>BOX相場</b><small>未開封BOX・カートン</small></span><i aria-hidden="true">›</i></a></div>`
+ const home=()=>brand+homeHero+homePrices()+`<div class="black" data-bg="ALERT"><h1>MARKET ALERT</h1>${menu('market-alert.html','↗　買取強化・価格上昇')}${menu('market-alert.html','♧　新着買取情報')}</div><h2>分析レーダー</h2><div class="homeRadar">${card(menu(48,'↗　PRICE RADAR'))}${card(menu(3,'◎　需要レーダー'))}${card(menu(5,'↗　差益レーダー'))}</div><div class="grid"><section><h3>相場・比較</h3>${menu(42,'◇　BOX')}${menu(2,'▱　シングル')}${menu(44,'♢　PSA・ARS')}${menu(46,'▦　店舗比較')}</section><section><h3>管理</h3>${menu(12,'▤　CARD DB')}${menu(7,'▤　在庫管理')}${menu(50,'▣　売却管理')}${menu(32,'▦　抽選・予約')}</section></div>`
  const setOf=p=>p.s||p.setCode||box36(p)?.set||''
  const dates=new Map();let dateCache=new WeakMap()
  addEventListener('cm-shared-prices',()=>{dateCache=new WeakMap()})
@@ -689,7 +690,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  }
  function pageHeader(name,en){
    const tt=title?TITLES[title]:''
-   return `<header class="light singleHead"><div class="shRow"><button id="back" class="shBack" aria-label="戻る">‹</button><div class="shTtl"><h1${tt?' aria-label="'+h(tt)+'｜'+h(name)+'"':''}>${tt?h(tt)+'<span class="shSep" aria-hidden="true"></span>'+h(name):h(name)}</h1></div><a class="shHome" href="${h(route(1))}" aria-label="HOME"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3.5 11.4 12 4l8.5 7.4v8.1c0 .6-.5 1.1-1.1 1.1h-4.2v-6h-2.8v6H4.6c-.6 0-1.1-.5-1.1-1.1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></a></div><div class="shSub"><strong>${h(en)} <i class="shSq" aria-hidden="true"></i></strong><small>${h(tt||'全タイトル')}</small></div></header>`
+   return `<header class="light singleHead smHead"><div class="shRow"><button id="back" class="shBack" aria-label="戻る">‹</button><div class="shTtl"><h1${tt?' aria-label="'+h(tt)+'｜'+h(name)+'"':''}>${tt?h(tt)+'<span class="shSep" aria-hidden="true"></span>'+h(name):h(name)}</h1></div><a class="shHome" href="${h(route(1))}" aria-label="HOME"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3.5 11.4 12 4l8.5 7.4v8.1c0 .6-.5 1.1-1.1 1.1h-4.2v-6h-2.8v6H4.6c-.6 0-1.1-.5-1.1-1.1z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></a></div><div class="shSub"><strong>${h(en)} <i class="shSq" aria-hidden="true"></i></strong><small>${h(tt||'全タイトル')}</small></div></header>`
  }
  const aliases={ポケカ:'pokemon',ワンピ:'one_piece',遊戯王:'yu_gi_oh',ユニアリ:'union_arena',db:'dragon_ball'}
  function match(p,shopOnly=false){
@@ -716,13 +717,35 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  let limit=40
  const more=count=>count>limit?'<button id="more">さらに表示（残り'+(count-limit)+'件）</button>':''
 
- function singleFilters(){
+ const singleSortLabels={'':'発売日順',boost:'買取強化順',demand:'需要順',price:'最高確定買取価格順',up:'値上がり順',down:'値下がり順',time:'更新順',name:'商品名順',profit:'利益順',release:'発売日順'}
+ function singleTrio(){
    const dropdown=(key,opts)=>`<select aria-label="${opts[0][1]}" data-key="${key}">${opts.map(([v,k])=>`<option value="${h(v)}" ${get(key)===v?'selected':''}>${h(k)}</option>`).join('')}</select>`
    const region=dropdown('region',[['','全国'],['愛知','愛知'],['大阪','大阪'],['東京','東京'],['未確認','郵送・全国']])
    const shops=dropdown('shop',[['','全店舗'],...SHOPS.map((s,i)=>[String(i),s[0]])])
    const sort=dropdown('sort',[['','発売日順'],['boost','買取強化順'],['demand','需要順'],['price','最高確定買取価格順'],['up','値上がり順'],['down','値下がり順'],['time','更新順'],['name','商品名順'],['profit','利益順'],['release','発売日順']])
+   return `<div class="trio sTrio">${region}${shops}${sort}</div>`
+ }
+ function singleFilterSummary(){
+   const r=get('region'),m=get('method'),sid=get('shop')
+   const parts=[]
+   if(m==='mail'&&!r)parts.push('郵送・全国')
+   else{
+     const rl=r==='未確認'?'郵送・全国':(r||'全国')
+     const ml={bring:'店頭',mail:'郵送',unknown:'方法未確認'}[m]||''
+     parts.push(ml?rl+'・'+ml:rl)
+   }
+   if(sid!==''&&SHOPS[sid])parts.push(SHOPS[sid][0])
+   const sk=get('sort')
+   if(sk&&sk!=='release')parts.push(singleSortLabels[sk]||sk)
+   return parts.join(' ／ ')
+ }
+ function singleFilterDetails(){
+   let open=false;try{open=sessionStorage.getItem('cm2-filter-open')==='1'}catch{}
+   return `<details class="sFilterWrap"${open?' open':''}><summary><span class="sfLbl">絞り込み</span><span class="sfVal">${h(singleFilterSummary())} <i aria-hidden="true">▾</i></span></summary><div class="sfBody">${singleTrio()}${singleMoreFilters()}</div></details>`
+ }
+ function singleFilters(){
    const form=`<form class="sSearch" role="search"><span class="sIco" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.5 15.5 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span><input type="search" aria-label="検索" placeholder="カード名・番号で検索" value="${h(query)}"><button type="submit" class="sScan" aria-label="検索"><svg viewBox="0 0 24 24" width="21" height="21"><path d="M4 8V5.6C4 4.7 4.7 4 5.6 4H8M16 4h2.4c.9 0 1.6.7 1.6 1.6V8M20 16v2.4c0 .9-.7 1.6-1.6 1.6H16M8 20H5.6C4.7 20 4 19.3 4 18.4V16M7 12h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></form>`
-   return form+`<div class="trio sTrio">${region}${shops}${sort}</div>`+chips('cap',{all:'すべて',100:'100円以下',500:'500円以下',1000:'1,000円以下',5000:'5,000円以下',owned:'手持ち'})
+   return form+chips('cap',{all:'すべて',100:'100円以下',500:'500円以下',1000:'1,000円以下',5000:'5,000円以下',owned:'手持ち'})
  }
  function singleMoreFilters(){
    return chips('state',{'':'確定価格のみ',all:'未取得も含む',confirmed:'確定価格あり',reference:'参考価格あり',unknown:'未確認・受付終了',expired:'期限切れ',none:'価格未取得'})+chips('t',{'':'全タイトル',...TITLES})+chips('method',{'':'店頭＋郵送',bring:'店頭のみ',mail:'郵送のみ',unknown:'方法未確認'})+'<div class="chips">'+select('set','収録弾',master.map(setOf))+select('rare','レアリティ',master.map(p=>p.r))+select('cond','状態',master.map(p=>p.cond))+'</div>'
@@ -1235,7 +1258,7 @@ const invLotPlanned=(inv,id)=>(inv.plans||[]).filter(pl=>pl.status==='active').r
    }
    if(page===2){
      const refLink=get('region')==='愛知'&&get('method')==='bring'&&!get('shop')?menu(route(2,{region:'未確認',method:'bring',state:'reference',shop:null},true),'本部の店頭参考表を見る（愛知への適用未確認）'):''
-     return filters+singleTabs(singleCtx.tab,singleCtx.counts)+summary+(singleCtx.autoCapNote?'<div class="note">'+h(singleCtx.autoCapNote)+'</div>':'')+'<section class="slist">'+(data.length?data.slice(0,limit).map((x,i)=>singleCard(x,i)).join(''):singleEmptyGuide(singleCtx.guides))+'</section>'+more(data.length)+'<details class="sMore"><summary>絞り込み・状態別表示</summary><div class="note">買取強化：複数店舗が買取中／前回比上昇／店舗が強化・数量限定高価買取を告知したカード。値上がり：前回（直近の以前の取得日）の最高確定買取より上昇したカード。新着：最新の取得バッチ（'+fmtMDHM(singleCtx.latestT)+'）で取得したカード。</div>'+singleMoreFilters()+'</details>'+note('最高買取は72時間以内の確定価格のみ。参考価格・未確認価格は集計対象外です。前回比は同一地域・同一方法の直近の以前の取得日の最高確定買取との比較です。')+'<div class="spFoot">'+historyEntrance()+refLink+'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div></div>'
+     return filters+singleTabs(singleCtx.tab,singleCtx.counts)+singleFilterDetails()+summary+(singleCtx.autoCapNote?'<div class="note">'+h(singleCtx.autoCapNote)+'</div>':'')+'<section class="slist">'+(data.length?data.slice(0,limit).map((x,i)=>singleCard(x,i)).join(''):singleEmptyGuide(singleCtx.guides))+'</section>'+more(data.length)+'<details class="sMore"><summary>状態・収録弾・レアリティ別の表示</summary><div class="note">買取強化：複数店舗が買取中／前回比上昇／店舗が強化・数量限定高価買取を告知したカード。値上がり：前回（直近の以前の取得日）の最高確定買取より上昇したカード。新着：最新の取得バッチ（'+fmtMDHM(singleCtx.latestT)+'）で取得したカード。</div>'+singleMoreFilters()+'</details>'+note('最高買取は72時間以内の確定価格のみ。参考価格・未確認価格は集計対象外です。前回比は同一地域・同一方法の直近の以前の取得日の最高確定買取との比較です。')+'<div class="spFoot">'+historyEntrance()+refLink+'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div></div>'
    }
    return (page===2?filters+summary:summary+filters)+(page===2?'':chips('sort',{'':([42,44].includes(page)?'発売日順':page===3?'需要順':'検索一致度順'),profit:'利益順',price:get('state')==='reference'?'参考価格順':'最高確定買取価格順',time:'価格更新日時順',...([2,42,44].includes(page)?{up:'上昇順',down:'下落順'}:{}),name:'商品名順'}))+bar(1,heading+'　'+data.length+'件')+card('<section class="'+([2,3,7].includes(page)?'ranking':'')+'">'+(data.slice(0,limit).map((x,i)=>{const rowHtml=item(x.p,x).replace('class="row">','class="row">'+([2,3].includes(page)?'<span class="rank">'+(i+1)+'</span>':''));return page===3?rowHtml+demandBars(x):rowHtml}).join('')||'<p>検索結果なし</p>')+'</section>')+more(data.length)+note('最高買取は72時間以内の確定価格のみ。参考価格・未確認価格は集計対象外です。')+(page===57?'<footer>'+link(route(56,{},true),'‹ 検索TOPに戻る')+link(route(56,{t:''}),'検索条件をクリア','cta')+'</footer>':'')
  }
@@ -1660,6 +1683,13 @@ function detail(){
    const sh=shrinkFilter(),rl=get('region')==='未確認'?'郵送・全国':(get('region')||'全国')
    return (scoped&&![1,16,18,19,21].includes(page)?rl+' ／ '+({bring:'店頭',mail:'郵送',unknown:'方法未確認'}[get('method')]||'全方法')+(sh?' ／ '+(title==='one_piece'?{with:'テープ付のみ',without:'テープカットのみ'}:{with:'シュリ有のみ',without:'シュリ無のみ'})[sh]:'')+'　':'')+R3Prices.info()
  }
+ function homeSyncInfo(){
+   const x=R3Prices.syncState||{}
+   const parts=[]
+   if(x.received)parts.push('最終同期 '+fmtMDHM(x.received))
+   if(x.held)parts.push('確認待ち '+x.held+'件')
+   return parts.length?parts.join('・'):R3Prices.info()
+ }
  function ltEnhanceSearch(html){
   return String(html).replace(/<input\b[^>]*\btype="search"[^>]*>/g,tag=>/enterkeyhint=/.test(tag)?tag:tag.replace(/>$/,' enterkeyhint="search" inputmode="search" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false">'))
 }
@@ -1687,7 +1717,7 @@ function render(){
    const header=alertMode?alertHeader():sellMode?sellHead(page):shMode?shHead(page):msMode?msHead(page):ltMode?ltHead(page):stMode?stHead(page):f7Mode?f7Head(page):compact?(page===3&&!archiveMode?demandRadarHeader(name,en):profitList?profitRadarHeader(name,en):profitView?profitDetailHeader(name,en):invList?invListHeader():invView?invDetailHeader():bulkMode?bkHeader():cdTop?cdHeader('top'):cdSet?cdHeader('set'):cdDetail?cdHeader('detail'):page===2||page===3?pageHeader(name,en):`<header class="light"><div class="flex"><button id="back">‹</button><div class="grow"><h1>${h(page===2&&title?TITLES[title]+' ｜ '+name:name)}</h1><strong>${en}</strong></div>${link(route(1),'⌂')}</div></header>`):`<header data-bg="${en}">${brand}<br><div class="flex"><div class="grow"><h1>${name}</h1><strong>${en}</strong><small>${h(query||TITLES[title]||'全タイトル')}　${h((get('region')==='未確認'?'郵送・全国':get('region')||'全国')+' ／ '+({bring:'店頭',mail:'郵送',unknown:'方法未確認'}[get('method')]||'全方法'))}</small></div><div class="side"><small>GLOBAL</small>${page>=56?'検索':page>=51||page===7||page===8?'在庫':page===50||page>=15&&page<=28?'売却':page>=32&&page<=40?'抽選':page===46||page===47?'比較':page===44||page===45?'鑑定':'相場'}</div></div></header>`
    const detailView=!archiveMode&&!!product&&[2,4,43,45].includes(page)
    const movedMeta=((page===2||page===3||page===5)&&!archiveMode)||profitView||detailView||alertMode||invList||invView||bulkMode||cdMode||sellMode||shMode||msMode||ltMode||stMode||f7Mode
-   app.innerHTML=ltEnhanceSearch(side+'<main class="'+(page===1?'home':compact?'compact':'')+(page===2||page===3?' spage':'')+(page===3&&!archiveMode?' drpage':'')+(profitList?' prpage':'')+(profitView?' pdpage':'')+(invList?' invpage':'')+(invView?' invdpage':'')+(bulkMode?' bkpage':'')+(cdMode?' cdpage':'')+(sellMode||shMode||msMode||stMode?' sdpage':'')+(msMode?' mspage':'')+(shMode?' shpage':'')+(ltMode?' ltpage':'')+(stMode?' stpage':'')+(f7Mode?' sdpage f7page':'')+(detailView?' dpage':'')+(alertMode?' alpage':'')+'">'+(page===1?'':header)+stepNav()+(movedMeta?'':'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div>'+historyEntrance())+body+'</main>'+bottom)
+   app.innerHTML=ltEnhanceSearch(side+'<main class="'+(page===1?'home':compact?'compact':'')+(page===2||page===3?' spage':'')+(page===3&&!archiveMode?' drpage':'')+(profitList?' prpage':'')+(profitView?' pdpage':'')+(invList?' invpage':'')+(invView?' invdpage':'')+(bulkMode?' bkpage':'')+(cdMode?' cdpage':'')+(sellMode||shMode||msMode||stMode?' sdpage':'')+(msMode?' mspage':'')+(shMode?' shpage':'')+(ltMode?' ltpage':'')+(stMode?' stpage':'')+(f7Mode?' sdpage f7page':'')+(detailView?' dpage':'')+(alertMode?' alpage':'')+'">'+(page===1?'':header)+stepNav()+(movedMeta?'':'<div id="syncInfo" role="status">'+h(page===1?homeSyncInfo():scopeInfo())+'</div>'+historyEntrance())+body+'</main>'+bottom)
    updateHints()
  }
  function change(k,v){
@@ -1707,6 +1737,7 @@ function render(){
  }
  app.onsubmit=e=>{e.preventDefault();if(e.target.id==='shSearchForm'){const v=e.target.querySelector('input')?.value.trim()||'';location.href=route(page,{q:v||null},true);return}if(e.target.id==='shEditForm'){shSubmitEdit(e.target);return}if(e.target.id==='alertForm'){alertRegister(e.target);return}if(e.target.id==='alertSearch'){const aq=(e.target.querySelector('input')?.value||'').trim();location.href=route(49,{tab:'registered',alertq:aq||null,product:null},true);return}if(e.target.id==='archiveSearch'){location.href=route(page,Object.fromEntries(new FormData(e.target)),true);return}if(e.target.classList.contains("flow")){submitFlow(e.target);return}run(e.target.querySelector('input').value.trim())}
  app.onchange=e=>{if(e.target.dataset.key)change(e.target.dataset.key,e.target.value)}
+ app.addEventListener('toggle',e=>{const t=e.target;if(!t||!t.matches)return;try{if(t.matches('.f7Fold'))sessionStorage.setItem('cm42-fold-open',t.open?'1':'0');else if(t.matches('.sFilterWrap'))sessionStorage.setItem('cm2-filter-open',t.open?'1':'0')}catch{}},true)
  app.addEventListener('click',e=>{const s=e.target.closest('[data-sale-url]');if(!s)return;e.preventDefault();e.stopPropagation();const u=s.dataset.saleUrl;if(/^https:\/\//.test(u))window.open(u,'_blank','noopener')},true)
  app.addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const s=e.target.closest('[data-sale-url]');if(!s)return;e.preventDefault();e.stopPropagation();const u=s.dataset.saleUrl;if(/^https:\/\//.test(u))window.open(u,'_blank','noopener')},true)
  app.onclick=e=>{
@@ -5634,6 +5665,18 @@ function f7Foot(){
 function f7Dock(ctaHtml,backHtml=''){return `<footer class="sdDock f7Dock"><div class="sdFoot">${backHtml}${ctaHtml}</div></footer>`}
 
 /* ---------- market cards (42 / 44 / 57) ---------- */
+const f7BoxBadge=p=>{
+  const c=String(p.cond||''),op=title==='one_piece'
+  const tape=/テープ付/.test(c),cut=/テープ\s*カット(?!\s*不可)/.test(c)
+  const sh=/シュリンク有/.test(c),noSh=/シュリンク無/.test(c),opened=/開封済/.test(c)
+  if(opened)return '開封済'
+  if(cut)return 'テープカット'
+  if(tape)return 'テープ付'
+  if(sh&&noSh)return op?'状態2種':''
+  if(sh)return '未開封'
+  if(noSh)return 'シュリンク無'
+  return f7TypeWord(p)
+}
 function f7MarketCard(x,pg){
   const p=x.p,valid=x.valid,refs=x.refs,varTop=valid[0]||refs[0]||null
   const dest=f7Dest(p)
@@ -5647,8 +5690,10 @@ function f7MarketCard(x,pg){
     if(!p.priorityImage&&!box36(p)?.image)tags=`<span class="f7TagDashed">素体画像（CARD DATABASE共通）</span>`
     if(!valid.length&&refs.length)tags+=`<span class="f7TagDashed ref">参考価格</span>`
   }else{
-    const sh=pg===42?shrinkFilter():''
-    badge=sh?(pg===42&&title==='one_piece'?{with:'テープ付',without:'テープカット'}:{with:'シュリンク付き',without:'シュリンクなし'})[sh]:f7CondLabel(p)
+    if(pg===42){
+      const sh=shrinkFilter()
+      badge=sh?(title==='one_piece'?{with:'テープ付',without:'テープカット'}:{with:'シュリンク付き',without:'シュリンクなし'})[sh]:f7BoxBadge(p)
+    }else badge=f7CondLabel(p)
   }
   const sub=graded
     ?[p.c,p.s||setOf(p)].filter(Boolean).join('／')||TITLES[p.t]||''
@@ -5658,16 +5703,17 @@ function f7MarketCard(x,pg){
   if(varTop){
     const conf=!!valid.length
     const mv=conf?movement(p,varTop,1):null
-    priceBlock=`<b class="f7Price${conf?'':' ref'}">${money(varTop[2])}</b><small class="f7PriceLbl">${conf?'最高確定買取':'最高参考買取'+(pg===57?'（確定価格なし）':'')}</small>`+(conf?f7DeltaHtml(mv?mv.delta:null):'')
-    metaBlock=`<span class="f7BestPill">最高 ${shopLabel(varTop)}</span><small class="f7Time">${f7TimeText(varTop,conf)}</small>`
+    const lbl=pg===42?(conf?'確定買取':'参考買取'):(conf?'最高確定買取':'最高参考買取'+(pg===57?'（確定価格なし）':''))
+    priceBlock=`<b class="f7Price${conf?'':' ref'}">${money(varTop[2])}</b><small class="f7PriceLbl">${lbl}</small>`+(conf?f7DeltaHtml(mv?mv.delta:null):'')
+    metaBlock=`<span class="f7BestPill">${pg===42?'':`最高 `}${shopLabel(varTop)}</span><small class="f7Time">${pg===42?(conf?`${fmtMDHM(offerChecked(varTop))} 取得`:`${fmtMDHM(offerChecked(varTop))} 取得・参考価格`):f7TimeText(varTop,conf)}</small>`
   }else{
     const st=(x.other||[]).find(v=>v.state!=='期限切れ')?.state||'価格未取得'
     priceBlock=`<b class="f7Price off">¥—</b><small class="f7PriceLbl">${h(st)}</small>`
-    metaBlock=`<span class="f7BestPill">最高 —</span><small class="f7Time">価格はまだ取得できていません</small>`
+    metaBlock=`<span class="f7BestPill">${pg===42?'—':'最高 —'}</span><small class="f7Time">価格はまだ取得できていません</small>`
   }
   return `<a class="f7Card f7RowCard" href="${h(dest)}">`+
     `<span class="f7Thumb">${f7ImgHtml(p)}${graded?`<em class="f7GradeTag">${h(f7GradeLabel(p)||'鑑定')}</em>`:''}</span>`+
-    `<span class="f7Info"><span class="f7BadgeRow"><span class="f7Badge${varTop&&!valid.length?' ref':''}">${h(badge)}</span>${tags}</span>`+
+    `<span class="f7Info">${badge||tags?`<span class="f7BadgeRow">${badge?`<span class="f7Badge${varTop&&!valid.length?' ref':''}">${h(badge)}</span>`:''}${tags}</span>`:''}`+
       `<b class="f7Name">${sdNameHtml(p)}${rar}</b><small class="f7Sub">${h(sub)}</small></span>`+
     `<span class="f7Chev" aria-hidden="true">›</span>`+
     `<span class="f7MetaBox">${metaBlock}</span><span class="f7PriceCol">${priceBlock}</span></a>`
@@ -5695,14 +5741,34 @@ function f7Market(n){
       chips('sort',sorts)
   }else{
     const opTape=title==='one_piece'
-    filters+=`<div class="f7FilterLabel">${opTape?'テープ付／テープカット':'シュリ有／無'} <small>（選んだ状態のオファーのみで価格・店舗を集計）</small></div>`+
+    const foldLbl={'':'発売日順',price:'価格順',time:'更新順',up:'上昇順',down:'下落順',name:'商品名順',profit:'利益順'}
+    const act=[]
+    const shF=shrinkFilter()
+    if(shF)act.push(opTape?({with:'テープ付',without:'テープカット'})[shF]:({with:'シュリ有',without:'シュリ無'})[shF])
+    if(get('type'))act.push(types[get('type')]||get('type'))
+    if(get('set'))act.push(get('set'))
+    const rg=get('region')
+    if(rg)act.push(rg==='未確認'?'郵送・全国':rg)
+    const mt=get('method')
+    if(mt)act.push({bring:'店頭のみ',mail:'郵送のみ',unknown:'方法未確認'}[mt]||mt)
+    const stt=get('state')
+    if(stt)act.push({all:'未取得も含む',confirmed:'確定価格あり',reference:'参考価格あり',unknown:'未確認・受付終了',expired:'期限切れ',none:'価格未取得'}[stt]||'')
+    const condSum=act.filter(Boolean).join('・')||'条件なし'
+    let foldOpen=false
+    try{foldOpen=sessionStorage.getItem('cm42-fold-open')==='1'}catch{}
+    filters+=`<details class="f7Fold"${foldOpen?' open':''}><summary><span class="f7Pill"><b>絞り込み</b><i>${h(condSum)}<em aria-hidden="true">▾</em></i></span><span class="f7Pill"><b>並び替え</b><i>${h(foldLbl[get('sort')||'']||'発売日順')}<em aria-hidden="true">▾</em></i></span></summary>`+
+      `<div class="f7FoldBody">`+
+      `<div class="f7FilterLabel">${opTape?'テープ付／テープカット':'シュリ有／無'} <small>（選んだ状態のオファーのみで価格・店舗を集計）</small></div>`+
       chips('shrink',opTape?{'':'すべて',with:'テープ付',without:'テープカット'}:{'':'すべて',with:'シュリ有',without:'シュリ無'})+
-      `<div class="f7SelRow">${f7Sel('set','収録弾：すべて',setPairs)}${f7Sel('region','地域：全国',regionPairs)}</div>`+
+      `<div class="f7FilterLabel">収録弾</div>${f7Sel('set','収録弾：すべて',setPairs)}`+
+      `<div class="f7FilterLabel">地域</div>${f7Sel('region','地域：全国',regionPairs)}`+
       `<div class="f7FilterLabel">商品種別</div>`+chips('type',{'':'すべて',box:'BOX',carton:'カートン',pack:'バラパック'})+
-      `<div class="f7FilterLabel">地域：愛知／大阪／東京／郵送／全国／未確認 ・ 売却方法</div>`+
-      chips('sort',sorts)+chips('method',{'':'店頭＋郵送',bring:'店頭のみ',mail:'郵送のみ',unknown:'方法未確認'})
+      `<div class="f7FilterLabel">売却方法</div>`+chips('method',{'':'店頭＋郵送',bring:'店頭のみ',mail:'郵送のみ',unknown:'方法未確認'})+
+      `<div class="f7FilterLabel">並び替え</div>`+chips('sort',sorts)+
+      `<div class="f7FilterLabel">価格状態</div>`+chips('state',{'':'価格ありのみ',all:'未取得も含む',confirmed:'確定価格あり',reference:'参考価格あり',unknown:'未確認・受付終了',expired:'期限切れ',none:'価格未取得'})+
+      `</div></details>`
   }
-  filters+=chips('state',{'':'価格ありのみ',all:'未取得も含む',confirmed:'確定価格あり',reference:'参考価格あり',unknown:'未確認・受付終了',expired:'期限切れ',none:'価格未取得'})
+  if(is44)filters+=chips('state',{'':'価格ありのみ',all:'未取得も含む',confirmed:'確定価格あり',reference:'参考価格あり',unknown:'未確認・受付終了',expired:'期限切れ',none:'価格未取得'})
   const heading=is44?'PSA・ARS相場':'BOX相場一覧',en=is44?'GRADED MARKET':'BOX MARKET'
   const sk=get('sort')||''
   const sortLbl42={'':'発売日順・新着優先',price:'価格順',time:'更新順',up:'上昇順',down:'下落順',name:'商品名順',profit:'利益順'}
@@ -5723,7 +5789,7 @@ function f7Market(n){
   const cta=first?`<a class="sdCta" href="${h(route(is44?45:43,{id:first.p.id},true))}">詳細を見る ›</a>`:''
   return filters+f7Sec(1,heading,en,h(right))+
     `<div class="f7List">${list||'<div class="f7Empty">該当するカードがありません</div>'}</div>`+more(data.length)+f7Note(note)+f7Foot()+
-    (cta?f7Dock(cta):'')
+    (is44&&cta?f7Dock(cta):'')
 }
 
 /* ---------- cm=46 SHOP COMPARE ---------- */
@@ -7701,7 +7767,7 @@ async function shDeleteSale(){
      scrollTo(0,y)
    }
  }
- addEventListener('cm-price-status',()=>{const el=root.querySelector('#syncInfo');if(el)el.textContent=scopeInfo()+(window.CM6Archive?.failed?' ／ 履歴保存失敗':'')})
+ addEventListener('cm-price-status',()=>{const el=root.querySelector('#syncInfo');if(el)el.textContent=(page===1?homeSyncInfo():scopeInfo())+(window.CM6Archive?.failed?' ／ 履歴保存失敗':'')})
  addEventListener('cm6-history',()=>{if(archiveMode&&!root.activeElement)render()})
  addEventListener('cm-shared-prices',refreshQuotes)
  document.addEventListener('visibilitychange',refreshQuotes)
