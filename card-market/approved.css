@@ -3171,3 +3171,11 @@ header.light.singleHead.smHead{padding:8px 13px 5px;margin:-8px -13px 6px}
 .f7page .f7FoldBody select.f7Select{width:100%;min-height:40px;font-size:12px;padding:8px 8px!important;margin:1px 0 2px}
 .f7page .f7FoldBody .chips{margin:2px 0 3px}
 .f7page .f7FoldBody .f7FilterLabel{margin:8px 2px 1px}
+
+/* BOX詳細（cm=43）: シュリンク有/無 状態切替タブ・単一店舗モードの1行リンク */
+.dstateTabs{display:flex;gap:4px;background:#fffdf8;border:1px solid #e6d9be;border-radius:12px;padding:4px;margin:12px 0 4px;box-shadow:0 4px 12px #5740000f}
+.dstateTab{flex:1;border:none!important;background:transparent!important;border-radius:9px;padding:9px 6px;font-size:12.5px;font-weight:800;color:#5b5240;min-height:0;box-shadow:none;line-height:1.25;letter-spacing:.02em}
+.dstateTab.active{background:linear-gradient(125deg,#8b5cf6,#5b21b6)!important;color:#fff!important;box-shadow:0 3px 10px #6d28d933!important}
+.dshopOneLine{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fffdf8;border:1px solid #e6d9be;border-radius:12px;padding:11px 12px;margin:14px 0 4px;box-shadow:0 4px 12px #5740000d;font-size:12.5px;font-weight:800;line-height:1.4}
+.dshopOneBack{color:#3f3a33;text-decoration:none;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dshopOneAll{flex:none;color:#5b21b6;text-decoration:none;white-space:nowrap}

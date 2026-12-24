@@ -534,7 +534,16 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
    return profitDetail()
  }
  const shrinkOf=o=>{const c=String(meta36(o)?.condition||'').normalize('NFKC');if(/シュリンク\s*(有|付|あり)|シュリ有/.test(c)||/テープ\s*(付き?|あり|有(?!無))/.test(c)||/テープ\s*カット不可/.test(c))return 'with';if(/シュリンク\s*(無|な?し)|シュリ無/.test(c)||/テープ\s*カット(?!\s*不可)|テープ\s*(なし|無し?)/.test(c))return 'without';return ''}
- const shrinkFilter=()=>{const v=page===42||page===43?get('shrink'):'';return v==='with'||v==='without'?v:''}
+ /* BOX詳細（cm=43）: シュリンク有・無の両方の有効データがある時だけ状態タブを出し、選択中の状態だけで集計・表示する */
+ let boxStateCur=''
+ const boxStateInfo=p=>{
+   const raw=R3Prices.offers(p,{shop:get('shop'),area:get('region'),method:get('method')})
+   const live=[...raw.valid,...raw.refs,...(raw.other||[]).filter(v=>v.state!=='期限切れ').map(v=>v.o)]
+   let w=false,wo=false
+   for(const o of live){const s=shrinkOf(o);if(s==='with')w=true;else if(s==='without')wo=true}
+   return {with:w,without:wo,both:w&&wo}
+ }
+ const shrinkFilter=()=>{if(page===43&&boxStateCur)return boxStateCur;const v=page===42||page===43?get('shrink'):'';return v==='with'||v==='without'?v:''}
  function offers(p,override={}){
    const x=R3Prices.offers(p,{shop:get('shop'),area:get('region'),method:get('method'),...override})
    const sh=shrinkFilter()
@@ -1588,6 +1597,9 @@ function demand(p,x){
 function detail(){
   const p=master.find(x=>x.id===product)
   if(!p)return note('商品ID未照合・保留')
+  boxStateCur=''
+  const st43=page===43&&!p.masterOnly?boxStateInfo(p):null
+  if(st43&&st43.both){const v=get('shrink');boxStateCur=((v==='with'&&st43.with)||(v==='without'&&st43.without))?v:(st43.with?'with':'without')}
   const x=offers(p)
   if(page===4)return demand(p,x)
   const groups=new Map()
@@ -1608,13 +1620,20 @@ function detail(){
       form(card(input('raw','素体取得原価（実原価）')+input('gradingCost','鑑定費用')+input('delivery','往復送料・その他経費')+input('saleCost','売却時追加経費')+'<div id="gradeResult"></div>')+note('鑑定結果・将来利益を保証しません。試算は在庫に反映しません。')+detailActions(p,'single'),'参考利益を試算')+dspFoot()
   }
   if(p.masterOnly)return detailHero(p,x)+note('商品照合保留・価格と在庫は未接続')+dfoot()
-  return detailHero(p,x)+
+  const opTapeBox=p.t==='one_piece'||title==='one_piece'
+  const st43Tabs=st43&&st43.both?`<div class="dstateTabs" role="tablist" aria-label="${opTapeBox?'テープ状態':'シュリンク状態'}">`+
+    ['with','without'].filter(s=>st43[s]).map(s=>`<button type="button" role="tab" aria-selected="${boxStateCur===s}" class="dstateTab${boxStateCur===s?' active':''}" data-key="shrink" data-value="${s}">${opTapeBox?({with:'テープ付',without:'テープカット'})[s]:({with:'シュリ有',without:'シュリ無'})[s]}</button>`).join('')+
+  `</div>`:''
+  /* 店舗詳細から開いた単一店舗モードでは、同じ店の重複カードを出さず1行のリンクに置き換える */
+  const sidNow=get('shop'),shopNow=sidNow!==''&&SHOPS[sidNow]?SHOPS[sidNow]:null
+  const shopOneLine=shopNow?`<div class="dshopOneLine"><a class="dshopOneBack" href="${h(route(47,{shop:sidNow,q:''},true))}">← ${h(shopNow[0])}</a><a class="dshopOneAll" href="${h(route(43,{shop:null},true))}">全店舗で比較する ›</a></div>`:''
+  return detailHero(p,x,false)+st43Tabs+
     dsec('需要分析','DEMAND ANALYSIS')+detailStatsGrid(p,x)+
     (groups.size?dsec('状態別・地域別比較','STATE / AREA')+detailCompare(groups):'')+
-    dsec('店舗別買取価格'+dscopeLabel(),'BUYBACK BY STORE')+detailShopList(p,x)+
+    (shopOneLine||dsec('店舗別買取価格'+dscopeLabel(),'BUYBACK BY STORE')+detailShopList(p,x))+
     detailChart(p,anchor,'価格履歴','PRICE HISTORY')+
     detailActions(p,'single')+
-    dfoot(old('market',p),'商品詳細を見る ›')
+    dfoot()
 }
  const historyPages=[2,3,4,5,6,8,14,42,43,44,45,46,47,48,49,57]
  const archiveMode=historyPages.includes(page)&&get('archive')==='1'
@@ -6160,14 +6179,6 @@ function f7ShopDetail(){
     `</div></div>`+
     (actBtns.length?`<div class="f7ShopActs">${actBtns.join('')}</div>`:'')+
   `</div>`
-  /* 買取情報サマリーは確定件数を主役に1行へ。0の項目は控えめに表示する */
-  const metricsBox=`<div class="f7Card f7MetricsCard f7SumCard">`+
-    `<div class="f7SumMain"><b>${validCnt.toLocaleString('ja-JP')}</b><small>確定価格</small></div>`+
-    `<div class="f7SumSub">`+
-      `<span class="${refCnt?'':'zero'}"><b>${refCnt}</b>参考</span>`+
-      `<span class="${rises?'':'zero'}"><i class="f7Up">▲</i><b>${rises}</b>値上がり</span>`+
-      `<span class="${falls?'':'zero'}"><i class="f7Down">▼</i><b>${falls}</b>値下がり</span>`+
-    `</div></div>`
   const titleChips=chips('t',{'':'すべて',...TITLES})
   const typeChips=chips('type',{'':'すべて',box:'BOX',single:'シングル',psa:'PSA',ars:'ARS',carton:'カートン',pack:'バラパック'})
   const condShort=c=>String(c||'').normalize('NFKC').replace(/シュリンク\s*(有|付き?|あり)/,'シュリ有').replace(/シュリンク\s*(無|なし?)/,'シュリ無').replace(/未開封BOX.*/,'未開封').replace(/通常/,'').trim()||'標準'
@@ -6212,13 +6223,12 @@ function f7ShopDetail(){
   const dockBack=`<a class="sdGhostBtn" href="${h(route(46,{shop:null},true))}">‹ 一覧に戻る</a>`
   const dockCta=`<a class="sdCta" href="market-alert.html?shop=${encodeURIComponent(name)}">MARKET ALERT登録 ›</a>`
   return f7Sec(1,'店舗基本情報','SHOP INFO')+heroCard+
-    f7Sec(2,'買取情報サマリー','SUMMARY',`最終取得 ${latest?h(fmtMDHM(latest)):'未取得'}`)+metricsBox+
-    f7Sec(3,'商品別買取情報','BUYBACK PRICES','タイトル・種別で切替')+
+    f7Sec(2,`買取価格（${(validCnt||listData.length).toLocaleString('ja-JP')}件）`,'BUYBACK PRICES',`最終取得 ${latest?h(fmtMDHM(latest)):'未取得'}`)+
     f7SearchForm('店舗内の商品を検索')+titleChips+typeChips+
     `<div class="f7List">${items||'<div class="f7Empty">該当する商品がありません</div>'}</div>`+more(listData.length)+
-    f7Sec(4,'買取保証・特殊買取','GUARANTEE','通常買取表と分離')+`<div class="f7Card f7FieldCard">${guarHtml}</div>`+f7Note('対象外商品・単位・数量制限は店舗ごとに管理します。情報がない場合は未確認とし、受付不可とは区別します。')+
-    f7Sec(5,'郵送買取条件','MAIL-IN TERMS','不明費用は未確認')+`<div class="f7Card f7FieldCard">${mailHtml}</div>`+
-    f7Sec(6,'買取情報の更新履歴','UPDATE HISTORY','確認済み情報のみ')+
+    f7Sec(3,'買取保証・特殊買取','GUARANTEE','通常買取表と分離')+`<div class="f7Card f7FieldCard">${guarHtml}</div>`+f7Note('対象外商品・単位・数量制限は店舗ごとに管理します。情報がない場合は未確認とし、受付不可とは区別します。')+
+    f7Sec(4,'郵送買取条件','MAIL-IN TERMS','不明費用は未確認')+`<div class="f7Card f7FieldCard">${mailHtml}</div>`+
+    f7Sec(5,'買取情報の更新履歴','UPDATE HISTORY','確認済み情報のみ')+
     `<div class="f7Card f7FieldCard">${historyRows.map(r=>`<div class="f7FieldRow"><span>${r}</span><span class="f7FieldVal">確認済み</span></div>`).join('')}</div>`+
     `<div class="f7Links">${links.map(([l,u])=>`<a href="${h(u)}">${h(l)}</a>`).join('')}</div>`+
     `<a class="f7AlertBtn" href="market-alert.html?shop=${encodeURIComponent(name)}">MARKET ALERT登録</a>`+
@@ -7140,6 +7150,8 @@ async function shDeleteSale(){
    /* 状態（シュリンク有・無など）が判別できる場合はアンカーと一致する行だけを推移に使う */
    const shrinkTag=c=>{const s=String(c||'').normalize('NFKC');const w=/シュリンク\s*(有|付|あり|付き)|シュリ有/.test(s);const wo=/シュリンク\s*(無|なし?)|シュリ無/.test(s);return w&&!wo?'with':wo&&!w?'without':''}
    const aTag=shrinkTag((meta36(anchor)?.condition)||anchor[9]||'')
+   /* BOX詳細（cm=43）で状態タブ表示中は、選択中の状態の記録だけを推移グラフに使う（条件不明の古い行も混ぜない） */
+   const selSh=page===43&&boxStateCur?boxStateCur:''
    /* 過去掲載・期限切れ（鮮度切れ/stale含む）の確定価格も、同一商品・同一状態なら推移グラフの点として表示する。
       現在の最高買取・平均・店舗数（valid）には一切混ぜない。 */
    const pastOk=o=>{
@@ -7147,6 +7159,7 @@ async function shDeleteSale(){
      const c=String((r&&r.condition)||o[9]||'').normalize('NFKC').trim()
      const oTag=shrinkTag(c)
      if(aTag&&oTag&&aTag!==oTag)return false
+     if(selSh&&oTag!==selSh)return false
      if(archived(p,o))return true
      if(!Number.isSafeInteger(o[2])||o[2]<=0)return false
      if(!Number.isFinite(t)||t>Date.now()||!/^\d{4}-\d{2}-\d{2}$/.test(String(o[5]||'')))return false
