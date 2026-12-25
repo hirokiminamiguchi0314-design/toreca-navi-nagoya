@@ -1,5 +1,5 @@
 window.channels=(()=>{
- const age=259200000,noExpiry=['yu_gi_oh','union_arena','dragon_ball'],ageFor=t=>noExpiry.includes(t)?Infinity:age,local=/愛知|名古屋|大須|豊橋|岡崎|豊田|一宮|金山|天白|万松寺|上前津/;
+ const age=259200000,noExpiry=['pokemon','one_piece','yu_gi_oh','union_arena','dragon_ball'],ageFor=t=>noExpiry.includes(t)?Infinity:age,local=/愛知|名古屋|大須|豊橋|岡崎|豊田|一宮|金山|天白|万松寺|上前津/;
  function area(name='',region=''){
   if(/全国.拠点/.test(region))return '';
   let t=name+' '+region;

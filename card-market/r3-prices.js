@@ -1,8 +1,9 @@
 'use strict'
 window.R3Prices=(()=>{
  const records=new WeakMap(),held=[],ttl=259200000
- // 遊戯王・ユニアリ・ドラゴンボールは開封頻度が低く「相場の目安」として見るため、72時間では失効させず新しい買取表が取得・上書きされるまで有効にする
- const noExpiryTitles=['yu_gi_oh','union_arena','dragon_ball'],ttlFor=t=>noExpiryTitles.includes(t)?Infinity:ttl
+ // 全5タイトルとも開封頻度・取得頻度に差があるため72時間では失効させず、新しい買取表が取得・上書きされるまで「取得日時点の確定価格」として有効にする
+ // 72時間を超えた価格も消さずに残し、画面側で「MM/DD 時点」表示にして最新と区別する（stale判定は従来の72時間TTLと同じ取得日時点=stamp基準）
+ const noExpiryTitles=['pokemon','one_piece','yu_gi_oh','union_arena','dragon_ball'],ttlFor=t=>noExpiryTitles.includes(t)?Infinity:ttl
  const jan={"4521329462448": "product_4b00eca06337d065e8ac", "4521329462233": "product_b05079f0c583ae88ec81", "4521329431932": "product_2a54c7f20649624568b8", "4521329346038": "product_2c33f2afc91d09a4b033", "4521329361239": "product_4d36cbdb592d87334310", "4521329346182": "product_ac7e72621ef782a45959"}
  const norm=x=>String(x||'').normalize('NFKC').replace(/\s+/g,' ').trim().toLowerCase()
  const condAlias={'未開封':'未明記','シュリンク付':'シュリンク有','シュリンクあり':'シュリンク有','シュリンクなし':'シュリンク無','シュリンク無し':'シュリンク無'};
@@ -62,6 +63,9 @@ window.R3Prices=(()=>{
  // One authoritative view for listings, calculations, store comparison and alerts.
  const meta=o=>records.get(o)||window.priorityMarket?.offerInfo(o)||window.storeFeed?.meta.get(o)
  const stamp=o=>meta(o)?.stamp||parseObserved(meta(o)?.observed||window.packFeed?.offerInfo(o)?.entry?.seen||o[5]+'T00:00:00+09:00')
+ // 取得日時点(stamp)から72時間以上経過した価格（表示は残し「MM/DD 時点」バッジを付ける）
+ const stale=(o,now=Date.now())=>{const t=stamp(o);return Number.isFinite(t)&&t<=now&&now-t>=ttl}
+ const staleDay=o=>{const t=stamp(o);if(!Number.isFinite(t))return '';const d=new Date(t+32400000);return String(d.getUTCMonth()+1).padStart(2,'0')+'/'+String(d.getUTCDate()).padStart(2,'0')}
  const region=o=>{
    const r=meta(o),s=DATA.shops[o[0]]
    const raw=r?.region||s[2]||s[1]||''
@@ -217,5 +221,5 @@ window.R3Prices=(()=>{
  window.addEventListener('cm-shared-prices',()=>{replace(DATA,priceIntake.snapshot());notify()})
  window.addEventListener('cm-price-failed',()=>{syncState.phase='取得失敗';notify()})
  window.addEventListener('cm-price-same',()=>{syncState.phase='更新なし';syncState.received=Date.now();notify()})
- return {historic,records,held,attach,reference,latest,meta,stamp,region,local,classify,offers,info,syncState,replace,ttlFor,noExpiryTitles}
+ return {historic,records,held,attach,reference,latest,meta,stamp,region,local,classify,offers,info,syncState,replace,ttlFor,noExpiryTitles,stale,staleDay,staleTtl:ttl}
 })()
