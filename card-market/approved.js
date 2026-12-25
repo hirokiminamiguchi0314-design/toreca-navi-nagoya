@@ -58,6 +58,9 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  const get=k=>archiveRequested&&k==='method'?u.get('hmethod')||'':k==='shop'&&u.has('shopName')?String(SHOPS.findIndex(s=>s[0]===u.get('shopName'))):u.get(k)||'', title=get('t'), query=get('q'), product=get('id')
  const types={box:'BOX',carton:'カートン',pack:'バラパック',single:'シングル',psa:'PSA',ars:'ARS'}
  const titles=Object.keys(TITLES), money=n=>Number.isFinite(n)?'¥'+n.toLocaleString('ja-JP'):'¥—'
+ const noTtlT=t=>R3Prices.noExpiryTitles.includes(t)
+ const freshLabel=t=>noTtlT(t)?'取得した最新買取表の確定価格':(t?'72時間以内の確定価格':'確定価格（ポケモン・ワンピースは72時間以内、遊戯王・ユニアリ・ドラゴンボールは取得した最新買取表）')
+ const bestRule=t=>'最高買取は'+freshLabel(t)+'のみ'
  const pages={5:['差益レーダー','PROFIT RADAR'],6:['差益詳細','PROFIT DETAIL'],1:['HOME'],2:['シングル相場','SINGLE MARKET'],3:['需要レーダー','DEMAND RADAR'],4:['需要詳細','DEMAND DETAIL'],7:['在庫管理','INVENTORY'],12:['CARD DATABASE','TRADING CARD CATALOG'],13:['収録弾別カード一覧','CARD DATABASE'],14:['カード詳細','CARD DATABASE'],42:['BOX相場','BOX MARKET'],43:['BOX相場 詳細','BOX DETAIL'],44:['PSA・ARS相場','GRADED MARKET'],45:['鑑定品詳細','GRADED DETAIL'],46:['店舗比較','SHOP COMPARE'],47:['店舗詳細','SHOP DETAIL'],56:['共通検索','GLOBAL SEARCH'],57:['共通検索 結果','SEARCH RESULTS']}
  const route=(n,extra={},keep=false)=>{
    const v=keep?new URLSearchParams(u):new URLSearchParams(title?{t:title}:{})
@@ -294,8 +297,8 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
    const listHtml=list.length
      ? `<section class="prList">${list.slice(0,limit).map((r,i)=>prRow(r,i,basis)).join('')}</section>`+more(list.length)
      : (rows.length?`<p class="prEmpty">条件に合う差益候補がありません</p>`
-       : `<div class="prEmpty"><b>差益候補はまだありません</b><p>72時間以内の確定買取価格と比較できるよう、手持ち在庫（購入ロットの原価）または確認済みの販売在庫価格がある商品が対象です。在庫を登録すると差益を自動で算出します。</p><div class="prEmptyActs"><a href="${h(route(51))}">在庫を登録</a><a href="${h(route(7))}">在庫管理</a><a href="${h(route(3))}">需要レーダー</a></div></div>`)
-   const noteHtml=note('分析対象は、'+h(region||'全国')+'の店頭と全国の郵送で72時間以内の確定買取価格がある商品です。差益は「最高確定買取 − 手持ちロット原価（または確認済み販売在庫価格）」の経費前・1枚あたり。参考価格は確定に含めず、確定がなければ参考として表示します。経費控除後の最終手取り・利益は差益詳細で試算できます。')
+       : `<div class="prEmpty"><b>差益候補はまだありません</b><p>${freshLabel(title)}と比較できるよう、手持ち在庫（購入ロットの原価）または確認済みの販売在庫価格がある商品が対象です。在庫を登録すると差益を自動で算出します。</p><div class="prEmptyActs"><a href="${h(route(51))}">在庫を登録</a><a href="${h(route(7))}">在庫管理</a><a href="${h(route(3))}">需要レーダー</a></div></div>`)
+   const noteHtml=note('分析対象は、'+h(region||'全国')+'の店頭と全国の郵送で'+freshLabel(title)+'がある商品です。差益は「最高確定買取 − 手持ちロット原価（または確認済み販売在庫価格）」の経費前・1枚あたり。参考価格は確定に含めず、確定がなければ参考として表示します。経費控除後の最終手取り・利益は差益詳細で試算できます。')
    const acts=`<div class="prActs"><a class="prAct" href="${h(route(3))}">${dico.trend}<span>需要レーダーで<br>探す</span></a><a class="prAct" href="${h(route(46))}">${dico.store}<span>店舗比較</span></a><a class="prAct" href="${h(route(51))}">${dico.box}<span>仕入れを<br>登録</span></a></div>`
    const foot=`<div class="spFoot">${reviewPrices()}${bulkInfo()}${menu(old('radar'),'既存の仕入れ試算へ')}${historyEntrance()}<div id="syncInfo" role="status">${h(scopeInfo())}</div></div>`
    return searchForm+hero+filters+rankHead+listHtml+noteHtml+acts+foot
@@ -394,7 +397,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
            `<div class="pdGainCell"><small>利益</small><b id="pdGainBring">${prGainHtml(bgain)}</b></div>`+
          `</div>`+
        `</div>`
-     : `<div class="pdMethod none" data-pdrow="bring"><div class="pdMhead"><span class="pdMico">${dico.store}</span><div class="pdMname"><b>店頭持込</b><small>（${h(get('region')||'全国')}エリア）</small></div><span class="pdMstate none">未取得</span></div><p class="pdNone">この地域の店頭買取価格は72時間以内に取得されていません。</p></div>`
+     : `<div class="pdMethod none" data-pdrow="bring"><div class="pdMhead"><span class="pdMico">${dico.store}</span><div class="pdMname"><b>店頭持込</b><small>（${h(get('region')||'全国')}エリア）</small></div><span class="pdMstate none">未取得</span></div><p class="pdNone">${noTtlT(p.t)?'この地域の店頭買取価格はまだ取得されていません。':'この地域の店頭買取価格は72時間以内に取得されていません。'}</p></div>`
    const mailRow=m.mail
      ? `<div class="pdMethod${bestKey==='mail'?' best':''}" data-pdrow="mail">`+
          `<div class="pdMhead"><span class="pdMico">${dico.box}</span><div class="pdMname"><b>郵送買取</b><small>（全国）</small></div>`+
@@ -406,7 +409,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
            `<div class="pdGainCell"><small>利益</small><b id="pdGainMail">${prGainHtml(mgain)}</b></div>`+
          `</div>`+
        `</div>`
-     : `<div class="pdMethod none" data-pdrow="mail"><div class="pdMhead"><span class="pdMico">${dico.box}</span><div class="pdMname"><b>郵送買取</b><small>（全国）</small></div><span class="pdMstate none">未取得</span></div><p class="pdNone">全国の郵送買取価格は72時間以内に取得されていません。</p></div>`
+     : `<div class="pdMethod none" data-pdrow="mail"><div class="pdMhead"><span class="pdMico">${dico.box}</span><div class="pdMname"><b>郵送買取</b><small>（全国）</small></div><span class="pdMstate none">未取得</span></div><p class="pdNone">${noTtlT(p.t)?'全国の郵送買取価格はまだ取得されていません。':'全国の郵送買取価格は72時間以内に取得されていません。'}</p></div>`
    const fleaRow=`<div class="pdMethod flea${bestKey==='flea'?' best':''}" data-pdrow="flea">`+
        `<div class="pdMhead"><span class="pdMico">${prIco.tag}</span><div class="pdMname"><b>フリマ</b><small>（メルカリ想定）</small></div>`+
          `<span class="pdMstate ref">★ 参考</span><span class="pdBest" data-pdbest="flea" ${bestKey==='flea'?'':'hidden'}>${bestKey==='flea'?'参考上ベスト':''}</span></div>`+
@@ -418,7 +421,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
          `<div class="pdGainCell"><small>利益</small><b id="pdGainFlea">${prGainHtml(fgain)}</b></div>`+
        `</div>`+
      `</div>`
-   const methodNote=note('買取価格は72時間以内の確定価格で、参考価格は参考として表示します。交通費・送料・フリマ販売価格を入力すると、経費控除後の最終手取りと利益を算出します（未入力の経費は試算しません）。フリマは入力した販売価格から手数料10%・送料を差し引いた参考試算で、実際の手数料・送料は条件により異なります。')
+   const methodNote=note((noTtlT(p.t)?'買取価格は取得日時点の確定価格（新しい買取表が取得されるまで有効）':'買取価格は72時間以内の確定価格')+'で、参考価格は参考として表示します。交通費・送料・フリマ販売価格を入力すると、経費控除後の最終手取りと利益を算出します（未入力の経費は試算しません）。フリマは入力した販売価格から手数料10%・送料を差し引いた参考試算で、実際の手数料・送料は条件により異なります。')
    const tabHtml=tab==='shops'
      ? dsec('店舗別買取価格','BUYBACK BY STORE')+detailShopList(p,m.sets)
      : tab==='chart'
@@ -451,7 +454,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
    const actions=`<div class="pdFootBtns"><a class="pdBtnGhost" href="${h(route(8,{id:p.id},true))}">在庫管理で詳細 ›</a><a class="pdBtnPurple" href="${h(go(20,{id:p.id}))}">${prIco.swap}複数店舗売却で振分</a></div>`+
      `<a class="pdBtnGreen" href="${h(go(15,{id:p.id}))}">${prIco.cart}売却予定リストに追加</a>`+
      `<div class="pdQuick"><a href="${h(route(46))}">店舗比較</a><a href="${h(route(49,{id:null,product:p.id,tab:'registered'},false))}">アラート登録</a><a href="${h(go(52,{id:p.id}))}">在庫登録</a></div>`
-   const noPrice=!m.topOffer?note('72時間以内の確定・参考買取価格がありません。取得元の買取表を確認してください。'):''
+   const noPrice=!m.topOffer?note((noTtlT(p.t)?'確定・参考買取価格がありません。':'72時間以内の確定・参考買取価格がありません。')+'取得元の買取表を確認してください。'):''
    const saleSrc=(m.sale&&m.lotUnit==null)?`<div class="pdSaleSrc" id="pdSaleSrc"><span class="pdSaleTag">販売在庫</span>${/^https:\/\//.test(m.sale.saleUrl||'')?`<a href="${h(m.sale.saleUrl)}" target="_blank" rel="noopener">${h(m.sale.seller||'販売店')} ↗</a>`:h(m.sale.seller||'販売店')}<span class="pdSaleCond">${h(m.sale.condition||'状態A')}</span><b>${money(m.sale.price)}</b><small>${h(fmtMDHM(Date.parse(m.sale.checkedAt)))} 取得・72時間以内</small></div>`:''
    return `<div class="pdWrap">${noPrice}${hero}${stats}${saleSrc}${tabsHtml}${tabHtml}${invCard}${simCard}${actions}${dspFoot()}</div>`
  }
@@ -867,7 +870,7 @@ const invLotPlanned=(inv,id)=>(inv.plans||[]).filter(pl=>pl.status==='active').r
        cell(`<span class="invHIco">${invIco.trend}</span>`,'想定利益',gain!=null?`<em class="${gain>0?'':gain<0?'dn':''}">${invSigned(gain)}</em>`:'—',rate!=null?`<small class="invHeroRate">（利益率 ${(rate>0?'+':'')+rate}%）</small>`:'','hot')+
        cell(`<span class="invHIco">${invIco.layers}</span>`,'売却予定数',`${planned.toLocaleString('ja-JP')}<span>点</span>`)+ 
      `</div>`+
-     (missing||unknown?`<small class="invHeroNote">${missing?`確定相場なし ${missing.toLocaleString('ja-JP')}点`:''}${missing&&unknown?' ／ ':''}${unknown?`原価不明 ${unknown.toLocaleString('ja-JP')}点`:''}は評価・利益の対象外 ／ 評価額は${h(invArea())}店頭・全国郵送の最高確定買取（72時間以内）基準</small>`:`<small class="invHeroNote">評価額は${h(invArea())}店頭・全国郵送の最高確定買取（72時間以内）基準</small>`)+ 
+     (missing||unknown?`<small class="invHeroNote">${missing?`確定相場なし ${missing.toLocaleString('ja-JP')}点`:''}${missing&&unknown?' ／ ':''}${unknown?`原価不明 ${unknown.toLocaleString('ja-JP')}点`:''}は評価・利益の対象外 ／ 評価額は${h(invArea())}店頭・全国郵送の最高確定買取（${noTtlT(title)?'取得した最新買取表':'72時間以内'}）基準</small>`:`<small class="invHeroNote">評価額は${h(invArea())}店頭・全国郵送の最高確定買取（${noTtlT(title)?'取得した最新買取表':'72時間以内'}）基準</small>`)+ 
    `</div>`
  }
  function invFilters(){
@@ -975,7 +978,7 @@ const invLotPlanned=(inv,id)=>(inv.plans||[]).filter(pl=>pl.status==='active').r
            `<div class="invGainCell"><small>想定利益</small><b id="invProfitBring" class="${gainCls(m.bring.profit)}">${gainHtml(m.bring.profit)}</b></div>`+
          `</div>`+
        `</div>`
-     : `<div class="invSimRow" data-invrow="bring"><div class="invSimRh"><span class="invSimIco">${invIco.store}</span><b>店頭持込</b><span class="invState none">未取得</span></div><p class="invSimNone">${h(invArea())}の店頭買取価格は72時間以内に取得されていません。</p></div>`
+     : `<div class="invSimRow" data-invrow="bring"><div class="invSimRh"><span class="invSimIco">${invIco.store}</span><b>店頭持込</b><span class="invState none">未取得</span></div><p class="invSimNone">${h(invArea())}の店頭買取価格は${noTtlT(title)?'まだ取得されていません。':'72時間以内に取得されていません。'}</p></div>`
    const mailRow=m.mail.o
      ? `<div class="invSimRow${m.bestKey==='mail'?' best':''}" data-invrow="mail">`+
          `<div class="invSimRh"><span class="invSimIco">${invIco.mail}</span><b>郵送買取</b><span class="invState ${m.mail.conf?'ok':'ref'}">${m.mail.conf?'確定':'参考'}</span><span class="invSimUnit">想定買取単価 ${money(m.mail.o[2])}</span><span class="invBest" data-invbest="mail"${m.bestKey==='mail'?'':' hidden'}>${invIco.crown}ベスト</span></div>`+
@@ -985,7 +988,7 @@ const invLotPlanned=(inv,id)=>(inv.plans||[]).filter(pl=>pl.status==='active').r
            `<div class="invGainCell"><small>想定利益</small><b id="invProfitMail" class="${gainCls(m.mail.profit)}">${gainHtml(m.mail.profit)}</b></div>`+
          `</div>`+
        `</div>`
-     : `<div class="invSimRow" data-invrow="mail"><div class="invSimRh"><span class="invSimIco">${invIco.mail}</span><b>郵送買取</b><span class="invState none">未取得</span></div><p class="invSimNone">全国の郵送買取価格は72時間以内に取得されていません。</p></div>`
+     : `<div class="invSimRow" data-invrow="mail"><div class="invSimRh"><span class="invSimIco">${invIco.mail}</span><b>郵送買取</b><span class="invState none">未取得</span></div><p class="invSimNone">全国の郵送買取価格は${noTtlT(title)?'まだ取得されていません。':'72時間以内に取得されていません。'}</p></div>`
    const fleaRow=`<div class="invSimRow${m.bestKey==='flea'?' best':''}" data-invrow="flea">`+
      `<div class="invSimRh"><span class="invSimIco">${invIco.cart}</span><b>フリマ</b><span class="invState ref">参考</span><span class="invSimUnit">入力単価から試算</span><span class="invBest" data-invbest="flea"${m.bestKey==='flea'?'':' hidden'}>${invIco.crown}参考上ベスト</span></div>`+
      `<div class="invSimGrid g4">`+
@@ -1102,7 +1105,7 @@ const invLotPlanned=(inv,id)=>(inv.plans||[]).filter(pl=>pl.status==='active').r
      const simCard=`<div class="invSimCard">`+
        `<div class="invSimHead"><h3 id="invSimTitle">売却シミュレーション<small>（売却枚数: ${m.qty}${unitWord}）</small></h3><span class="invSimGear">経費の設定（編集可）${invIco.gear}</span></div>`+
        invSimHtml(p,m)+
-       `<small class="invSimNote">想定買取単価は店頭持込=${h(invArea())}の最高価格・郵送買取=全国の最高価格（72時間以内の確定を優先し、なければ参考価格）。フリマは入力値からの参考試算（手数料10%）です。経費が未入力の方法は想定利益を算出しません。</small>`+
+       `<small class="invSimNote">想定買取単価は店頭持込=${h(invArea())}の最高価格・郵送買取=全国の最高価格（${noTtlT(title)?'取得した最新買取表の確定を優先し':'72時間以内の確定を優先し'}、なければ参考価格）。フリマは入力値からの参考試算（手数料10%）です。経費が未入力の方法は想定利益を算出しません。</small>`+
      `</div>`
      body=lotsCard+chartHtml+sellSet+simCard
    }
@@ -1282,11 +1285,11 @@ const invLotPlanned=(inv,id)=>(inv.plans||[]).filter(pl=>pl.status==='active').r
      return banner+demandFilterRow()+
        `<div class="drRankHead"><div><h2>需要ランキング<small>（${h(drSubLbl)}）</small></h2><small class="drEn">DEMAND RANKING <i aria-hidden="true"></i></small></div>${sortSel}</div>`+
        `<section class="drList">${data.slice(0,limit).map((x,i)=>drRow(x,i)).join('')||'<p class="empty">該当するカードがありません</p>'}</section>`+more(data.length)+
-       note('需要順は買取掲載店舗数→最高確定買取価格の順。需要上昇は同一地域・同一方法の直近の以前の取得日の最高確定買取との比較、高騰候補は前回比+50%以上のカードです。最高買取は72時間以内の確定価格のみで、参考価格・未確認価格は集計対象外です。')+'<div class="spFoot">'+historyEntrance()+'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div></div>'
+       note('需要順は買取掲載店舗数→最高確定買取価格の順。需要上昇は同一地域・同一方法の直近の以前の取得日の最高確定買取との比較、高騰候補は前回比+50%以上のカードです。'+bestRule(title)+'で、参考価格・未確認価格は集計対象外です。')+'<div class="spFoot">'+historyEntrance()+'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div></div>'
    }
    if(page===2){
      const refLink=get('region')==='愛知'&&get('method')==='bring'&&!get('shop')?menu(route(2,{region:'未確認',method:'bring',state:'reference',shop:null},true),'本部の店頭参考表を見る（愛知への適用未確認）'):''
-     return filters+singleTabs(singleCtx.tab,singleCtx.counts)+singleFilterDetails()+summary+(singleCtx.autoCapNote?'<div class="note">'+h(singleCtx.autoCapNote)+'</div>':'')+autoFbBanner()+'<section class="slist">'+(data.length?data.slice(0,limit).map((x,i)=>singleCard(x,i)).join(''):singleEmptyGuide(singleCtx.guides))+'</section>'+more(data.length)+'<details class="sMore"><summary>状態・収録弾・レアリティ別の表示</summary><div class="note">買取強化：複数店舗が買取中／前回比上昇／店舗が強化・数量限定高価買取を告知したカード。値上がり：前回（直近の以前の取得日）の最高確定買取より上昇したカード。新着：最新の取得バッチ（'+fmtMDHM(singleCtx.latestT)+'）で取得したカード。</div>'+singleMoreFilters()+'</details>'+note('最高買取は72時間以内の確定価格のみ。参考価格・未確認価格は集計対象外です。前回比は同一地域・同一方法の直近の以前の取得日の最高確定買取との比較です。')+'<div class="spFoot">'+historyEntrance()+refLink+'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div></div>'
+     return filters+singleTabs(singleCtx.tab,singleCtx.counts)+singleFilterDetails()+summary+(singleCtx.autoCapNote?'<div class="note">'+h(singleCtx.autoCapNote)+'</div>':'')+autoFbBanner()+'<section class="slist">'+(data.length?data.slice(0,limit).map((x,i)=>singleCard(x,i)).join(''):singleEmptyGuide(singleCtx.guides))+'</section>'+more(data.length)+'<details class="sMore"><summary>状態・収録弾・レアリティ別の表示</summary><div class="note">買取強化：複数店舗が買取中／前回比上昇／店舗が強化・数量限定高価買取を告知したカード。値上がり：前回（直近の以前の取得日）の最高確定買取より上昇したカード。新着：最新の取得バッチ（'+fmtMDHM(singleCtx.latestT)+'）で取得したカード。</div>'+singleMoreFilters()+'</details>'+note(bestRule(title)+'。参考価格・未確認価格は集計対象外です。前回比は同一地域・同一方法の直近の以前の取得日の最高確定買取との比較です。')+'<div class="spFoot">'+historyEntrance()+refLink+'<div id="syncInfo" role="status">'+h(scopeInfo())+'</div></div>'
    }
    return (page===2?filters+summary:summary+filters)+(page===2?'':chips('sort',{'':([42,44].includes(page)?'発売日順':page===3?'需要順':'検索一致度順'),profit:'利益順',price:get('state')==='reference'?'参考価格順':'最高確定買取価格順',time:'価格更新日時順',...([2,42,44].includes(page)?{up:'上昇順',down:'下落順'}:{}),name:'商品名順'}))+bar(1,heading+'　'+data.length+'件')+card('<section class="'+([2,3,7].includes(page)?'ranking':'')+'">'+(data.slice(0,limit).map((x,i)=>{const rowHtml=item(x.p,x).replace('class="row">','class="row">'+([2,3].includes(page)?'<span class="rank">'+(i+1)+'</span>':''));return page===3?rowHtml+demandBars(x):rowHtml}).join('')||'<p>検索結果なし</p>')+'</section>')+more(data.length)+note('最高買取は72時間以内の確定価格のみ。参考価格・未確認価格は集計対象外です。')+(page===57?'<footer>'+link(route(56,{},true),'‹ 検索TOPに戻る')+link(route(56,{t:''}),'検索条件をクリア','cta')+'</footer>':'')
  }
@@ -2473,7 +2476,7 @@ function bulkStep3(){
     `<div class="bkSumFoot"><span>経費合計 <b>${money(extraTotal)}</b></span><span>買取価格未取得 <b>${noPrice}件</b></span></div>`+
     `<div class="bkCfmHead"><b>確認リスト <span>${items.length}件</span></b><small>内容をご確認の上、一括で登録します</small></div>`+
     rows+
-    `<div class="bkNote"><b>補足</b><ul><li>原価不明は利益確定に含めない</li><li>状態・購入日・購入先は後から個別編集可能</li><li>想定買取額は最高確定買取（72時間以内・愛知店頭／全国郵送）基準</li></ul></div>`+
+    `<div class="bkNote"><b>補足</b><ul><li>原価不明は利益確定に含めない</li><li>状態・購入日・購入先は後から個別編集可能</li><li>想定買取額は最高確定買取（${noTtlT(title)?'取得した最新買取表':'72時間以内'}・愛知店頭／全国郵送）基準</li></ul></div>`+
     `<label class="bkProof">レシート・証憑（任意）<input id="proofFile" type="file" accept="image/jpeg,image/png,image/heic,image/heif,image/webp"></label>`+
     `<small class="bkProofNote">原本はこの端末のブラウザに保存します。画像の内容は手動で確認してください。</small>`+
     proofView(draft.proof)+
@@ -3231,7 +3234,7 @@ function sellC1(){
     `</div>`+
     `<details class="sdDetailOpt"><summary>${sdIco.sliders} 詳細条件（価格条件・表示・並び替えなど）</summary><div class="sdDetailBody">`+
       `<label class="sdOptRow"><span>並び替え</span><select name="sortby" aria-label="並び替え"><option value="net" ${(draft.sortby||'net')==='net'?'selected':''}>最終手取りが高い順</option><option value="gross" ${draft.sortby==='gross'?'selected':''}>買取合計が高い順</option></select></label>`+
-      `<p class="sdNoteLine">価格条件：72時間以内に取得した価格のみ対象。確定価格（受付・条件確認済み）と参考価格（未確認・対象外／減額可能性）を区別して表示します。5倍超の価格差は集計から除外します。</p>`+
+      `<p class="sdNoteLine">価格条件：${noTtlT(title)?'取得した最新買取表の価格（新しい買取表が届くまで有効）':'72時間以内に取得した価格のみ対象'}。確定価格（受付・条件確認済み）と参考価格（未確認・対象外／減額可能性）を区別して表示します。5倍超の価格差は集計から除外します。</p>`+
     `</div></details></section>`+
     `<div class="sdDock sdDock18"><button type="submit" class="sdCta sdCompareCta">${sdIco.search} この条件で比較する <span aria-hidden="true">›</span></button></div>`+
   `</form>`
@@ -3832,8 +3835,8 @@ function msShopListHtml(){
   return msShopListCache
 }
 function msStampBar(ts){
-  const fresh=!!ts&&ts<=Date.now()&&Date.now()-ts<259200000
-  return `<div class="msStampBar"><span class="msStampMain">${sdIco.cal}<small>価格取得</small><b>${ts?sdFmtDay(ts):'未取得'}</b></span><span class="msFresh${fresh?'':' warn'}">${fresh?'鮮度内・72時間以内':(ts?'72時間超・参考':'価格未取得')}</span></div>`
+  const nt=noTtlT(title),fresh=!!ts&&ts<=Date.now()&&(nt||Date.now()-ts<259200000)
+  return `<div class="msStampBar"><span class="msStampMain">${sdIco.cal}<small>価格取得</small><b>${ts?sdFmtDay(ts):'未取得'}</b></span><span class="msFresh${fresh?'':' warn'}">${fresh?(nt?'取得日時点・有効':'鮮度内・72時間以内'):(ts?'72時間超・参考':'価格未取得')}</span></div>`
 }
 function msCapture21(){
   const f=app.querySelector('#msForm21');if(!f)return
@@ -5675,7 +5678,7 @@ function stockReg3(){
   const sub=s.graded?stSubGraded(pick,s.grade):stSub(pick)
   const prod=stProdCard(pick,s,sub,'')
   const row=(k,v)=>`<div class="stCrow"><span>${k}</span><b>${v}</b></div>`
-  const logo=`<div class="stMarketHead"><span class="stMarketNo">04</span><div class="stMarketT"><h2>現在相場・参考利益</h2><small>MARKET / TRIAL</small></div><span class="stMarketRight">72時間以内の確定価格</span></div>`
+  const logo=`<div class="stMarketHead"><span class="stMarketNo">04</span><div class="stMarketT"><h2>現在相場・参考利益</h2><small>MARKET / TRIAL</small></div><span class="stMarketRight">${noTtlT(pick?.t)?'取得日時点の確定価格':'72時間以内の確定価格'}</span></div>`
   const best=invBest(pick),o=best.vb||null,refO=o?null:best.rb
   const totalCost=c.total,unitCost=c.unitCost
   const gainTotal=(o&&totalCost!=null&&qty>0)?o[2]*qty-totalCost:null
@@ -5805,7 +5808,7 @@ const f7UnitLabel=(p,o)=>meta36(o)?.unit||f7UnitWord(p)
 const f7ImgOf=p=>{const own=sdImgOf(p);if(own)return own;if(f7Graded(p)){try{const b=stBaseOf(p);if(b&&!b.amb&&b.img)return b.img}catch{}}return ''}
 const f7ImgHtml=p=>{const img=f7ImgOf(p);return img?`<img loading="lazy" src="${h(img)}" alt="">`:`<span class="art">${h(f7TypeWord(p))}</span>`}
 const f7DeltaHtml=(d,fmt=money)=>{if(d==null)return '';if(d>0)return `<span class="f7Delta up">▲ +${fmt(d)}</span>`;if(d<0)return `<span class="f7Delta down">▼ −${fmt(-d)}</span>`;return `<span class="f7Delta flat">±¥0</span>`}
-const f7TimeText=(o,conf=true)=>`取得 ${fmtMDHM(offerChecked(o))}・${conf?'72時間以内・確定価格':'参考価格（確定価格なし）'}`
+const f7TimeText=(o,conf=true)=>{const nt=noTtlT(meta36(o)?.title);return `取得 ${fmtMDHM(offerChecked(o))}・${conf?(nt?'確定価格（取得日時点）':'72時間以内・確定価格'):'参考価格（確定価格なし）'}`}
 const f7StateOf=x=>x.valid.length?'確定':x.refs.length?'参考':(x.other||[]).some(v=>v.state==='期限切れ')?'期限切れ':'未確認'
 const f7AcceptText=o=>{const r=meta36(o);const a=(r&&(r.acceptance||r.accept))||'';return a==='accepting'||o[4]===1?'受付中':a==='ended'||a==='closed'||o[4]===2?'受付終了':'受付未確認'}
 const f7MethodText=o=>['店頭','郵送','店頭・郵送'][o[1]]||'方法未確認'
@@ -5997,8 +6000,8 @@ function f7Market(n){
   f7HeadState[n]={mid:headMid}
   const list=data.slice(0,limit).map(x=>f7MarketCard(x,n)).join('')
   const note=is44
-    ?'同一カードでも鑑定会社・グレードが異なれば別商品として管理します。最高買取は72時間以内の確定価格のみ、参考価格は分離します。鑑定品画像が未取得の場合は素体画像と明示します。'
-    :'価格表示ルール　最高買取は72時間以内の確定価格のみ。参考価格は分離し、状態未確認は初期表示から除外します。未取得・更新なし・買取停止・取得失敗は区別して表示します。将来価格の予測は行いません。詳細へ遷移する際は、商品種別・商品状態・地域・買取方法を引き継ぎます。'
+    ?'同一カードでも鑑定会社・グレードが異なれば別商品として管理します。'+bestRule(title)+'、参考価格は分離します。鑑定品画像が未取得の場合は素体画像と明示します。'
+    :'価格表示ルール　'+bestRule(title)+'。参考価格は分離し、状態未確認は初期表示から除外します。未取得・更新なし・買取停止・取得失敗は区別して表示します。将来価格の予測は行いません。詳細へ遷移する際は、商品種別・商品状態・地域・買取方法を引き継ぎます。'
   const first=data.find(x=>x.valid.length||x.refs.length)||null
   const cta=first?`<a class="sdCta" href="${h(route(is44?45:43,{id:first.p.id},true))}">詳細を見る ›</a>`:''
   return filters+f7Sec(1,heading,en,h(right))+
@@ -6286,7 +6289,7 @@ function f7StoreTop(){
     f7Sec(1,'店舗比較','SHOP COMPARE',`全${list.length}店舗・愛知優先表示可`)+
     `<div class="f7List">${cards||'<div class="f7Empty">該当店舗なし</div>'}</div>`+more(list.length)+
     cmp+
-    f7Note('商品を指定して検索すると、同一商品・同一状態・同一単位の店舗別買取価格を比較できます。最高買取価格と、送料・手数料を差し引いた最終手取りは区別します。確定価格は72時間以内のみ集計し、受付中・停止・休業・更新なし・取得失敗・未確認を区別します。')+
+    f7Note('商品を指定して検索すると、同一商品・同一状態・同一単位の店舗別買取価格を比較できます。最高買取価格と、送料・手数料を差し引いた最終手取りは区別します。確定価格は'+(title?(noTtlT(title)?'取得した最新買取表の価格を集計し':'72時間以内のみ集計し'):'タイトルにより有効期間が異なります（ポケモン・ワンピースは72時間以内、遊戯王・ユニアリ・ドラゴンボールは取得した最新買取表）を対象に集計し')+'、受付中・停止・休業・更新なし・取得失敗・未確認を区別します。')+
     `<div class="spFoot">${menu(route(46,{sources:1,region:get('region'),method:get('method')}),'店舗・取得経路・巡回履歴 ›')}${historyEntrance()}<div id="syncInfo" role="status">${h(scopeInfo())}</div></div>`+
     (cta?f7Dock(cta):'')
 }
@@ -6473,7 +6476,7 @@ function f7Radar(){
       `<span class="f7MetaBox"><small class="f7Time">${f7TimeText(o,true)}</small></span>`+
       `<span class="f7PriceCol">${f7DeltaHtml(d)}<small class="f7PriceLbl">変動金額／変動率</small><b class="f7Pct ${d>0?'up':d<0?'down':'flat'}">${d>0?'+':''}${pct.toFixed(1)}%</b></span></a>`
   }).join('')
-  const note='当日は前日、7日間は7日前、30日間は30日前の同一商品・同一状態・同一単位・同一地域・同一売却方法の確定価格と比較します。比較元と現在価格の取得日時は詳細で確認できます。比較基準がない場合は「比較不可」、新規取得は値上がりに含めません。買取停止・休業・更新なし・取得失敗・価格未確認は区別し、値下がりとして扱いません。72時間を超えた価格は現在価格の集計対象外とし、履歴として保持します。'
+  const note='当日は前日、7日間は7日前、30日間は30日前の同一商品・同一状態・同一単位・同一地域・同一売却方法の確定価格と比較します。比較元と現在価格の取得日時は詳細で確認できます。比較基準がない場合は「比較不可」、新規取得は値上がりに含めません。買取停止・休業・更新なし・取得失敗・価格未確認は区別し、値下がりとして扱いません。'+(noTtlT(title)?'遊戯王・ユニアリ・ドラゴンボールは新しい買取表が取得されるまで現在価格として扱います。':(title?'72時間を超えた価格は現在価格の集計対象外とし、履歴として保持します。':'72時間を超えた価格は現在価格の集計対象外とし、履歴として保持します（遊戯王・ユニアリ・ドラゴンボールは新しい買取表が届くまで現在価格として扱います）。'))
   const first=shown[0]
   const cta=first?`<a class="sdCta" href="${h(route(49,{id:first.p.id},true))}">詳細を見る ›</a>`:''
   return filters+stats+f7Sec(1,'価格変動一覧','PRICE MOVEMENTS',`${periodLabel}・${orderLabel}・全${shown.length}件`)+
@@ -6519,7 +6522,7 @@ function f7SearchResults(){
     chips('sort',{'':'発売日順',match:'検索一致度順',price:get('state')==='reference'?'参考価格順':'最高確定買取価格順',time:'価格更新日時順',up:'上昇順',down:'下落順',name:'商品名順',profit:'利益順'})+
     chips('state',{'':'価格取得済み優先',all:'未取得も含む',confirmed:'確定価格あり',reference:'参考価格あり',unknown:'未確認・受付終了',expired:'期限切れ',none:'価格未取得'})
   const cards=data.slice(0,limit).map(x=>f7MarketCard(x,57)).join('')
-  const note='最高買取は72時間以内の確定価格のみ、参考価格は分離します。結果なし・読み込み中・取得失敗はそれぞれ専用表示を出します。商品カードをタップすると該当詳細へ直接遷移し、戻る際はキーワード・絞り込み・並び替え・スクロール位置を保持します。検索履歴タップで再検索できます。'
+  const note=bestRule(title)+'、参考価格は分離します。結果なし・読み込み中・取得失敗はそれぞれ専用表示を出します。商品カードをタップすると該当詳細へ直接遷移し、戻る際はキーワード・絞り込み・並び替え・スクロール位置を保持します。検索履歴タップで再検索できます。'
   const empty=`<div class="f7Empty">${query?`「${h(query)}」に一致する商品がありません`:'検索キーワードを入力してください'}<br><a class="f7Inline" href="${h(route(56,{},true))}">共通検索TOPへ戻る ›</a></div>`
   return filters+f7Sec(1,'検索結果','RESULTS',`${data.length}件`)+
     `<div class="f7List">${cards||empty}</div>`+more(data.length)+f7Note(note)+f7Foot()
@@ -7372,6 +7375,7 @@ async function shDeleteSale(){
  }
  // ===== MARKET ALERT (cm=49) : ideal design (IMG_9639) =====
  const ALERT_KEY='cm49-market-alert-v1', ALERT_LEGACY_KEY='cm44-preview-gallery-alert-v1', ALERT_TTL=72*3600000
+ const alertTtl=p=>noTtlT(p?.t)?Infinity:ALERT_TTL, alertObsDay=o=>{const s=meta36(o)?.observed||'';return /^\d{4}-\d{2}-\d{2}$/.test(s)?s.slice(5).replace('-','/'):fmtMDHM(time(o))}
  let alertMovesCache=null, alertCache=null
  addEventListener('cm-shared-prices',()=>{alertMovesCache=null;alertCache=null})
  function alertLoad(){
@@ -7409,7 +7413,7 @@ async function shDeleteSale(){
      if(!x.valid.length)continue
      for(const o of x.valid){
        const t=time(o)
-       if(!Number.isFinite(t)||t>now||now-t>ALERT_TTL)continue
+       if(!Number.isFinite(t)||t>now||now-t>alertTtl(p))continue
        const prev=alertPrev(p,o)
        if(!prev||time(prev)>=t)continue
        const d=o[2]-prev[2]
@@ -7440,7 +7444,7 @@ async function shDeleteSale(){
    const p=byId.get(r.product)
    if(!p||!r.active)return {p,hit:null,price:null}
    let x;try{x=R3Prices.offers(p)}catch{return {p,hit:null,price:null}}
-   const now=Date.now(),v=x.valid.filter(o=>{const t=time(o);return Number.isFinite(t)&&t<=now&&now-t<=ALERT_TTL})
+   const now=Date.now(),v=x.valid.filter(o=>{const t=time(o);return Number.isFinite(t)&&t<=now&&now-t<=alertTtl(p)})
    if(!v.length)return {p,hit:null,price:null}
    const cur=v.slice().sort((a,b)=>b[2]-a[2]||time(b)-time(a))[0]
    let hit=null,score=-Infinity
@@ -7512,7 +7516,7 @@ async function shDeleteSale(){
        `<span class="alNameLine"><b class="alName">${h(p.n)}</b>${rar?`<span class="alRar">${h(rar)}</span>`:''}</span>`+
        (cat?`<small class="alCat">${h(cat)}</small>`:'')+
        `<span class="alShop" title="${h((SHOPS[o[0]]?.[0]||'')+' '+area(o)+' '+(['店頭','郵送','店頭・郵送'][o[1]]||'方法未確認'))}">${shopLabel(o)}</span>`+
-       `<small class="alAt">取得 ${h(fmtMDHM(n.checked))}・72時間以内</small>`+
+       `<small class="alAt">${noTtlT(p.t)?'価格時点 '+h(alertObsDay(o)):'取得 '+h(fmtMDHM(n.checked))+'・72時間以内'}</small>`+
      `</span>`+
      `<span class="alRight"><b class="alPrice">${money(o[2])}</b>${prevHtml}${deltaHtml}</span>`+
    `</a>`
@@ -7523,25 +7527,25 @@ async function shDeleteSale(){
    return chips('afilter',{'':'すべて',unread:'未読 '+c.unread,up:'価格上昇',down:'価格下落',hit:'目標到達'})
  }
  function alertNoticeCard(){
-   return `<div class="alNote"><b><span aria-hidden="true">ⓘ</span> 誤通知防止</b>　通知は確定価格・72時間以内の価格のみ。参考価格・未確認・古い価格では通知しません。前回比は同じ店舗の確定価格とのみ比較し、同じカードは1行にまとめて表示します（他店の変動は「他〇店で変動」）。PRICE RADAR／差益レーダーと連携します。</div>`
+   return `<div class="alNote"><b><span aria-hidden="true">ⓘ</span> 誤通知防止</b>　通知は確定価格のみ（ポケモン・ワンピースは72時間以内、遊戯王・ユニアリ・ドラゴンボールは取得した最新買取表）。参考価格・未確認では通知しません。前回比は同じ店舗の確定価格とのみ比較し、同じカードは1行にまとめて表示します（他店の変動は「他〇店で変動」）。PRICE RADAR／差益レーダーと連携します。</div>`
  }
  function alertFormHTML(data){
    const sel=get('product'),p=sel?byId.get(sel):null
    const newHead=alertSec(2,'アラートを登録','NEW ALERT',`<span class="alDate">目標金額・変動条件</span>`)
    if(p){
      let top=null
-     try{const x=R3Prices.offers(p);const now=Date.now();const v=x.valid.filter(o=>{const t=time(o);return Number.isFinite(t)&&t<=now&&now-t<=ALERT_TTL});top=v.slice().sort((a,b)=>b[2]-a[2]||time(b)-time(a))[0]||null}catch{}
+     try{const x=R3Prices.offers(p);const now=Date.now();const v=x.valid.filter(o=>{const t=time(o);return Number.isFinite(t)&&t<=now&&now-t<=alertTtl(p)});top=v.slice().sort((a,b)=>b[2]-a[2]||time(b)-time(a))[0]||null}catch{}
      const rar=p.r&&p.r!=='未確認'?p.r:''
      const cat=[p.c,setOf(p)].filter(Boolean).join(' ／ ')
      const draftKind=get('kind')||'above',draftTarget=get('target')||''
      const kinds=[['above','目標到達（この価格以上になったら）'],['below','目標到達（この価格以下になったら）'],['rise','価格上昇（前回より指定額以上アップ）'],['fall','価格下落（前回より指定額以上ダウン）']]
      return newHead+
-       `<div class="alFormCard"><a class="alPick" href="${h(alertDest(p))}"><span class="alImg">${alertImgHTML(p)}</span><span class="alInfo"><span class="alNameLine"><b class="alName">${h(p.n)}</b>${rar?`<span class="alRar">${h(rar)}</span>`:''}</span>${cat?`<small class="alCat">${h(cat)}</small>`:''}<small class="alRuleNow">${top?'現在の最高確定価格 '+money(top[2])+' ／ '+h(SHOPS[top[0]]?.[0]||'店舗不明')+'・'+h(area(top)):'72時間以内の確定価格なし'}</small></span></a>`+
+       `<div class="alFormCard"><a class="alPick" href="${h(alertDest(p))}"><span class="alImg">${alertImgHTML(p)}</span><span class="alInfo"><span class="alNameLine"><b class="alName">${h(p.n)}</b>${rar?`<span class="alRar">${h(rar)}</span>`:''}</span>${cat?`<small class="alCat">${h(cat)}</small>`:''}<small class="alRuleNow">${top?'現在の最高確定価格 '+money(top[2])+' ／ '+h(SHOPS[top[0]]?.[0]||'店舗不明')+'・'+h(area(top)):(noTtlT(p.t)?'確定価格なし':'72時間以内の確定価格なし')}</small></span></a>`+
        `<form id="alertForm" class="alForm">`+
          `<input type="hidden" name="product" value="${h(p.id)}">`+
          `<label>通知条件<select name="kind" required>${kinds.map(([v,l])=>`<option value="${v}" ${draftKind===v?'selected':''}>${h(l)}</option>`).join('')}</select></label>`+
          `<label>目標金額／変動額（円）<input name="target" type="number" min="1" step="1" inputmode="numeric" required placeholder="例：10000" value="${h(draftTarget)}"></label>`+
-         `<small class="alHint">確定価格・72時間以内の価格だけを判定します。通知はこの画面を開いたときと価格更新時に判定します。</small>`+
+         `<small class="alHint">確定価格・${noTtlT(p.t)?'取得した最新買取表の価格':'72時間以内の価格'}だけを判定します。通知はこの画面を開いたときと価格更新時に判定します。</small>`+
          `<button type="submit" class="alSubmit">この条件で登録</button>`+
        `</form>`+
        `<div class="alFormFoot">${link(route(49,{tab:'registered',product:null,alertq:null},true),'別の商品を選ぶ')}</div></div>`
@@ -7580,7 +7584,7 @@ async function shDeleteSale(){
      if(!r.active)status='<span class="alStat off">停止中</span>OFFのため通知しません'
      else if(hit)status='<span class="alStat hit">到達</span>'+money(hit.o[2])+'<small> ／ '+h(SHOPS[hit.o[0]]?.[0]||'店舗不明')+'・'+h(area(hit.o))+'</small>'
      else if(cur)status='<span class="alStat wait">待機中</span>現在 '+money(cur[2])+'<small> ／ '+h(SHOPS[cur[0]]?.[0]||'店舗不明')+'・'+h(area(cur))+'</small>'
-     else status='<span class="alStat wait">待機中</span>72時間以内の確定価格なし'
+     else status='<span class="alStat wait">待機中</span>'+(noTtlT(p.t)?'確定価格なし':'72時間以内の確定価格なし')
      return `<div class="alRule${r.active?'':' is-off'}">`+
        `<a class="alRuleMain" href="${h(alertDest(p))}">`+
          `<span class="alImg">${alertImgHTML(p)}</span>`+
@@ -7649,7 +7653,7 @@ async function shDeleteSale(){
    changes.sort((a,b)=>get('order')==='time'?time(b.o)-time(a.o):get('order')==='rate'?Math.abs(b.pct)-Math.abs(a.pct):Math.abs(b.d)-Math.abs(a.d))
    const controls=chips('days',{'':'当日',7:'7日間',30:'30日間'})+chips('priceRange',{'':'全価格帯',low:'〜¥5,000',mid:'¥5,000〜2万',high:'¥2万〜'})+chips('direction',{'':'すべて','1':'値上がり','-1':'値下がり','0':'変動なし'})+chips('order',{'':'変動金額順',rate:'変動率順',time:'更新順'})
    if(n===49&&pick)return bar(1,'商品情報')+card(item(pick,offers(pick),true))+bar(2,'価格推移')+chart(pick,offers(pick).valid[0])+bar(3,'店舗別価格変更')+priceChanges(pick,period)+menu(route(6,{id:pick.id},true),'差益レーダー')+menu(route(4,{id:pick.id},true),'需要レーダー')+menu('market-alert.html?product='+encodeURIComponent(pick.id),'MARKET ALERTに登録')
-   return fields()+controls+card(report('▲ '+counts[0]+'件　▼ '+counts[1]+'件','± '+counts[2]+'件'))+bar(1,'価格変動一覧')+card(changes.slice(0,limit).map(({p,o,previous,d,pct})=>menu(route(49,{id:p.id},true),`<div class="grow">${h(p.n)}<small>${shopLabel(o)}<br>${h(meta36(previous)?.observed||previous[5])} ${money(previous[2])} → ${h(atLabel(o))} ${money(o[2])}</small></div><b>${profit(d)}<small>${pct.toFixed(1)}%</small></b>`)).join(''))+more(changes.length)+note('現在は72時間以内の確定価格。指定日の同一店舗・同条件の確定履歴がない場合は比較不可。')
+   return fields()+controls+card(report('▲ '+counts[0]+'件　▼ '+counts[1]+'件','± '+counts[2]+'件'))+bar(1,'価格変動一覧')+card(changes.slice(0,limit).map(({p,o,previous,d,pct})=>menu(route(49,{id:p.id},true),`<div class="grow">${h(p.n)}<small>${shopLabel(o)}<br>${h(meta36(previous)?.observed||previous[5])} ${money(previous[2])} → ${h(atLabel(o))} ${money(o[2])}</small></div><b>${profit(d)}<small>${pct.toFixed(1)}%</small></b>`)).join(''))+more(changes.length)+note('現在は'+(noTtlT(title)?'取得した最新買取表の確定価格':'72時間以内の確定価格')+'。指定日の同一店舗・同条件の確定履歴がない場合は比較不可。')
  }
 
  function distribute(lines,fee){

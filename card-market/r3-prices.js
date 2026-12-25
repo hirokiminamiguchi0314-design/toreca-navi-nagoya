@@ -1,6 +1,8 @@
 'use strict'
 window.R3Prices=(()=>{
  const records=new WeakMap(),held=[],ttl=259200000
+ // 遊戯王・ユニアリ・ドラゴンボールは開封頻度が低く「相場の目安」として見るため、72時間では失効させず新しい買取表が取得・上書きされるまで有効にする
+ const noExpiryTitles=['yu_gi_oh','union_arena','dragon_ball'],ttlFor=t=>noExpiryTitles.includes(t)?Infinity:ttl
  const jan={"4521329462448": "product_4b00eca06337d065e8ac", "4521329462233": "product_b05079f0c583ae88ec81", "4521329431932": "product_2a54c7f20649624568b8", "4521329346038": "product_2c33f2afc91d09a4b033", "4521329361239": "product_4d36cbdb592d87334310", "4521329346182": "product_ac7e72621ef782a45959"}
  const norm=x=>String(x||'').normalize('NFKC').replace(/\s+/g,' ').trim().toLowerCase()
  const condAlias={'未開封':'未明記','シュリンク付':'シュリンク有','シュリンクあり':'シュリンク有','シュリンクなし':'シュリンク無','シュリンク無し':'シュリンク無'};
@@ -38,10 +40,10 @@ window.R3Prices=(()=>{
      p.o.push(o)
    }
  }
- function reference(o,r,now){
+ function reference(o,r,now,lim=ttlFor(r?.title)){
    if(!r)return false
    const at=r.stamp||parseObserved(r.observed),checked=r.checked||Date.parse(r.checkedAt)
-   if(!(at<=now&&now-at<ttl&&checked<=now&&now-checked<ttl)||r.conflict||r.issue||r.superseded||r.expiry&&r.expiry<=now)return false
+   if(!(at<=now&&now-at<lim&&checked<=now&&now-checked<lim)||r.conflict||r.issue||r.superseded||r.expiry&&r.expiry<=now)return false
    if(['ended','paused','excluded','closed'].includes(r.acceptance||r.accept)||buybackAcceptance.state(r,now)!=='unknown')return false
    return r.homura===true&&r.accept==='accepting'&&r.url||r.state==='reference'&&o[3]===1&&!!r.url
  }
@@ -68,7 +70,7 @@ window.R3Prices=(()=>{
  const local=o=>!!o&&region(o)==='愛知'&&[0,2].includes(o[1])
  const order=(a,b)=>Number(local(b))-Number(local(a))||b[2]-a[2]||stamp(b)-stamp(a)
  function classify(p,o,now=Date.now()){
-   const r=meta(o),s=DATA.shops[o[0]],t=stamp(o)
+   const r=meta(o),s=DATA.shops[o[0]],t=stamp(o),lim=ttlFor(p?.t)
    if(!s||!Number.isSafeInteger(o[2])||o[2]<=0||!Number.isFinite(t)||t>now||r?.product&&r.product!==p.id)return '未確認'
    const gate=r&&buybackAcceptance.state(r,now)
    if(['failed','error'].includes(r?.state))return '取得失敗'
@@ -76,15 +78,15 @@ window.R3Prices=(()=>{
    if(r?.expiry&&now>=r.expiry)return '期限切れ'
    if(o[4]===2||gate==='ended'||['ended','closed','paused','excluded'].includes(r?.acceptance||r?.accept)||r?.expiry&&now>=r.expiry)return '受付終了'
    if(gate==='scheduled')return '受付前'
-   if(now-t>=ttl||r?.superseded)return '期限切れ'
+   if(now-t>=lim||r?.superseded)return '期限切れ'
    if(r?.conflict||r?.issue||r?.masterStatus==='pending')return '未確認'
-   if(r?.homura||r?.state==='reference')return reference(o,r,now)?'参考価格':'未確認'
+   if(r?.homura||r?.state==='reference')return reference(o,r,now,lim)?'参考価格':'未確認'
    if(r&&r.state!=='confirmed')return '未確認'
    if(!r&&o[3]===1&&o[8])return '参考価格'
    if(![0,1,2].includes(o[1])||!DATA.urls[o[7]])return '未確認'
    if(r){
      const accept=r.acceptance||r.accept,checked=r.checked||Date.parse(r.checkedAt)
-     if(accept!=='accepting'||!r.condition||/未確認|未記載|未明記|不明/.test(r.condition)||!r.url||!(checked<=now&&now-checked<ttl))return '未確認'
+     if(accept!=='accepting'||!r.condition||/未確認|未記載|未明記|不明/.test(r.condition)||!r.url||!(checked<=now&&now-checked<lim))return '未確認'
      const info=channels.inspect({...r,accept,stamp:t},s[0],r.region||s[2])
      if(info.blocked||info.flags.length)return '未確認'
    }else return '未確認'
@@ -97,7 +99,7 @@ window.R3Prices=(()=>{
    }
    if(r.homura||r.state!=='confirmed'||(r.product||r.p)!==p.id||!r.url||!r.condition||/未確認|不明|未記載|未明記/.test(r.condition))return false
    if(r.issue||r.conflict||r.masterStatus==='pending'||!Number.isSafeInteger(o[2])||o[2]<=0||![0,1,2].includes(o[1]))return false
-   return (r.acceptance||r.accept)==='accepting'&&t<=checked&&checked<=Date.now()&&checked-t<ttl&&(!r.expiry||checked<r.expiry)
+   return (r.acceptance||r.accept)==='accepting'&&t<=checked&&checked<=Date.now()&&checked-t<ttlFor(p?.t)&&(!r.expiry||checked<r.expiry)
  }
  // Hide AMTAF Nagoya Osu stale prices on Mon/Tue and on Wed until a Wed update arrives.
  function hiddenByHoliday(shopName,day,now){
@@ -215,5 +217,5 @@ window.R3Prices=(()=>{
  window.addEventListener('cm-shared-prices',()=>{replace(DATA,priceIntake.snapshot());notify()})
  window.addEventListener('cm-price-failed',()=>{syncState.phase='取得失敗';notify()})
  window.addEventListener('cm-price-same',()=>{syncState.phase='更新なし';syncState.received=Date.now();notify()})
- return {historic,records,held,attach,reference,latest,meta,stamp,region,local,classify,offers,info,syncState,replace}
+ return {historic,records,held,attach,reference,latest,meta,stamp,region,local,classify,offers,info,syncState,replace,ttlFor,noExpiryTitles}
 })()

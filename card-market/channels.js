@@ -1,5 +1,5 @@
 window.channels=(()=>{
- const age=259200000,local=/愛知|名古屋|大須|豊橋|岡崎|豊田|一宮|金山|天白|万松寺|上前津/;
+ const age=259200000,noExpiry=['yu_gi_oh','union_arena','dragon_ball'],ageFor=t=>noExpiry.includes(t)?Infinity:age,local=/愛知|名古屋|大須|豊橋|岡崎|豊田|一宮|金山|天白|万松寺|上前津/;
  function area(name='',region=''){
   if(/全国.拠点/.test(region))return '';
   let t=name+' '+region;
@@ -12,7 +12,7 @@ window.channels=(()=>{
   const now=Date.now(),date=new Date(now+32400000).toISOString().slice(0,10),day=new Date(date).getUTCDay();
   const flags=[],c=r.condition||'';
   if(!r.stamp||r.stamp>now)flags.push('時刻未確認');
-  else if(now-r.stamp>=age)flags.push('鮮度切れ');
+  else if(now-r.stamp>=ageFor(r.title))flags.push('鮮度切れ');
   if(r.expiry&&now>=r.expiry||/当日(のみ|限り)|本日のみ|本日限り/.test(c)&&r.stamp&&date>new Date(r.stamp+32400000).toISOString().slice(0,10))flags.push('期限切れ');
   if(r.closed||r.accept==='ended'||r.state==='ended'||r.accept===2)flags.push('受付終了');
   if(/EXPO/i.test(name)&&/停止/.test(window.priceIntake?.snapshot().patrol?.['kaitori-expo']?.reason||''))flags.push('公式受付停止');
