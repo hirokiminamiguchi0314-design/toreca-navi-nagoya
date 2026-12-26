@@ -1334,6 +1334,94 @@ def main():
     tl_db_good, tl_db_bad = cs.finalize_rows(m, tl_db_rows)
     check("TL DB 行 validate_row 全通過", len(tl_db_good) == 4 and not tl_db_bad, str(tl_db_bad[:2]))
 
+    # 35) 誤マッチ根本修正ガード（2026-12-26）: a 本文に名前なし / b 仕様タグ矛盾 / c 型番なし名前だけの異常倍率
+    mg = build_master()
+    mg.feed_counts.update({
+        "op:card:OP18-084_p1": 4, "op:card:OP18-084": 1, "op:card:OP18-084_p2": 1, "product_93240f03d67a1cd01742": 1,
+        "product_9e1e8f7cb52c500c9825": 1, "product_1dee1c4e37c5b38ad9d3": 1, "product_1b90bd5444b73a9c218a": 3,
+        "product_0c191b3c81573d2b2cd0": 2, "op:card:ST30-012": 3, "op:card:OP09-051": 2,
+        "product_53bf28690891373eeb51": 1,
+    })
+    mg.set_market_refs([
+        {"product": "product_53bf28690891373eeb51", "state": "confirmed", "price": 16000},
+        {"product": "product_53bf28690891373eeb51", "state": "confirmed", "price": 20000},
+    ], [])
+    # a) 名前が本文に無い
+    check("guard-a ボア・ハンコック 表記ゆれは本文に含む",
+          jx.name_in_source("ボア・ハンコック", "ボアハンコック(SP/SR)(OP01-078) ¥52,000"))
+    check("guard-a 括弧・記号を除いて名前一致(MレックウザEX)",
+          jx.name_in_source("MレックウザEX", "「MレックウザEX(086/078)」380,000円"))
+    check("guard-a BOX見出し部分一致(30th スペシャルデッキセットMEGA …)",
+          jx.name_in_source("30th スペシャルデッキセットMEGA メガオーダイル・メガカイリュー・メガゲンガー",
+                            "30th スペシャルデッキセットMEGA ¥3,800"))
+    check("guard-a 名前なし本文は不採用", not jx.name_in_source("軍子宮", "❤❤❤20,0000円❤❤❤"))
+    check("guard-a guard理由 name_not_in_source",
+          jx.row_guard_reasons({"id": "op:card:OP18-084", "n": "軍子宮", "r": "SR", "cond": "通常版", "c": "OP18-084"},
+                               9400, "❤❤❤20,0000円❤❤❤", True, mg) == ["name_not_in_source"])
+    # b) 仕様タグ矛盾（既知の誤マッチ7件の再現）
+    for label, text, why in [
+        ("騎士団パラレル→通常SR-P", "✨軍子宮(騎士団パラレル)¥180000✨", "spec_tag_騎士団"),
+        ("SP→通常パラレル", "軍子宮(SP/★SR)(OP18-084) ¥9,400", "spec_tag_SP"),
+        ("バシャーモVMAX SA→085/070", "🔥バシャーモVmax sa ¥85000買取-🔥", "spec_tag_SA"),
+        ("グレイシアVMAX SA→090/069", "🔥グレイシアVmax sa ¥85000買取-🔥", "spec_tag_SA"),
+        ("ミュウ G/RGB→AR", "⚡ミュウ(G/RGB)➡ ¥250,000", "spec_tag_RGB"),
+        ("メガリザードンYex MUR仕様→ホイル", "メガリザードンYex MUR仕様 ¥200,000", "spec_tag_MUR"),
+        ("プロモカード見出し→通常版", "✨プロモカード✨\n\nモンキー･D･ルフィ(ST30-012) ￥85,000", "post_tag_プロモ"),
+        ("スーパーパラレル見出し→通常R", "🚩ワンピースカード スーパーパラレル 買取情報🚩\n🤡バギー(OP09-051)85,000円🤡",
+         "post_tag_スーパーパラレル"),
+    ]:
+        gr, gsk = run_text(mg, text)
+        check(f"guard-b {label} を弾く", len(gr) == 0 and any(s.get("why") == why for s in gsk),
+              str([(r["name"], r["price"]) for r in gr]) + " / " + str([(s.get("name"), s.get("why")) for s in gsk]))
+    check("guard-b 本物のSA表記(SR=SA)は通す",
+          "spec_tag_SA" not in jx.spec_tag_conflicts(
+              {"id": "product_blacky", "n": "ブラッキーV", "r": "SR", "cond": "", "c": "085/069", "y": "single"},
+              "ブラッキーV(085/069 SR)[SA] ¥45,000", mg))
+    check("guard-b コミパラ・和柄タグ",
+          "spec_tag_コミパラ" in jx.spec_tag_conflicts(
+              {"id": "c1", "n": "バギー", "r": "R", "cond": "通常版", "c": "OP09-051", "y": "single"},
+              "コミパラ バギー(OP09-051)85,000円", mg)
+          and "spec_tag_和柄" in jx.spec_tag_conflicts(
+              {"id": "op:card:OP01-078_p2", "n": "ボア・ハンコック", "r": "SPカード", "cond": "SP", "c": "OP01-078", "y": "single"},
+              "和柄SP ボア・ハンコック(SP/SR)(OP01-078) ¥52,000", mg))
+    check("guard-b プリズマティック見出し(PSEは通す/シークレットは弾く)",
+          "post_tag_プリズマティック" in jx.spec_tag_conflicts(
+              {"id": "x1", "n": "召喚獣マギストス・ヘルヴィム", "r": "シークレット", "cond": "", "c": "CH03-JPP02", "y": "single"},
+              "召喚獣マギストス・ヘルヴィム 10,000円", mg, {"PRISMATIC"})
+          and "post_tag_プリズマティック" not in jx.spec_tag_conflicts(
+              {"id": "x2", "n": "召喚獣マギストス・ヘルヴィム", "r": "PSE", "cond": "", "c": "CH03-JPP02", "y": "single"},
+              "召喚獣マギストス・ヘルヴィム 10,000円", mg, {"PRISMATIC"}))
+    check("guard-b 20thシークレット見出し",
+          "20TH_SECRET" in jx.post_spec_tags("🔴20thシークレットレア🔴買取大募集中‼️")
+          and "post_tag_20thシークレット" in jx.spec_tag_conflicts(
+              {"id": "y1", "n": "真紅眼の黒竜", "r": "UL", "cond": "", "c": "QCCP-JP108", "y": "single"},
+              "真紅眼の黒竜 15,000円", mg, {"20TH_SECRET"}))
+    # c) 型番なし名前だけマッチの異常倍率（リーリエのピッピex ❤❤❤20,0000円❤❤❤）
+    gr_c, gsk_c = run_text(mg, "🎎リーリエのピッピex　SAR\n❤❤❤20,0000円❤❤❤")
+    check("guard-c ピッピ 200,000は異常倍率で自動確定しない",
+          len(gr_c) == 0 and any(str(s.get("why", "")).startswith("abnormal_ratio_name_only") for s in gsk_c),
+          str([(r["name"], r["price"]) for r in gr_c]) + " / " + str([(s.get("name"), s.get("why")) for s in gsk_c]))
+    gr_c2, _ = run_text(mg, "🎎リーリエのピッピex　SAR\n❤❤❤20,000円❤❤❤")
+    check("guard-c 相場内(20,000)は通す", any(r["price"] == 20000 and r["name"] == "リーリエのピッピex" for r in gr_c2),
+          str([(r["name"], r["price"]) for r in gr_c2]))
+    check("guard-c 型番ありなら倍率ガードは適用しない",
+          not any("abnormal_ratio" in x for x in jx.row_guard_reasons(
+              {"id": "product_53bf28690891373eeb51", "n": "リーリエのピッピex", "r": "SAR", "cond": "通常", "c": "SV9 126/100", "y": "single"},
+              200000, "リーリエのピッピex(126/100 SAR) 200,000円", True, mg)))
+    # PSA10 投稿の判定（素体リスト・ハッシュタグ・大歓迎は対象外）
+    check("guard PSA 素体リストはPSA10投稿とみなさない",
+          not jx.detect_psa10_context("＼✨掲載価格はすべて素体（未鑑定）の価格です✨／\nその他の高額シングル・PSA10も大歓迎💪"))
+    check("guard PSA #PSA10ハッシュタグのみは対象外", not jx.detect_psa10_context("#PSA10 #ポケカ\nBOX買取表"))
+    check("guard PSA PSA10強化買取/減額なし買取はPSA10投稿",
+          jx.detect_psa10_context("🔥KoDuckYa大須店 PSA10強化買取🔥") and jx.detect_psa10_context("PSA10の買取表を更新いたしました✨"))
+    check("guard PSA PSA10投稿に素体商品が混ざれば弾く",
+          "psa10_tag_mismatch" in jx.row_guard_reasons(
+              {"id": "product_x", "n": "レックウザVMAX", "r": "HR SA", "cond": "通常", "c": "083/067", "y": "single"},
+              900000, "レックウザVMAX(SA) 083/067 ¥900,000", True, mg, None, True)
+          and "psa10_tag_mismatch" not in jx.row_guard_reasons(
+              {"id": "product_psa", "n": "レックウザVMAX", "r": "HR", "cond": "PSA10", "c": "083/067", "y": "psa", "g": "10"},
+              900000, "レックウザVMAX(SA) 083/067 ¥900,000", True, mg, None, True))
+
     bad_db = [m.validate_row(r) for r in cr_good + fh_good + cl_good + ot_good + pb_db_good + tl_db_good
               if not m.validate_row(r)[0]]
     check("DBFW 新ソース行も validate_row 全行通過", not bad_db, str(bad_db[:3]))

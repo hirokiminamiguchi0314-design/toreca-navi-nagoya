@@ -91,6 +91,190 @@ def guarded_post_reason(text):
     return ""
 
 
+# ---- 誤マッチ根本修正ガード（2026-12-26 追加） -----------------------------
+# a) 本文（srcName）にカード名そのものが無い行を弾く
+# b) SA / SP / 騎士団 / G/RGB / MUR / コミパラ / 和柄 / プロモ 等の仕様タグ矛盾を弾く
+# c) 型番なしの名前だけマッチで既存相場から異常倍率（2.5倍超かつ差額3,000円以上）に
+#    跳ね上がる場合は自動確定させず除外する
+ABNORMAL_RATIO = 2.5
+ABNORMAL_MIN_DIFF = 3000
+
+_SA_TAG_RE = re.compile(r"\[SA\]|（SA）|\(SA\)|(?<![A-Za-z])SA(?![A-Za-z])|SA仕様|(?<![A-Za-z])sa(?![A-Za-z])")
+_SP_TAG_RE = re.compile(r"(?<![A-Za-z])SP(?![A-Za-z])|SPカード")
+_KNIGHT_TAG_RE = re.compile(r"騎士団")
+_RGB_TAG_RE = re.compile(r"G\s*/\s*RGB|RGB")
+_MUR_TAG_RE = re.compile(r"(?<![A-Za-z])MUR(?![A-Za-z])")
+_KOMIPARA_TAG_RE = re.compile(r"コミパラ|コミックパラレル")
+_WAGARA_TAG_RE = re.compile(r"和柄")
+_PROMO_TAG_RE = re.compile(r"プロモ|(?<![A-Za-z])PROMO(?![A-Za-z])")
+_PARA_TAG_RE = re.compile(r"パラレル")
+
+# 投稿見出し（短い行）から判定する仕様タグ
+_POST_TAG_RULES = (
+    ("SUPER_PARA", re.compile(r"スーパーパラレル")),
+    ("LEADER_PARA", re.compile(r"リーダーパラレル")),
+    ("PRISMATIC", re.compile(r"プリズマティック")),
+    ("20TH_SECRET", re.compile(r"20th\s*シークレット|20thSE", re.I)),
+    ("KOMIPARA", re.compile(r"コミパラ|コミックパラレル")),
+    ("WAGARA", re.compile(r"和柄")),
+    ("PROMO", re.compile(r"^[\s✨🔥⭐️]*プロモ(カード)?[\s✨🔥⭐️]*$")),
+)
+
+
+def _guard_norm(text):
+    """記号・空白を落として比較する（ボア・ハンコック / Mr.1(ダズ・ボーネス) 等のゆれ吸収）。"""
+    t = unicodedata.normalize("NFKC", str(text or "")).lower()
+    return re.sub(r"[^0-9a-zぁ-んァ-ヶ一-龠ー]", "", t)
+
+
+def name_in_source(product_name, source_text):
+    """a) 商品名（または見出し部分）が本文に含まれるか。"""
+    pn = _guard_norm(product_name)
+    src = _guard_norm(source_text)
+    if not pn or not src:
+        return False
+    if pn in src:
+        return True
+    raw = unicodedata.normalize("NFKC", str(product_name or ""))
+    toks = [t for t in re.split(r"[\s　]+", raw) if t]
+    # 「30th スペシャルデッキセットMEGA メガオーダイル…」のような付記付きBOX名は先頭部分でも可
+    for n in range(min(3, len(toks)), 0, -1):
+        head = _guard_norm(" ".join(toks[:n]))
+        if len(head) >= 4 and head in src:
+            return True
+        tail = _guard_norm(" ".join(toks[-n:]))
+        if len(tail) >= 4 and tail in src:
+            return True
+    # 括弧内を除いた形
+    np = re.sub(r"[（(【\[].*?[）)】\]]", "", raw)
+    nn = _guard_norm(np)
+    if len(nn) >= 4 and nn in src:
+        return True
+    return False
+
+
+def _product_blob(p):
+    texts = [p.get("n") or "", p.get("cond") or "", p.get("r") or "", p.get("variant") or ""]
+    return unicodedata.normalize("NFKC", " ".join(str(x) for x in texts)).upper()
+
+
+def _has_sibling_sa_product(product, master):
+    """同じカード名で、型番付きかつレアリティに SA を含む別商品がマスターにあるか。"""
+    if not master or not product:
+        return False
+    nm = cs.sq(product.get("n") or "")
+    for q in getattr(master, "products", []) or getattr(master, "market_products", []) or []:
+        if q.get("id") == product.get("id") or q.get("y") != "single":
+            continue
+        if not str(q.get("c") or "").strip():
+            continue
+        if cs.sq(q.get("n") or "") == nm and "SA" in _product_blob(q):
+            return True
+    return False
+
+
+def post_spec_tags(text):
+    """投稿の短い見出し行から仕様タグ（プロモ / スーパーパラレル / リーダーパラレル 等）を拾う。"""
+    tags = set()
+    for raw in unicodedata.normalize("NFKC", str(text or "")).splitlines():
+        ln = raw.strip()
+        if not ln or len(ln) > 30 or extract_price(ln):
+            continue
+        for tag, rx in _POST_TAG_RULES:
+            if rx.search(ln):
+                tags.add(tag)
+    return tags
+
+
+def detect_psa10_context(text):
+    """投稿が PSA10 の買取表か（素体リストや #PSA10 ハッシュタグ、「PSA10も大歓迎」は除く）。"""
+    t = unicodedata.normalize("NFKC", str(text or ""))
+    if "素体" in t:
+        return False
+    if re.search(r"PSA\s*10[^\n]{0,20}(買取表を更新|強化買取|減額なし|減額無し)", t):
+        return True
+    for raw in t.splitlines():
+        ln = raw.strip()
+        if not ln or ln.startswith("#") or re.search(r"歓迎", ln):
+            continue
+        if re.search(r"PSA\s*10", ln, re.I):
+            return True
+    return False
+
+
+def spec_tag_conflicts(product, context, master=None, post_tags=None):
+    """b) 文脈の仕様タグと候補商品が矛盾していれば理由リストを返す。"""
+    reasons = []
+    ctx = unicodedata.normalize("NFKC", str(context or ""))
+    blob = _product_blob(product)
+    code = str(product.get("c") or "")
+    if _SA_TAG_RE.search(ctx) and "SA" not in blob:
+        if not str(product.get("r") or "").strip() or _has_sibling_sa_product(product, master):
+            reasons.append("spec_tag_SA")
+    if _SP_TAG_RE.search(ctx) and "SP" not in blob:
+        reasons.append("spec_tag_SP")
+    if _KNIGHT_TAG_RE.search(ctx) and "騎士団" not in blob:
+        reasons.append("spec_tag_騎士団")
+    if _RGB_TAG_RE.search(ctx) and "RGB" not in blob:
+        reasons.append("spec_tag_RGB")
+    if _MUR_TAG_RE.search(ctx) and "MUR" not in blob:
+        reasons.append("spec_tag_MUR")
+    if _KOMIPARA_TAG_RE.search(ctx) and "コミパラ" not in blob:
+        reasons.append("spec_tag_コミパラ")
+    if _WAGARA_TAG_RE.search(ctx) and "和柄" not in blob:
+        reasons.append("spec_tag_和柄")
+    if _PROMO_TAG_RE.search(ctx) and not ("プロモ" in blob or "PROMO" in blob
+                                         or re.search(r"(?:S|M|SM)-P$|^PRB|/PRB", code, re.I)):
+        reasons.append("spec_tag_プロモ")
+    if _PARA_TAG_RE.search(ctx) and "パラレル" not in blob and not re.match(r"^p\d+$", str(product.get("variant") or "")):
+        reasons.append("spec_tag_パラレル")
+    for tag in (post_tags or ()):
+        if tag == "SUPER_PARA" and "スーパーパラレル" not in blob and "SP" not in blob:
+            reasons.append("post_tag_スーパーパラレル")
+        elif tag == "LEADER_PARA" and "リーダーパラレル" not in blob and "パラレル" not in blob:
+            reasons.append("post_tag_リーダーパラレル")
+        elif tag == "PRISMATIC" and not ("プリズマ" in blob or "PSE" in blob):
+            reasons.append("post_tag_プリズマティック")
+        elif tag == "20TH_SECRET" and not ("20TH" in blob):
+            reasons.append("post_tag_20thシークレット")
+        elif tag == "KOMIPARA" and "コミパラ" not in blob:
+            reasons.append("post_tag_コミパラ")
+        elif tag == "WAGARA" and "和柄" not in blob:
+            reasons.append("post_tag_和柄")
+        elif tag == "PROMO" and not ("プロモ" in blob or "PROMO" in blob
+                                    or re.search(r"(?:S|M|SM)-P$|^PRB|/PRB", code, re.I)):
+            reasons.append("post_tag_プロモ")
+    return reasons
+
+
+def abnormal_price_reason(master, product, price):
+    """c) 型番なしの名前だけマッチで既存相場から異常倍率なら理由を返す。"""
+    if not master or not hasattr(master, "market_reference"):
+        return ""
+    code = cs.split_code(product.get("c") or "")[0]
+    ref = master.market_reference(product.get("id"), product.get("n") or "", code)
+    if not ref or ref <= 0:
+        return ""
+    if price > ref * ABNORMAL_RATIO and price - ref >= ABNORMAL_MIN_DIFF:
+        return f"abnormal_ratio_name_only:{price}>{ref}x{ABNORMAL_RATIO:g}"
+    return ""
+
+
+def row_guard_reasons(product, price, src_name, code_present, master, post_tags=None, psa_post=False):
+    """a/b（＋PSA10投稿・異常倍率）ガード。理由が空なら採用可。"""
+    reasons = []
+    if not name_in_source(product.get("n") or "", src_name):
+        reasons.append("name_not_in_source")
+    reasons += spec_tag_conflicts(product, src_name, master, post_tags)
+    if psa_post and product.get("y") not in ("psa", "ars"):
+        reasons.append("psa10_tag_mismatch")
+    if not code_present:
+        r = abnormal_price_reason(master, product, int(price))
+        if r:
+            reasons.append(r)
+    return reasons
+
+
 # BOXのシュリンク有/無ペア（5900/5200 等、4桁以上）だけを対象にする（カード番号 347/190 等は除外）
 _RATIO_PAIR_RE = re.compile(r"[1-9]\d{3,5}\s*/\s*[1-9]\d{3,5}")
 
@@ -838,16 +1022,28 @@ def process_posts(posts, target, master, now, ocr_results, official_source, kind
         checked = now.isoformat(timespec="seconds")
         jst_str = dt.strftime("%Y-%m-%d %H:%M")
         text = preprocess(post.get("text") or "")
+        post_tags = post_spec_tags(text)
+        psa_post = detect_psa10_context(text)
 
-        def emit(matches, excerpt_src):
+        def guard_reasons(p, price, src_name, code_present):
+            return row_guard_reasons(p, price, src_name, code_present, master, post_tags, psa_post)
+
+        def emit(matches, excerpt_src, src_name_text=None, code_present=True):
+            src_name = (src_name_text if src_name_text is not None else " ".join(
+                (excerpt_src or "").replace("本文表記:", "").replace("画像OCR表記:", "").split()))[:120]
             for p, price, conds, excerpt in matches:
+                reasons = guard_reasons(p, price, src_name, code_present)
+                if reasons:
+                    skipped.append({"name": p.get("n"), "price": price, "why": reasons[0],
+                                    "excerpt": src_name[:120], "reasons": reasons})
+                    continue
                 built = None
                 for cond in conds:
                     terms = (f"{shop}のX投稿（{jst_str} JST）{kind_label}の記載価格。状態・在庫状況により変動あり。 "
                              + (excerpt_src or "").strip())
                     row = master.make_row(p["id"], shop=shop, region=region, method=method, price=int(price),
                                           condition=cond, source=official_source, url=post["url"], terms=terms,
-                                          observed=obs, checked_at=checked, posted=posted, src_name=excerpt[:120])
+                                          observed=obs, checked_at=checked, posted=posted, src_name=src_name)
                     if row and master.validate_row(row)[0]:
                         built = row
                         break
@@ -871,11 +1067,17 @@ def process_posts(posts, target, master, now, ocr_results, official_source, kind
                     pending = ln
                 continue
             nm_before = clean_name(t2[:pz[1]])
-            matches = analyze_line(ln, pending if len(nm_before) < 2 else None, master)
-            if not matches and pending:
+            pend = pending if len(nm_before) < 2 else ""
+            matches = analyze_line(ln, pend or None, master)
+            if not matches and pending and not pend:
                 matches = analyze_line(ln, pending, master)
+                if matches:
+                    pend = pending
             if matches:
-                emit(matches, "本文表記: " + re.sub(r"\s+", " ", ln)[:90])
+                src_txt = (pend + " " + ln).strip() if pend else ln
+                code_present = bool(extract_code(t2) or (pend and extract_code(pend)))
+                emit(matches, "本文表記: " + re.sub(r"\s+", " ", ln)[:90],
+                     src_name_text=re.sub(r"\s+", " ", src_txt)[:120], code_present=code_present)
                 used_name = nm_before if len(nm_before) >= 2 else clean_name(pending)
                 # BOXの見出し直後に「シュリンクなし 12600円」が続く形に備えて名前文脈を引き継ぐ
                 pending = used_name if any(m[0].get("y") in ("box", "carton") for m in matches) else ""
@@ -907,7 +1109,10 @@ def process_posts(posts, target, master, now, ocr_results, official_source, kind
                         continue
                     matches = analyze_line(ln, pending if pending else None, master)
                     if matches:
-                        emit(matches, "画像OCR表記: " + re.sub(r"\s+", " ", ln)[:90])
+                        src_txt = (pending + " " + ln).strip() if pending else ln
+                        code_present = bool(extract_code(ln) or (pending and extract_code(pending)))
+                        emit(matches, "画像OCR表記: " + re.sub(r"\s+", " ", ln)[:90],
+                             src_name_text=re.sub(r"\s+", " ", src_txt)[:120], code_present=code_present)
                         pending = ln if any(m[0].get("y") in ("box", "carton") for m in matches) else ""
                     else:
                         pending = ""
@@ -950,6 +1155,11 @@ def main():
     master = cs.Master.load(args.repo)
     feed, _ = cs.load_feed(args.repo)
     master.set_feed_counts(collections.Counter(r["product"] for r in feed["prices"]))
+    try:
+        sale_offers = cs.load_sale_offers(args.repo)
+    except Exception:  # noqa: BLE001
+        sale_offers = []
+    master.set_market_refs(feed["prices"], sale_offers)
 
     method, fetcher = make_fetcher(now, args.max_age_hours, args.limit)
     route_used = getattr(fetcher, "route_used", None)

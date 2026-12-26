@@ -219,6 +219,7 @@ class Master:
     def __init__(self, market_products, ext_products):
         self.market_products = market_products
         self.feed_counts = {}
+        self.market_refs = {"by_prod": {}, "sale": {}}
         self.by_id = {p["id"]: p for p in market_products}
         self.ext_products = []
         ext_by_id = {}
@@ -310,6 +311,42 @@ class Master:
     def set_feed_counts(self, counts):
         """既存 prices-latest.js に現れる商品IDの件数（重複商品の正規ID選択に使う）。"""
         self.feed_counts = dict(counts or {})
+
+    def set_market_refs(self, feed_rows, sale_offers=None):
+        """既存相場（他店の確定買取・販売価格）を異常倍率ガード用に索引化する。
+
+        by_prod: product -> [確定価格, ...]（同一行は除外できないので呼び出し側で自分を除く）
+        sale: (compact(name), CODE) -> [販売価格, ...]
+        """
+        by_prod = {}
+        for r in feed_rows or []:
+            if not isinstance(r, dict) or r.get("state") != "confirmed":
+                continue
+            pr = r.get("price")
+            if isinstance(pr, int) and pr > 0:
+                by_prod.setdefault(r.get("product"), []).append(pr)
+        sale = {}
+        for o in sale_offers or []:
+            try:
+                pr = int(o.get("price") or 0)
+            except Exception:  # noqa: BLE001
+                continue
+            if pr > 0:
+                key = (compact(o.get("productName")), code_norm(o.get("code")))
+                sale.setdefault(key, []).append(pr)
+        self.market_refs = {"by_prod": by_prod, "sale": sale}
+        return self.market_refs
+
+    def market_reference(self, pid, name, code):
+        """既存相場の中央値（他店確定買取 + 販売価格）。基準が無ければ None。"""
+        refs = self.market_refs or {}
+        vals = [v for v in (refs.get("by_prod") or {}).get(pid, []) if isinstance(v, int) and v > 0]
+        vals += [v for v in (refs.get("sale") or {}).get((compact(name), code_norm(code)), []) if v > 0]
+        if not vals:
+            return None
+        vals.sort()
+        n = len(vals)
+        return vals[n // 2] if n % 2 else round((vals[n // 2 - 1] + vals[n // 2]) / 2, 1)
 
     def _rank(self, p):
         """同一カードの重複商品が複数あるときの優先順（既存フィード採用 → officialId → base → ID順）。"""
@@ -678,6 +715,19 @@ def load_feed(repo=None, path=None):
 
 def dump_feed(feed) -> str:
     return "window.CM_PRICES_LATEST=" + json.dumps(feed, ensure_ascii=False, separators=(",", ":")) + ";"
+
+
+def load_sale_offers(repo=None, path=None):
+    """card-market/sale-latest.js（window.CM_SALE_OFFERS=[...]）を読む。無ければ []。"""
+    p = Path(path) if path else Path(repo or DEFAULT_REPO) / "card-market" / "sale-latest.js"
+    if not p.exists():
+        return []
+    raw = p.read_text(encoding="utf-8")
+    i = raw.find("[")
+    if i < 0:
+        return []
+    arr, _ = parse_extract_title(raw, i)
+    return arr if isinstance(arr, list) else []
 
 
 def dedupe_rows(rows):
