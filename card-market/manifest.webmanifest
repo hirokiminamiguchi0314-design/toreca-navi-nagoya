@@ -1,15 +1,18 @@
 {
-  "id": "/",
+  "id": "/card-market/",
   "name": "CARD MARKET",
   "short_name": "CARD MARKET",
+  "description": "トレカの相場・買取・抽選をまとめて見るアプリ",
   "lang": "ja",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": "/card-market/market.html?cm=1",
+  "scope": "/card-market/",
   "display": "standalone",
+  "orientation": "portrait",
   "theme_color": "#101316",
   "background_color": "#101316",
   "icons": [
-    {"src": "assets/app-icon-192.png", "sizes": "192x192", "type": "image/png"},
-    {"src": "assets/app-icon-512.png", "sizes": "512x512", "type": "image/png"}
+    {"src": "assets/app-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "assets/app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "assets/apple-touch-icon.png", "sizes": "180x180", "type": "image/png", "purpose": "any"}
   ]
 }

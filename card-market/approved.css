@@ -3223,3 +3223,9 @@ header.light.singleHead.smHead{padding:8px 13px 5px;margin:-8px -13px 6px}
 .dcmpTags .staleTag{margin-left:0}
 .quote .staleTag{display:inline-flex;margin:2px 0 0;font-size:8.5px}
 .f7CondLine .staleTag{font-size:8.5px;padding:0 5px}
+
+
+/* PWA standalone (apple-mobile-web-app-status-bar-style: black-translucent):
+   iPhone のステータスバーに本文が重ならないよう、上部に safe-area 余白を確保する */
+:host{padding-top:env(safe-area-inset-top, 0px);background:linear-gradient(to bottom,#101316 0,#101316 env(safe-area-inset-top, 0px),#faf5e7 env(safe-area-inset-top, 0px))}
+aside{top:env(safe-area-inset-top, 0px)}
