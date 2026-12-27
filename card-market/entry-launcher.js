@@ -10,12 +10,29 @@
    ・各抽選カードに「× 店ごと受けない」を追加（店舗単位の永続除外）
      除外した店名はこの端末の localStorage（cm_lt_dismissed_stores_v1）だけに保存し、同じ店のカードはIDが変わっても非表示。
      上部の「除外店：N件 [管理・解除]」バーから1タップで個別解除できる。
+   ・☁️ 端末間の同期（除外・応募済み）
+     ランダムな同期コード（cm_lt_sync_key_v1）を保存した自分の端末だけが、
+     「× 受けない」（cm-lt-dismissed-v1）・「× 店ごと受けない」（cm_lt_dismissed_stores_v1）・
+     「応募済み」（reservation ledger の eventId）の3種類だけを Cloudflare Worker（/api/sync）で自動同期する。
+     氏名・住所・電話・メール・会員番号・プレイヤーID・メモ（cm_entry_profile_v1）は一切送信しない。
+     同期コード未設定の端末は通信も同期も一切しない。各項目は {on, ts} の LWW（新しい ts 勝ち）。
+     共有URLは ハッシュ #sync=<key>（サーバーログ・リファラに載らない）→ 受け取った端末で保存後にハッシュを消去。
    ・自動送信・自動応募・自動購入は一切しない（コピーとページを開くだけ）。 */
 (function () {
   'use strict';
 
   var PROFILE_KEY = 'cm_entry_profile_v1';
   var STORE_DISMISS_KEY = 'cm_lt_dismissed_stores_v1';
+  var DISMISS_KEY = 'cm-lt-dismissed-v1';
+  var LEDGER_PREVIEW_KEY = 'cm44-preview-inv-v1';
+  var LEDGER_LIVE_KEY = 'cm-inv-v1';
+  var SYNC_KEY_STORE = 'cm_lt_sync_key_v1';
+  var SYNC_STATE_STORE = 'cm_lt_sync_state_v1';
+  var SYNC_API = 'https://cm-push.hanatore-push.workers.dev/api/sync';
+  var SYNC_LINK_BASE = 'https://hanatore.github.io/card-market/market.html?cm=32#sync=';
+  var SYNC_KEY_RE = /^[A-Za-z0-9_-]{16,80}$/;
+  var SYNC_COLS = ['dismissedIds', 'dismissedStores', 'appliedIds'];
+  var SYNC_CARD_ID = 'cmelSyncCard';
   var CARD_ID = 'cmEntryProf';
   var HIST_BAR_ID = 'cmelHistBar';
   var STORE_BAR_ID = 'cmelStoreBar';
@@ -70,6 +87,14 @@
   var openPanels = {};    // カード内の個別コピー展開状態（保存しない）
   var excludedStores = null; // 店ごと除外した店名（正規化済み）の配列キャッシュ
   var storeMgrOpen = false;  // 除外店の管理・解除リストを開いているか（保存しない）
+  var syncOpen = false;      // ☁️ 同期カードの開閉状態（保存しない）
+  var syncArmed = false;     // 「同期を切る」2度押し確認
+  var syncArmTimer = 0;
+  var syncDebounce = 0;
+  var syncing = false;
+  var syncAgain = false;
+  var syncWatchersOn = false;
+  var syncUiTimer = 0;
 
   /* ---------------- helpers ---------------- */
 
@@ -329,6 +354,7 @@
         if (!list.length) storeMgrOpen = false;
         if (main) updateStoreBar(main);
         toast('「' + name + '」の除外を解除しました');
+        scheduleSyncSoon(160);
       }
     });
     return bar;
@@ -357,6 +383,704 @@
       tog.textContent = storeMgrOpen ? '閉じる' : '管理・解除';
     }
     applyStoreFilter();
+  }
+
+  /* ====================================================================
+     ☁️ 端末間の同期（除外・応募済み）— 非個人情報のみ
+     ==================================================================== */
+
+  function getSyncKey() {
+    try { return String(localStorage.getItem(SYNC_KEY_STORE) || ''); } catch (_) { return ''; }
+  }
+  function genSyncKey() {
+    var alpha = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-';
+    var n = 24;
+    var buf = new Uint8Array(n);
+    if (window.crypto && window.crypto.getRandomValues) window.crypto.getRandomValues(buf);
+    else for (var i = 0; i < n; i++) buf[i] = Math.floor(Math.random() * 256);
+    var s = '';
+    for (var j = 0; j < n; j++) s += alpha.charAt(buf[j] % alpha.length);
+    return s;
+  }
+  function freshSyncState() {
+    return {
+      v: 1, lastSyncAt: 0, lastError: '',
+      observed: { dismissedIds: [], dismissedStores: [], appliedIds: [] },
+      pending: { dismissedIds: {}, dismissedStores: {}, appliedIds: {} },
+      base: { dismissedIds: {}, dismissedStores: {}, appliedIds: {} }
+    };
+  }
+  function cleanEntries(obj) {
+    var out = {};
+    if (!obj || typeof obj !== 'object') return out;
+    for (var c = 0; c < SYNC_COLS.length; c++) {
+      out[SYNC_COLS[c]] = {};
+      var src = obj[SYNC_COLS[c]];
+      if (!src || typeof src !== 'object') continue;
+      for (var id in src) {
+        if (!Object.prototype.hasOwnProperty.call(src, id)) continue;
+        var e = src[id];
+        if (!e || typeof e !== 'object') continue;
+        if (typeof e.on !== 'boolean') continue;
+        var ts = Number(e.ts);
+        if (!isFinite(ts) || ts < 0) continue;
+        out[SYNC_COLS[c]][id] = { on: e.on, ts: ts };
+      }
+    }
+    return out;
+  }
+  function loadSyncState() {
+    var st = freshSyncState();
+    try {
+      var raw = JSON.parse(localStorage.getItem(SYNC_STATE_STORE) || 'null');
+      if (raw && typeof raw === 'object' && raw.v === 1) {
+        st.lastSyncAt = Number(raw.lastSyncAt) || 0;
+        st.lastError = typeof raw.lastError === 'string' ? raw.lastError : '';
+        var base = cleanEntries(raw.base);
+        st.base = base;
+        st.pending = cleanEntries(raw.pending);
+        if (raw.observed && typeof raw.observed === 'object') {
+          for (var c = 0; c < SYNC_COLS.length; c++) {
+            var a = raw.observed[SYNC_COLS[c]];
+            if (Array.isArray(a)) {
+              var seen = {};
+              st.observed[SYNC_COLS[c]] = a.filter(function (x) {
+                if (typeof x !== 'string' || !x || seen[x]) return false;
+                seen[x] = 1; return true;
+              });
+            }
+          }
+        }
+      }
+    } catch (_) {}
+    return st;
+  }
+  function saveSyncState(st) {
+    try { localStorage.setItem(SYNC_STATE_STORE, JSON.stringify(st)); } catch (_) {}
+  }
+
+  /* ---- ローカルの真の値（3種類のみ・個人情報は含まない） ---- */
+
+  function readDismissedIds() {
+    var out = [], seen = {};
+    try {
+      var a = JSON.parse(localStorage.getItem(DISMISS_KEY) || '[]');
+      if (Array.isArray(a)) {
+        for (var i = 0; i < a.length; i++) {
+          if (typeof a[i] === 'string' && a[i] && !seen[a[i]]) { seen[a[i]] = 1; out.push(a[i]); }
+        }
+      }
+    } catch (_) {}
+    return out;
+  }
+  function writeDismissedIds(list) {
+    try { localStorage.setItem(DISMISS_KEY, JSON.stringify(list)); return true; } catch (_) { return false; }
+  }
+
+  function ledgerReadKey() {
+    try { if (localStorage.getItem(LEDGER_PREVIEW_KEY)) return LEDGER_PREVIEW_KEY; } catch (_) {}
+    return LEDGER_LIVE_KEY;
+  }
+  function activeReservations(db) {
+    var out = [];
+    if (!db || !Array.isArray(db.reservations)) return out;
+    for (var i = 0; i < db.reservations.length; i++) {
+      var r = db.reservations[i];
+      if (r && ['予約済み', '当選', '抽選待ち'].indexOf(r.status) >= 0) out.push(r);
+    }
+    return out;
+  }
+  function readLedgerDb() {
+    var k = ledgerReadKey();
+    var raw = null;
+    try { raw = localStorage.getItem(k); } catch (_) { return null; }
+    if (!raw) return { key: k, db: { v: 1, inv: {}, lotSeq: 0, planSeq: 0, saleSeq: 0, reservations: [] } };
+    var db = null;
+    try { db = JSON.parse(raw); } catch (_) { db = null; }
+    if (!db || typeof db !== 'object' || db.v !== 1 || !db.inv || typeof db.inv !== 'object') return null;
+    if (!Array.isArray(db.reservations)) db.reservations = [];
+    return { key: k, db: db };
+  }
+  function writeLedgerDb(led) {
+    try { localStorage.setItem(led.key, JSON.stringify(led.db)); return true; } catch (_) { return false; }
+  }
+  function ltNoSpaceKey(s) {
+    var t = String(s == null ? '' : s);
+    try { t = t.normalize('NFKC'); } catch (_) {}
+    return t.toLowerCase().replace(/[\s\u3000・\-–—\/／()（）【】\[\]「」『』、,。.!！?？+＋×*※〜~]/g, '');
+  }
+  /* approved.js の ltAppliedRes と同じ判定（eventId 直接一致 → 店舗＋商品/名称の一致） */
+  function appliedMatch(f, active) {
+    if (!f || !active || !active.length) return false;
+    var i;
+    for (i = 0; i < active.length; i++) if (active[i].eventId && active[i].eventId === f.id) return true;
+    var store = trim(f.store);
+    if (!store) return false;
+    var same = [];
+    for (i = 0; i < active.length; i++) if (trim(active[i].store) === store) same.push(active[i]);
+    if (!same.length) return false;
+    var pid = f.product || '';
+    var fn = ltNoSpaceKey(f.name || '');
+    for (i = 0; i < same.length; i++) {
+      var r = same[i];
+      if (pid && r.product === pid) return true;
+      var rn = ltNoSpaceKey(r.name || '');
+      if (fn && rn && (fn === rn || fn.indexOf(rn) >= 0 || rn.indexOf(fn) >= 0)) return true;
+    }
+    return false;
+  }
+  function localAppliedIds() {
+    var out = [], seen = {};
+    function add(id) { if (typeof id === 'string' && id && !seen[id]) { seen[id] = 1; out.push(id); } }
+    var led = readLedgerDb();
+    if (!led) return out;
+    var active = activeReservations(led.db);
+    if (!active.length) return out;
+    var i;
+    for (i = 0; i < active.length; i++) add(active[i].eventId);
+    var feed = feedList();
+    for (i = 0; i < feed.length; i++) {
+      var f = feed[i];
+      if (!f || !f.id || seen[f.id]) continue;
+      if (appliedMatch(f, active)) add(f.id);
+    }
+    return out;
+  }
+  function feedUnit(f) {
+    if (!f) return 0;
+    var raw = f.price != null ? f.price : f.salePrice;
+    var n = typeof raw === 'number' ? raw : Number(String(raw == null ? '' : raw).replace(/[^\d]/g, ''));
+    if (!Number.isSafeInteger(n) || n <= 0) {
+      var nm = String(f.name || '');
+      try { nm = nm.normalize('NFKC'); } catch (_) {}
+      var m = nm.match(/(\d[\d,]*)\s*円/);
+      n = m ? Number(m[1].replace(/,/g, '')) : 0;
+    }
+    return Number.isSafeInteger(n) && n > 0 ? n : 0;
+  }
+  function dateTokens(v) {
+    var s = String(v == null ? '' : v);
+    try { s = s.normalize('NFKC'); } catch (_) {}
+    var out = [];
+    var re = /(\d{4})[\-\/.年](\d{1,2})[\-\/.月](\d{1,2})/g;
+    var m;
+    while ((m = re.exec(s))) {
+      var mo = Number(m[2]), da = Number(m[3]);
+      if (mo >= 1 && mo <= 12 && da >= 1 && da <= 31) out.push(m[1] + '-' + ('0' + mo).slice(-2) + '-' + ('0' + da).slice(-2));
+    }
+    return out;
+  }
+  function todayIsoLocal() {
+    try {
+      var d = new Date(Date.now() + 9 * 3600 * 1000);
+      return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2);
+    } catch (_) { return ''; }
+  }
+  function newUuid() {
+    try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (_) {}
+    var b = new Uint8Array(16);
+    try { crypto.getRandomValues(b); } catch (_) { for (var i = 0; i < 16; i++) b[i] = Math.floor(Math.random() * 256); }
+    b[6] = (b[6] & 0x0f) | 0x40; b[8] = (b[8] & 0x3f) | 0x80;
+    var h = '';
+    for (var j = 0; j < 16; j++) h += (b[j] + 0x100).toString(16).slice(1);
+    return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
+  }
+  /* approved.js の「仮想商品」登録と同じ形の最小予約レコードを作る（個人情報なし・金額は自動推定） */
+  function makeSyncedReservation(f, ts) {
+    var nm = String(f.name || '');
+    var clean = nm;
+    try { clean = clean.normalize('NFKC'); } catch (_) {}
+    clean = clean.replace(/[（(][^）)]*(?:税込|税抜|円|送料|おひとり様|お一人様|発送|送付)[^）)]*[）)]/g, '')
+      .replace(/【(?:抽選販売|抽選|予約|受注|販売|限定|送料無料)】/g, '')
+      .replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '') || trim(nm) || '商品名未確認';
+    var y = /カートン|carton/i.test(nm) ? 'carton' : (/パック|pack/i.test(nm) && !/BOX/i.test(nm)) ? 'pack' : 'box';
+    var isLottery = (f.kind || '') === 'lottery' || /抽選|応募|くじ/.test(String(f.methodLabel || ''));
+    var reg = String(f.region || '');
+    var area = reg === '愛知' ? '愛知' : /大阪|関西/.test(reg) ? '大阪' : /東京|関東/.test(reg) ? '東京' : 'その他';
+    var today = todayIsoLocal();
+    var r = {
+      key: newUuid(),
+      eventId: f.id,
+      product: 'event:' + f.id,
+      productY: y,
+      title: f.title || '',
+      name: clean,
+      store: trim(f.store || ''),
+      area: area,
+      method: isLottery ? '抽選応募' : 'オンライン予約',
+      number: '',
+      date: today,
+      qty: 1,
+      unit: feedUnit(f),
+      paid: 0,
+      receipts: [],
+      refundDue: 0,
+      status: isLottery ? '抽選待ち' : '予約済み',
+      log: [{ date: today, text: '端末間同期で「' + (isLottery ? '応募済み' : '予約済み') + '」を引き継ぎ（金額・数量はこの端末で未入力）' }],
+      cmSync: true,
+      cmSyncAt: ts
+    };
+    var dl = dateTokens(f.deadline)[0] || dateTokens(f.end)[0]; if (dl) r.deadline = dl;
+    var rs = dateTokens(f.result)[0]; if (rs) r.result = rs;
+    var rl = dateTokens(f.release)[0]; if (rl) r.release = rl;
+    var pk = dateTokens(f.pickup).slice(-1)[0]; if (pk) r.pickup = pk;
+    return r;
+  }
+  function addSyncedPlaceholders(ids) {
+    var led = readLedgerDb();
+    if (!led) return false;
+    var byIdFeed = feedById();
+    var active = activeReservations(led.db);
+    var changed = false;
+    for (var i = 0; i < ids.length; i++) {
+      var id = ids[i];
+      var f = byIdFeed[id];
+      if (!f) continue;
+      if (appliedMatch(f, active)) continue;
+      var rec = makeSyncedReservation(f, Date.now());
+      led.db.reservations.push(rec);
+      active.push(rec);
+      changed = true;
+    }
+    if (!changed) return false;
+    return writeLedgerDb(led);
+  }
+  /* 同期で作った予約（cmSync:true）だけを消す。自分で登録した本物の予約には触らない */
+  function removeSyncedPlaceholders(ids) {
+    var led = readLedgerDb();
+    if (!led) return false;
+    var before = led.db.reservations.length;
+    led.db.reservations = led.db.reservations.filter(function (r) {
+      return !(r && r.cmSync === true && typeof r.eventId === 'string' && ids.indexOf(r.eventId) >= 0);
+    });
+    if (led.db.reservations.length === before) return false;
+    return writeLedgerDb(led);
+  }
+
+  function factsSnapshot() {
+    return {
+      dismissedIds: readDismissedIds(),
+      dismissedStores: loadExcludedStores().slice(),
+      appliedIds: localAppliedIds()
+    };
+  }
+  function toSet(list) { var s = {}; for (var i = 0; i < list.length; i++) s[list[i]] = 1; return s; }
+  function sameSet(a, b) {
+    var sa = toSet(a), sb = toSet(b), k;
+    for (k in sa) if (!sb[k]) return false;
+    for (k in sb) if (!sa[k]) return false;
+    return true;
+  }
+
+  /* ローカル変化を pending {on, ts} として記録する（observed との差分） */
+  function noteLocalChanges(st) {
+    var f = factsSnapshot();
+    var now = Date.now();
+    var changed = false;
+    for (var ci = 0; ci < SYNC_COLS.length; ci++) {
+      var c = SYNC_COLS[ci];
+      var cur = f[c] || [], obs = st.observed[c] || [];
+      var cs = toSet(cur), os = toSet(obs);
+      var union = [], seen = {}, i;
+      for (i = 0; i < cur.length; i++) if (!seen[cur[i]]) { seen[cur[i]] = 1; union.push(cur[i]); }
+      for (i = 0; i < obs.length; i++) if (!seen[obs[i]]) { seen[obs[i]] = 1; union.push(obs[i]); }
+      for (i = 0; i < union.length; i++) {
+        var id = union[i];
+        var was = !!os[id], is = !!cs[id];
+        if (was !== is) { st.pending[c][id] = { on: is, ts: now }; changed = true; }
+      }
+      if (!sameSet(cur, obs)) { st.observed[c] = cur.slice(); changed = true; }
+    }
+    return changed;
+  }
+  function mergePendingInto(S, pending) {
+    var M = { dismissedIds: {}, dismissedStores: {}, appliedIds: {} };
+    for (var ci = 0; ci < SYNC_COLS.length; ci++) {
+      var c = SYNC_COLS[ci], id, e;
+      var src = (S && S[c]) || {};
+      for (id in src) if (Object.prototype.hasOwnProperty.call(src, id)) { e = src[id]; if (e) M[c][id] = { on: e.on === true, ts: Number(e.ts) || 0 }; }
+      var p = (pending && pending[c]) || {};
+      for (id in p) {
+        if (!Object.prototype.hasOwnProperty.call(p, id)) continue;
+        e = p[id]; if (!e) continue;
+        var cur = M[c][id];
+        var pts = Number(e.ts) || 0;
+        if (!cur || pts >= cur.ts) M[c][id] = { on: e.on === true, ts: pts };
+      }
+    }
+    return M;
+  }
+  function diffItems(M, S) {
+    var out = { dismissedIds: {}, dismissedStores: {}, appliedIds: {} };
+    var any = false;
+    for (var ci = 0; ci < SYNC_COLS.length; ci++) {
+      var c = SYNC_COLS[ci];
+      for (var id in M[c]) {
+        if (!Object.prototype.hasOwnProperty.call(M[c], id)) continue;
+        var e = M[c][id], s = S[c] ? S[c][id] : null;
+        if (!s || s.on !== e.on || s.ts !== e.ts) { out[c][id] = { on: e.on, ts: e.ts }; any = true; }
+      }
+    }
+    return any ? out : null;
+  }
+  function dropAckedPending(st, F) {
+    for (var ci = 0; ci < SYNC_COLS.length; ci++) {
+      var c = SYNC_COLS[ci];
+      for (var id in st.pending[c]) {
+        if (!Object.prototype.hasOwnProperty.call(st.pending[c], id)) continue;
+        var fe = F[c] ? F[c][id] : null;
+        if (fe && fe.ts >= st.pending[c][id].ts) delete st.pending[c][id];
+      }
+    }
+  }
+
+  /* マージ結果 M をローカルの localStorage に反映（変更があれば true） */
+  function applyMergedToLocal(M) {
+    var changed = false, id;
+    /* 1) × 受けない */
+    var wantIds = [];
+    for (id in M.dismissedIds) if (Object.prototype.hasOwnProperty.call(M.dismissedIds, id) && M.dismissedIds[id] && M.dismissedIds[id].on === true) wantIds.push(id);
+    var curIds = readDismissedIds();
+    if (!sameSet(curIds, wantIds)) { writeDismissedIds(wantIds); changed = true; }
+    /* 2) × 店ごと受けない */
+    var wantStores = [], seenS = {};
+    for (id in M.dismissedStores) {
+      if (!Object.prototype.hasOwnProperty.call(M.dismissedStores, id)) continue;
+      if (!(M.dismissedStores[id] && M.dismissedStores[id].on === true)) continue;
+      var nk = normStore(id);
+      if (nk && !seenS[nk]) { seenS[nk] = 1; wantStores.push(nk); }
+    }
+    var curStores = loadExcludedStores().slice();
+    if (!sameSet(curStores, wantStores)) { saveExcludedStores(wantStores.slice()); changed = true; }
+    /* 3) 応募済み（ledger の予約 eventId） */
+    var wantOn = [], wantOff = [];
+    for (id in M.appliedIds) {
+      if (!Object.prototype.hasOwnProperty.call(M.appliedIds, id)) continue;
+      var ae = M.appliedIds[id];
+      if (!ae) continue;
+      if (ae.on === true) wantOn.push(id); else wantOff.push(id);
+    }
+    var localApplied = localAppliedIds();
+    var toAdd = wantOn.filter(function (x) { return localApplied.indexOf(x) < 0; });
+    if (toAdd.length && addSyncedPlaceholders(toAdd)) changed = true;
+    if (wantOff.length && removeSyncedPlaceholders(wantOff)) changed = true;
+    return changed;
+  }
+
+  function maybeReloadForSync() {
+    /* 入力中（マイプロフ編集など）は邪魔しない */
+    try {
+      if (draft && hasAny(draft)) return false;
+      var ae = document.activeElement;
+      if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName || '')) return false;
+    } catch (_) {}
+    var now = Date.now(), last = 0;
+    try { last = Number(sessionStorage.getItem('cm_lt_sync_reload_at') || 0) || 0; } catch (_) {}
+    if (now - last < 8000) return false;
+    try { sessionStorage.setItem('cm_lt_sync_reload_at', String(now)); } catch (_) {}
+    try { location.reload(); return true; } catch (_) { return false; }
+  }
+
+  function syncFetch(method, key, payload) {
+    var url = SYNC_API + (method === 'GET' ? '?key=' + encodeURIComponent(key) : '');
+    var init = { method: method, cache: 'no-store', headers: {} };
+    if (payload) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(payload); }
+    return fetch(url, init).then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (j) {
+        return { ok: r.ok, status: r.status, body: j };
+      });
+    });
+  }
+
+  function syncNow(opts) {
+    var key = getSyncKey();
+    if (!key || !SYNC_KEY_RE.test(key)) return Promise.resolve(false);
+    if (syncing) { syncAgain = true; return Promise.resolve(false); }
+    syncing = true;
+    var st = loadSyncState();
+    noteLocalChanges(st);
+    saveSyncState(st);
+
+    return syncFetch('GET', key).then(function (res) {
+      if (!(res.ok && res.body && res.body.ok === true && res.body.items)) {
+        st.lastError = 'get_' + (res.status || 0);
+        saveSyncState(st);
+        updateSyncCardDom();
+        return false;
+      }
+      var S = cleanEntries(res.body.items);
+      var M = mergePendingInto(S, st.pending);
+      var localChanged = applyMergedToLocal(M);
+      var patch = diffItems(M, S);
+      var postP = patch
+        ? syncFetch('POST', key, { key: key, items: patch }).then(function (pr) {
+            return (pr.ok && pr.body && pr.body.ok === true && pr.body.items) ? pr.body : null;
+          })
+        : Promise.resolve({ ok: true, items: S });
+      return postP.then(function (done) {
+        if (!done) {
+          st.lastError = 'post';
+          st.observed = factsSnapshot();
+          saveSyncState(st);
+          updateSyncCardDom();
+          if (localChanged) maybeReloadForSync();
+          return false;
+        }
+        var F = cleanEntries(done.items);
+        st.base = F;
+        dropAckedPending(st, F);
+        st.lastError = '';
+        st.lastSyncAt = Date.now();
+        st.observed = factsSnapshot();
+        saveSyncState(st);
+        updateSyncCardDom();
+        if (localChanged) maybeReloadForSync();
+        return true;
+      });
+    }).catch(function () {
+      st.lastError = 'network';
+      saveSyncState(st);
+      updateSyncCardDom();
+      return false;
+    }).then(function (ok) {
+      syncing = false;
+      if (syncAgain) { syncAgain = false; setTimeout(function () { syncNow({ reason: 'queued' }); }, 60); }
+      return ok;
+    });
+  }
+
+  function scheduleSyncSoon(ms) {
+    if (!getSyncKey()) return;
+    clearTimeout(syncDebounce);
+    syncDebounce = setTimeout(function () { syncNow({ reason: 'local' }); }, ms == null ? 220 : ms);
+  }
+
+  /* 端末Bが #sync=<key> 付きURLを開いたとき：保存 → ハッシュ消去 */
+  function consumeSyncHash() {
+    var h = '';
+    try { h = String(location.hash || ''); } catch (_) { return false; }
+    var m = /^#sync=([A-Za-z0-9_-]{16,80})$/.exec(h);
+    if (!m) return false;
+    try { localStorage.setItem(SYNC_KEY_STORE, m[1]); localStorage.removeItem(SYNC_STATE_STORE); } catch (_) { return false; }
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (_) { try { location.hash = ''; } catch (_) {} }
+    return true;
+  }
+
+  function onAppClickForSync(e) {
+    if (!getSyncKey()) return;
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest('[data-ltdismiss],[data-ltundismiss],[data-cmel-act="store"],[data-cmel-store-restore],[data-ltapply]')) {
+      scheduleSyncSoon(160);
+    }
+  }
+  function bindAppClickWatcher() {
+    waitForRoot(function (root) {
+      var app = root.querySelector('#app');
+      if (app && !app.__cmelSyncClick) {
+        app.__cmelSyncClick = true;
+        app.addEventListener('click', onAppClickForSync);
+      }
+    });
+  }
+  function ensureSyncWatchers() {
+    if (syncWatchersOn) return;
+    syncWatchersOn = true;
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState !== 'visible') return;
+      if (!getSyncKey()) return;
+      var st = loadSyncState();
+      if (Date.now() - (st.lastSyncAt || 0) >= 30000) syncNow({ reason: 'visible' });
+      else scheduleSyncSoon(120);
+    });
+    try {
+      window.addEventListener('storage', function (ev) {
+        if (!ev || ev.key === SYNC_KEY_STORE || ev.key === SYNC_STATE_STORE) return;
+        if (getSyncKey()) scheduleSyncSoon(400);
+      });
+    } catch (_) {}
+    try {
+      window.addEventListener('pagehide', function () {
+        if (!getSyncKey()) return;
+        var st = loadSyncState();
+        if (noteLocalChanges(st)) saveSyncState(st);
+      });
+    } catch (_) {}
+    setInterval(function () {
+      if (document.visibilityState !== 'visible') return;
+      if (!getSyncKey()) return;
+      var st = loadSyncState();
+      if (Date.now() - (st.lastSyncAt || 0) < 60000) return;
+      syncNow({ reason: 'interval' });
+    }, 15000);
+    bindAppClickWatcher();
+  }
+
+  /* ---------------- ☁️ 同期カード UI ---------------- */
+
+  function hhmmJst(ms) {
+    try {
+      var d = new Date(Number(ms) + 9 * 3600 * 1000);
+      if (!isFinite(d.getTime())) return '';
+      return ('0' + d.getUTCHours()).slice(-2) + ':' + ('0' + d.getUTCMinutes()).slice(-2);
+    } catch (_) { return ''; }
+  }
+  function syncSummaryText() {
+    var key = getSyncKey();
+    if (!key || !SYNC_KEY_RE.test(key)) return { on: false, sub: 'OFF（この端末のみ）', badge: 'OFF' };
+    var st = loadSyncState();
+    var hm = hhmmJst(st.lastSyncAt);
+    var sub = 'ON（自動同期中）・' + (hm ? '同期済み ' + hm : '未同期');
+    if (st.lastError) sub = 'ON（自動同期中）・⚠️ 同期を待機中';
+    return { on: true, sub: sub, badge: 'ON' };
+  }
+  function syncBodyHtml() {
+    var key = getSyncKey();
+    var on = !!key && SYNC_KEY_RE.test(key);
+    if (!on) {
+      return '<p class="cmelNote">☁️ 「× 受けない」「× 店ごと受けない」「応募済み」だけを、自分の端末同士（iPhone ⇄ MacBook）で自動同期します。氏名・住所・連絡先・会員番号などは同期しません。</p>' +
+        '<button type="button" class="cmelSyncBtn primary" data-cmel-sync-start="1">同期を始める（コード自動作成）</button>' +
+        '<p class="cmelNote">別の端末ですでに同期を始めている場合は、その端末の「🔗 他の端末用リンクをコピー」を開くか、下に同期コードを貼り付けてください。</p>' +
+        '<div class="cmelSyncJoin">' +
+          '<input class="cmelSyncIn" type="text" data-cmel-sync-input="1" aria-label="同期コードを入力" placeholder="同期コードを入力" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">' +
+          '<button type="button" class="cmelSyncBtn" data-cmel-sync-join="1">接続</button>' +
+        '</div>';
+    }
+    var st = loadSyncState();
+    var hm = hhmmJst(st.lastSyncAt);
+    var meta = hm ? '<p class="cmelSyncMeta" data-cmel-sync-meta="1">同期済み ' + esc(hm) + '</p>' : '<p class="cmelSyncMeta" data-cmel-sync-meta="1">まだ同期していません</p>';
+    if (st.lastError) meta = '<p class="cmelSyncMeta warn" data-cmel-sync-meta="1">⚠️ 同期できませんでした（通信環境を確認・自動で再試行します）</p>';
+    return '<p class="cmelNote">この端末は同期ON。除外・応募済みは端末間で自動的に揃います（個人情報は送信しません）。</p>' + meta +
+      '<div class="cmelSyncOps">' +
+        '<button type="button" class="cmelSyncBtn primary" data-cmel-sync-copy="1">🔗 他の端末用リンクをコピー</button>' +
+        '<button type="button" class="cmelSyncBtn" data-cmel-sync-now="1">今すぐ同期</button>' +
+        '<button type="button" class="cmelSyncBtn warn' + (syncArmed ? ' armed' : '') + '" data-cmel-sync-off="1">' + (syncArmed ? 'もう一度押すと同期を切る' : '同期を切る（端末内データは残す）') + '</button>' +
+      '</div>';
+  }
+  function buildSyncCard() {
+    var sec = document.createElement('section');
+    sec.className = 'cmelSync';
+    sec.id = SYNC_CARD_ID;
+    sec.setAttribute('aria-label', '端末間の同期（除外・応募済み）');
+    var sum = syncSummaryText();
+    sec.innerHTML =
+      '<details class="cmelFold"' + (syncOpen ? ' open' : '') + '>' +
+        '<summary class="cmelSum">' +
+          '<span class="cmelIc" aria-hidden="true">☁️</span>' +
+          '<span class="cmelTtl"><b>端末間の同期（除外・応募済み）</b><small data-cmel-sync-sub="1">' + esc(sum.sub) + '</small></span>' +
+          '<span class="cmelState' + (sum.on ? ' ok' : '') + '" data-cmel-sync-state="1">' + esc(sum.badge) + '</span>' +
+          '<span class="cmelChev" aria-hidden="true">▾</span>' +
+        '</summary>' +
+        '<div class="cmelBody" data-cmel-sync-body="1">' + syncBodyHtml() + '</div>' +
+      '</details>';
+    var fold = sec.querySelector('details');
+    fold.addEventListener('toggle', function () { syncOpen = !!fold.open; }, true);
+    sec.addEventListener('click', onSyncCardClick);
+    renderSyncBody(sec);
+    return sec;
+  }
+  function renderSyncBody(sec) {
+    if (!sec) return;
+    var sum = syncSummaryText();
+    var sub = sec.querySelector('[data-cmel-sync-sub]');
+    if (sub) sub.textContent = sum.sub;
+    var badge = sec.querySelector('[data-cmel-sync-state]');
+    if (badge) {
+      badge.textContent = sum.badge;
+      if (badge.classList) badge.classList.toggle('ok', !!sum.on);
+    }
+    var body = sec.querySelector('[data-cmel-sync-body]');
+    if (!body) return;
+    var wasOn = body.getAttribute('data-on');
+    var nowOn = sum.on ? '1' : '0';
+    if (wasOn === nowOn) {
+      /* 入力中（同期コード入力など）は本文を作り直さない */
+      try {
+        var rn = sec.getRootNode ? sec.getRootNode() : null;
+        var act = (rn && rn.activeElement) || document.activeElement;
+        if (act && body.contains && body.contains(act)) return;
+      } catch (_) {}
+    }
+    body.innerHTML = syncBodyHtml();
+    body.setAttribute('data-on', nowOn);
+  }
+  function updateSyncCardDom() {
+    clearTimeout(syncUiTimer);
+    var root = findRoot();
+    if (!root) return;
+    var sec = root.querySelector('#' + SYNC_CARD_ID);
+    if (!sec) return;
+    renderSyncBody(sec);
+  }
+  function onSyncCardClick(e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    var startB = t.closest('[data-cmel-sync-start]');
+    var joinB = t.closest('[data-cmel-sync-join]');
+    var copyB = t.closest('[data-cmel-sync-copy]');
+    var nowB = t.closest('[data-cmel-sync-now]');
+    var offB = t.closest('[data-cmel-sync-off]');
+    if (startB) {
+      e.preventDefault(); e.stopPropagation();
+      var k = genSyncKey();
+      try { localStorage.setItem(SYNC_KEY_STORE, k); localStorage.removeItem(SYNC_STATE_STORE); } catch (_) { toast('この端末では保存できません（ブラウザの保存が無効）'); return; }
+      ensureSyncWatchers();
+      updateSyncCardDom();
+      toast('☁️ 同期を始めました（アップロード中…）');
+      syncNow({ reason: 'start' }).then(function (ok) {
+        toast(ok ? '☁️ 同期を始めました。他の端末は「リンクをコピー」でつなげます' : '⚠️ 同期を始めましたが通信できませんでした（あとで自動再試行）');
+      });
+      return;
+    }
+    if (joinB) {
+      e.preventDefault(); e.stopPropagation();
+      var sec = joinB.closest ? joinB.closest('.cmelSync') : null;
+      var inp = sec ? sec.querySelector('[data-cmel-sync-input]') : null;
+      var v = inp ? trim(inp.value) : '';
+      if (!SYNC_KEY_RE.test(v)) { toast('同期コードの形式が正しくありません（16〜80文字の英数字・_・-）'); return; }
+      try { localStorage.setItem(SYNC_KEY_STORE, v); localStorage.removeItem(SYNC_STATE_STORE); } catch (_) { toast('この端末では保存できません'); return; }
+      ensureSyncWatchers();
+      updateSyncCardDom();
+      toast('☁️ 同期コードで接続しました（同期中…）');
+      syncNow({ reason: 'join' }).then(function (ok) {
+        toast(ok ? '☁️ 接続しました。除外・応募済みを同期しました' : '⚠️ 接続しましたが通信できませんでした（あとで自動再試行）');
+      });
+      return;
+    }
+    if (copyB) {
+      e.preventDefault(); e.stopPropagation();
+      var key = getSyncKey();
+      if (!key) return;
+      var link = SYNC_LINK_BASE + key;
+      copyText(link).then(function (ok) {
+        if (ok) toast('🔗 他の端末用リンクをコピーしました（MacBookで開いてね）');
+        else toast('コピーできませんでした。もう一度お試しください');
+      });
+      return;
+    }
+    if (nowB) {
+      e.preventDefault(); e.stopPropagation();
+      toast('☁️ 同期中…');
+      syncNow({ reason: 'manual' }).then(function (ok) {
+        toast(ok ? '☁️ 同期しました' : '⚠️ 同期できませんでした（通信環境を確認してね）');
+      });
+      return;
+    }
+    if (offB) {
+      e.preventDefault(); e.stopPropagation();
+      if (!syncArmed) {
+        syncArmed = true;
+        updateSyncCardDom();
+        clearTimeout(syncArmTimer);
+        syncArmTimer = setTimeout(function () { syncArmed = false; updateSyncCardDom(); }, 4000);
+        return;
+      }
+      syncArmed = false;
+      clearTimeout(syncArmTimer);
+      try { localStorage.removeItem(SYNC_KEY_STORE); localStorage.removeItem(SYNC_STATE_STORE); } catch (_) {}
+      updateSyncCardDom();
+      toast('同期を切りました（端末内の除外・応募済みはそのまま残ります）');
+    }
   }
 
   /* ---------------- clipboard / toast ---------------- */
@@ -511,7 +1235,33 @@
     '.cmelHistTxt{flex:1;min-width:0}' +
     '.cmelHistToggle{flex:none;border:1px solid #d9a441!important;background:#fff!important;color:#7a4b00!important;border-radius:999px!important;padding:4px 10px!important;font-size:10px!important;font-weight:800;line-height:1.2!important;min-height:0!important;box-shadow:none!important;white-space:nowrap;cursor:pointer}' +
     '.cmelHistToggle[aria-pressed="true"]{background:#7a4b00!important;border-color:#7a4b00!important;color:#fff!important}' +
-    '.cmelHistOn .ltFeedCard[data-cmel-hist="1"]{display:none!important}';
+    '.cmelHistOn .ltFeedCard[data-cmel-hist="1"]{display:none!important}' +
+    '.cmelSync{background:#f7fbff;border:1px solid #cfe1f5;border-radius:16px;box-shadow:0 4px 12px #0b4a6f09;margin:0 0 10px;color:#14111b;overflow:hidden}' +
+    '.cmelSync .cmelFold{margin:0}' +
+    '.cmelSync .cmelSum{list-style:none;display:flex;align-items:center;gap:8px;padding:10px 12px;cursor:pointer;min-height:0;background:transparent;border:0}' +
+    '.cmelSync .cmelSum::-webkit-details-marker{display:none}' +
+    '.cmelSync .cmelSum::marker{content:""}' +
+    '.cmelSync .cmelIc{flex:none;font-size:15px;line-height:1}' +
+    '.cmelSync .cmelTtl{flex:1;min-width:0;display:flex;flex-direction:column;text-align:left}' +
+    '.cmelSync .cmelTtl b{font-size:13px;font-weight:800;line-height:1.4;letter-spacing:.01em}' +
+    '.cmelSync .cmelTtl small{font-size:10px;line-height:1.4;color:#4c6a86;font-weight:600;margin:0}' +
+    '.cmelSync .cmelState{flex:none;font-size:10px;font-weight:800;border-radius:999px;padding:2px 8px;background:#e6eef6;color:#51657a;line-height:1.4;white-space:nowrap}' +
+    '.cmelSync .cmelState.ok{background:#d9f2e6;color:#0b6b4f}' +
+    '.cmelSync .cmelChev{flex:none;font-size:12px;color:#4c6a86;transition:transform .15s;display:inline-block;line-height:1}' +
+    '.cmelSync details[open] .cmelChev{transform:rotate(180deg)}' +
+    '.cmelSync .cmelBody{padding:0 12px 12px;border-top:1px solid #dce9f5}' +
+    '.cmelSync .cmelNote{margin:8px 0;font-size:10px;line-height:1.5;color:#3d5a73;font-weight:700}' +
+    '.cmelSync .cmelSyncMeta{margin:0 0 8px;font-size:10.5px;font-weight:800;color:#234b67;line-height:1.5}' +
+    '.cmelSync .cmelSyncMeta.warn{color:#b42318}' +
+    '.cmelSync .cmelSyncOps{display:flex;flex-wrap:wrap;gap:6px;min-width:0}' +
+    '.cmelSync .cmelSyncBtn{border:1px solid #a9c6e0!important;background:#fff!important;color:#1d3f5c!important;border-radius:999px!important;padding:7px 12px!important;font-size:11px!important;font-weight:800;line-height:1.2!important;min-height:0!important;box-shadow:none!important;white-space:nowrap;touch-action:manipulation;cursor:pointer;font-family:inherit}' +
+    '.cmelSync .cmelSyncBtn.primary{background:linear-gradient(125deg,#2f8fd6,#1d5fa7)!important;border-color:transparent!important;color:#fff!important}' +
+    '.cmelSync .cmelSyncBtn.warn{border-color:#e9b1ab!important;color:#b42318!important;background:#fff7f6!important}' +
+    '.cmelSync .cmelSyncBtn.warn.armed{background:#fdeceb!important}' +
+    '.cmelSync .cmelSyncBtn:active{transform:scale(.96)}' +
+    '.cmelSync .cmelSyncJoin{display:flex;gap:6px;align-items:center;min-width:0}' +
+    '.cmelSync .cmelSyncIn{flex:1;min-width:0;display:block;box-sizing:border-box;background:#fff!important;border:1px solid #b9d0e4!important;border-radius:8px!important;padding:7px 8px!important;font-size:16px!important;line-height:1.25;font-weight:600;color:#14111b;font-family:inherit;min-height:0!important;height:auto;margin:0!important}' +
+    '.cmelSync .cmelSyncIn:focus{outline:2px solid #2f8fd6;border-color:#2f8fd6!important}';
 
   function ensureStyle(root) {
     if (root.querySelector('#' + STYLE_ID)) return;
@@ -709,6 +1459,7 @@
     var smain = sroot ? sroot.querySelector('main') : null;
     if (smain) updateStoreBar(smain);
     toast('「' + st + '」を店ごと除外しました（上部の「除外店」バーから解除できます）');
+    scheduleSyncSoon(160);
   }
   function onStoreBtnClick(e) {
     var b = e.currentTarget;
@@ -958,11 +1709,20 @@
     }
     syncCards(main);
 
-    // 購入履歴バー（マイプロフカードの直後。件数と「隠す」トグル）
+    // ☁️ 端末間の同期カード（マイプロフカードの直下）
+    if (!main.querySelector('#' + SYNC_CARD_ID)) {
+      var syncCard = buildSyncCard();
+      var profEl = main.querySelector('#' + CARD_ID);
+      if (profEl && profEl.parentNode === main) profEl.insertAdjacentElement('afterend', syncCard);
+      else main.insertBefore(syncCard, main.firstChild);
+    }
+    updateSyncCardDom();
+
+    // 購入履歴バー（同期カードの直後。件数と「隠す」トグル）
     if (!main.querySelector('#' + HIST_BAR_ID)) {
       var hb = buildHistBar();
-      var prof = main.querySelector('#' + CARD_ID);
-      if (prof && prof.parentNode === main) prof.insertAdjacentElement('afterend', hb);
+      var anchor = main.querySelector('#' + SYNC_CARD_ID) || main.querySelector('#' + CARD_ID);
+      if (anchor && anchor.parentNode === main) anchor.insertAdjacentElement('afterend', hb);
       else main.insertBefore(hb, main.firstChild);
     }
     updateHistBar(main);
@@ -986,6 +1746,7 @@
 
   function needsSync(app) {
     if (!app.querySelector('#' + CARD_ID)) return true;
+    if (!app.querySelector('#' + SYNC_CARD_ID)) return true;
     if (!app.querySelector('#' + HIST_BAR_ID)) return true;
     if (!app.querySelector('#' + STORE_BAR_ID)) return true;
     if (!app.querySelector('#cmPushCard')) return true;
@@ -1025,8 +1786,28 @@
     }, 250);
   }
 
+  function initSyncEngine() {
+    var linked = false;
+    try { linked = consumeSyncHash(); } catch (_) {}
+    var key = getSyncKey();
+    if (linked) {
+      /* #sync= で接続した直後：サーバーの状態を取り込む */
+      ensureSyncWatchers();
+      setTimeout(function () { toast('☁️ 同期コードで接続しました'); }, 600);
+      syncNow({ reason: 'link' });
+      return;
+    }
+    if (!key || !SYNC_KEY_RE.test(key)) return;  /* 同期コード未設定の端末は通信も同期も一切しない */
+    ensureSyncWatchers();
+    syncNow({ reason: 'load' });
+  }
+
   /* 判定ロジックの単体テスト用フック（画面には出さない） */
   try { window.__cmEntryHist = { needPurchaseHistory: needPurchaseHistory, histText: histText }; } catch (_) {}
+  /* 同期エンジンの検証用フック（非個人情報のみ） */
+  try { window.__cmEntrySync = { facts: factsSnapshot, syncNow: syncNow, state: loadSyncState, hasKey: function () { return !!getSyncKey(); } }; } catch (_) {}
+
+  initSyncEngine();
 
   if (!isTarget()) return;
   waitForRoot(setup);
