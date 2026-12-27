@@ -1,10 +1,11 @@
 /* CARD MARKET — ⚡ 1タップ応募ランチャー（cm=32 抽選・予約）
    ・「⚡ 応募用マイプロフ」折りたたみカード
      入力内容はこの端末の localStorage（cm_entry_profile_v1）だけに保存。外部・サーバーへは一切送信しない。
-     登録済みの項目は「1タップで1項目だけコピー」チップ（姓名・姓・名・セイメイ・セイ・メイ・〒・住所・電話・メール・X・定型文）から個別にコピーできる。
+     登録済みの項目は「1タップで1項目だけコピー」チップ（姓名・姓・名・セイメイ・セイ・メイ・〒・住所・電話・メール・X・会員番号・プレイヤーID・定型文）から個別にコピーできる。
+     会員番号（ふるいち会員番号・任意）とプレイヤーID（任意）も保存でき、値が入っている時だけチップに出る（LivePocket等の入力欄に1タップで貼れる）。
    ・各抽選カードに応募種別ごとのワンタップボタンを追加
      - X抽選         : 📋 定型文コピーして開く（コピー→トースト→新タブで開く。自動フォロー・自動RP・自動リプは一切しない）＋ 📋 項目コピー（個別チップ展開）
-     - Googleフォーム / LivePocket / BASE・Shopify / Web抽選 : 📋 項目コピー（姓・名・セイ・メイ・〒・住所・電話・メール・X を1個ずつコピー）＋ ⚡ 開く
+     - Googleフォーム / LivePocket / BASE・Shopify / Web抽選 : 📋 項目コピー（姓・名・セイ・メイ・〒・住所・電話・メール・X・会員番号・プレイヤーID を1個ずつコピー）＋ ⚡ 開く
        展開パネル内の「全部まとめてコピー」で従来の一括コピーも可能
    ・各抽選カードに「× 店ごと受けない」を追加（店舗単位の永続除外）
      除外した店名はこの端末の localStorage（cm_lt_dismissed_stores_v1）だけに保存し、同じ店のカードはIDが変わっても非表示。
@@ -21,7 +22,7 @@
   var STYLE_ID = 'cmEntryStyle';
   var TOAST_ID = 'cmEntryToast';
 
-  var FIELDS = ['last', 'first', 'kanaLast', 'kanaFirst', 'postal', 'address', 'tel', 'email', 'x', 'memo'];
+  var FIELDS = ['last', 'first', 'kanaLast', 'kanaFirst', 'postal', 'address', 'tel', 'email', 'x', 'memberNo', 'playerId', 'memo'];
   var TITLE_NAMES = { pokemon: 'ポケモンカード', one_piece: 'ONE PIECEカード', yu_gi_oh: '遊戯王', union_arena: 'UNION ARENA', dragon_ball: 'ドラゴンボール' };
   var KIND_LABEL = { x: 'X抽選', google_form: 'Googleフォーム', livepocket: 'LivePocket', base_shopify: 'BASE/Shopify', web: 'Web抽選' };
   /* 1タップ個別コピーの項目定義（label=チップ表示・name=トースト表示） */
@@ -37,6 +38,8 @@
     { key: 'tel', label: '電話', name: '電話番号' },
     { key: 'email', label: 'メール', name: 'メールアドレス' },
     { key: 'x', label: 'X', name: 'Xハンドル' },
+    { key: 'memberNo', label: '会員番号', name: '会員番号' },
+    { key: 'playerId', label: 'プレイヤーID', name: 'プレイヤーID' },
     { key: 'memo', label: '定型文', name: '定型文' }
   ];
   var CARD_CHIP_ITEMS = [
@@ -48,7 +51,9 @@
     { key: 'address', label: '住所', name: '住所' },
     { key: 'tel', label: '電話', name: '電話番号' },
     { key: 'email', label: 'メール', name: 'メールアドレス' },
-    { key: 'x', label: 'X', name: 'Xハンドル' }
+    { key: 'x', label: 'X', name: 'Xハンドル' },
+    { key: 'memberNo', label: '会員番号', name: '会員番号' },
+    { key: 'playerId', label: 'プレイヤーID', name: 'プレイヤーID' }
   ];
   var CARD_X_EXTRA = [{ key: 'memo', label: '定型文', name: '定型文' }];
 
@@ -556,6 +561,8 @@
             inputHtml('address', '住所', 'text', '都道府県・市区町村・番地・建物', true) +
             inputHtml('email', 'メールアドレス', 'email', 'example@example.com', true, 'inputmode="email"') +
             inputHtml('x', 'Xハンドル（任意）', 'text', '@example', true) +
+            inputHtml('memberNo', 'ふるいち会員番号（任意）', 'text', '1234567890', true) +
+            inputHtml('playerId', 'プレイヤーID（任意）', 'text', '1234567890', true) +
             textareaHtml('memo', '定型リプ文・メモ（任意）', '例：【応募】{商品名} 抽選希望です！よろしくお願いします。') +
           '</div>' +
           '<div class="cmelOps">' +
