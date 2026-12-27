@@ -1,22 +1,56 @@
 /* CARD MARKET — ⚡ 1タップ応募ランチャー（cm=32 抽選・予約）
    ・「⚡ 応募用マイプロフ」折りたたみカード
      入力内容はこの端末の localStorage（cm_entry_profile_v1）だけに保存。外部・サーバーへは一切送信しない。
+     登録済みの項目は「1タップで1項目だけコピー」チップ（姓名・姓・名・セイメイ・セイ・メイ・〒・住所・電話・メール・X・定型文）から個別にコピーできる。
    ・各抽選カードに応募種別ごとのワンタップボタンを追加
-     - X抽選         : 📋 定型文コピーして開く（コピー→トースト→新タブで開く。自動フォロー・自動RP・自動リプは一切しない）
-     - Googleフォーム / LivePocket / BASE・Shopify / Web抽選 : 📋 住所・連絡先コピー ＋ ⚡ 開く
+     - X抽選         : 📋 定型文コピーして開く（コピー→トースト→新タブで開く。自動フォロー・自動RP・自動リプは一切しない）＋ 📋 項目コピー（個別チップ展開）
+     - Googleフォーム / LivePocket / BASE・Shopify / Web抽選 : 📋 項目コピー（姓・名・セイ・メイ・〒・住所・電話・メール・X を1個ずつコピー）＋ ⚡ 開く
+       展開パネル内の「全部まとめてコピー」で従来の一括コピーも可能
+   ・各抽選カードに「× 店ごと受けない」を追加（店舗単位の永続除外）
+     除外した店名はこの端末の localStorage（cm_lt_dismissed_stores_v1）だけに保存し、同じ店のカードはIDが変わっても非表示。
+     上部の「除外店：N件 [管理・解除]」バーから1タップで個別解除できる。
    ・自動送信・自動応募・自動購入は一切しない（コピーとページを開くだけ）。 */
 (function () {
   'use strict';
 
   var PROFILE_KEY = 'cm_entry_profile_v1';
+  var STORE_DISMISS_KEY = 'cm_lt_dismissed_stores_v1';
   var CARD_ID = 'cmEntryProf';
   var HIST_BAR_ID = 'cmelHistBar';
+  var STORE_BAR_ID = 'cmelStoreBar';
   var STYLE_ID = 'cmEntryStyle';
   var TOAST_ID = 'cmEntryToast';
 
   var FIELDS = ['last', 'first', 'kanaLast', 'kanaFirst', 'postal', 'address', 'tel', 'email', 'x', 'memo'];
   var TITLE_NAMES = { pokemon: 'ポケモンカード', one_piece: 'ONE PIECEカード', yu_gi_oh: '遊戯王', union_arena: 'UNION ARENA', dragon_ball: 'ドラゴンボール' };
   var KIND_LABEL = { x: 'X抽選', google_form: 'Googleフォーム', livepocket: 'LivePocket', base_shopify: 'BASE/Shopify', web: 'Web抽選' };
+  /* 1タップ個別コピーの項目定義（label=チップ表示・name=トースト表示） */
+  var PROF_CHIP_ITEMS = [
+    { key: 'fullName', label: '姓名', name: '姓名' },
+    { key: 'last', label: '姓', name: '姓' },
+    { key: 'first', label: '名', name: '名' },
+    { key: 'fullKana', label: 'セイメイ', name: 'セイメイ' },
+    { key: 'kanaLast', label: 'セイ', name: 'セイ' },
+    { key: 'kanaFirst', label: 'メイ', name: 'メイ' },
+    { key: 'postal', label: '〒', name: '郵便番号' },
+    { key: 'address', label: '住所', name: '住所' },
+    { key: 'tel', label: '電話', name: '電話番号' },
+    { key: 'email', label: 'メール', name: 'メールアドレス' },
+    { key: 'x', label: 'X', name: 'Xハンドル' },
+    { key: 'memo', label: '定型文', name: '定型文' }
+  ];
+  var CARD_CHIP_ITEMS = [
+    { key: 'last', label: '姓', name: '姓' },
+    { key: 'first', label: '名', name: '名' },
+    { key: 'kanaLast', label: 'セイ', name: 'セイ' },
+    { key: 'kanaFirst', label: 'メイ', name: 'メイ' },
+    { key: 'postal', label: '〒', name: '郵便番号' },
+    { key: 'address', label: '住所', name: '住所' },
+    { key: 'tel', label: '電話', name: '電話番号' },
+    { key: 'email', label: 'メール', name: 'メールアドレス' },
+    { key: 'x', label: 'X', name: 'Xハンドル' }
+  ];
+  var CARD_X_EXTRA = [{ key: 'memo', label: '定型文', name: '定型文' }];
 
   var saved = null;       // 保存済みプロフィール（localStorage 由来）
   var draft = null;       // 入力中（未保存）の値
@@ -28,6 +62,9 @@
   var scheduled = false;
   var observerApp = null;
   var histHidden = false; // 「購入履歴必要」を隠すトグル（既定OFF・保存しない）
+  var openPanels = {};    // カード内の個別コピー展開状態（保存しない）
+  var excludedStores = null; // 店ごと除外した店名（正規化済み）の配列キャッシュ
+  var storeMgrOpen = false;  // 除外店の管理・解除リストを開いているか（保存しない）
 
   /* ---------------- helpers ---------------- */
 
@@ -137,6 +174,184 @@
     if (/(^|\.)livepocket\.jp$/.test(host)) return 'livepocket';
     if (/(^|\.)thebase\.(in|com)$/.test(host) || /(^|\.)base\.shop$/.test(host) || /(^|\.)base\.ec$/.test(host) || /(^|\.)myshopify\.com$/.test(host)) return 'base_shopify';
     return 'web';
+  }
+
+  /* ---------------- 1項目だけコピー（個別チップ） ---------------- */
+
+  function joinParts() {
+    var a = [];
+    for (var i = 0; i < arguments.length; i++) {
+      var t = trim(arguments[i]);
+      if (t) a.push(t);
+    }
+    return a.join(' ');
+  }
+  /* キーに対応する「その項目だけ」の値。memo は抽選カード文脈(f)があれば商品名を差し込んだ定型文 */
+  function copyValue(key, p, f) {
+    p = p || {};
+    if (key === 'fullName') return joinParts(p.last, p.first);
+    if (key === 'fullKana') return joinParts(p.kanaLast, p.kanaFirst);
+    if (key === 'memo' && f) return trim(xText(f, p));
+    return trim(p[key]);
+  }
+  function copyNameOf(key, f) {
+    var list = PROF_CHIP_ITEMS;
+    for (var i = 0; i < list.length; i++) if (list[i].key === key) return key === 'memo' && f ? '定型文' : list[i].name;
+    return key;
+  }
+  function chipBtn(it, id) {
+    return '<button type="button" class="cmelChip" data-cmel-copy="' + esc(it.key) + '"' +
+      (id ? ' data-cmel-id="' + esc(id) + '"' : '') +
+      ' aria-label="' + esc(it.name) + 'だけコピー"><span class="cmelChipTx">' + esc(it.label) + '</span></button>';
+  }
+  function flashChip(btn) {
+    var tx = btn.querySelector('.cmelChipTx');
+    if (!tx) return;
+    if (!btn.getAttribute('data-cmel-orig')) btn.setAttribute('data-cmel-orig', tx.textContent);
+    tx.textContent = '✓ ' + btn.getAttribute('data-cmel-orig');
+    btn.classList.add('copied');
+    clearTimeout(btn._cmelT || 0);
+    btn._cmelT = setTimeout(function () {
+      btn.classList.remove('copied');
+      tx.textContent = btn.getAttribute('data-cmel-orig');
+    }, 1400);
+  }
+  function onCopyChip(btn) {
+    var key = btn.getAttribute('data-cmel-copy');
+    var id = btn.getAttribute('data-cmel-id');
+    var f = id ? feedById()[id] : null;
+    var p = currentProfile();
+    var val = copyValue(key, p, f);
+    if (!val) {
+      toast('マイプロフに未登録の項目です');
+      return;
+    }
+    var nm = copyNameOf(key, f);
+    copyText(val).then(function (ok) {
+      if (!ok) { toast('コピーできませんでした。マイプロフを開いて手動でコピーしてね'); return; }
+      toast('✅ ' + nm + 'をコピーしました');
+      flashChip(btn);
+    });
+  }
+
+  /* ---------------- 店ごと受けない（店舗単位の永続除外） ---------------- */
+
+  /* 店名のブレを吸収：NFKC（全角英数・記号の統一）→ 小文字化 → 空白（前後・連続・全角）を除去して比較する。
+     例: 「ティアワン　渋谷・浜松」と「ティアワン 渋谷・浜松」は同じ店として扱う */
+  function normStore(s) {
+    var t = String(s == null ? '' : s);
+    try { t = t.normalize('NFKC'); } catch (_) {}
+    return t.toLowerCase().replace(/\s+/g, '');
+  }
+  function loadExcludedStores() {
+    if (excludedStores) return excludedStores;
+    var out = [];
+    try {
+      var a = JSON.parse(localStorage.getItem(STORE_DISMISS_KEY) || '[]');
+      if (Array.isArray(a)) {
+        for (var i = 0; i < a.length; i++) {
+          if (typeof a[i] !== 'string') continue;
+          var k = normStore(a[i]);
+          if (k && out.indexOf(k) < 0) out.push(k);
+        }
+      }
+    } catch (_) {}
+    excludedStores = out;
+    return out;
+  }
+  function saveExcludedStores(list) {
+    excludedStores = list;
+    try { localStorage.setItem(STORE_DISMISS_KEY, JSON.stringify(list)); } catch (_) {}
+  }
+  function isStoreExcluded(store) {
+    var k = normStore(store);
+    if (!k) return false;
+    var list = loadExcludedStores();
+    for (var i = 0; i < list.length; i++) if (list[i] === k) return true;
+    return false;
+  }
+  /* 正規化キーに一致する現行フィードの店名（表示用。見つからなければキーそのまま） */
+  function storeDisplayName(key) {
+    var list = feedList();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && normStore(list[i].store) === key) return trim(list[i].store);
+    }
+    return key;
+  }
+  function applyStoreFilter() {
+    var root = findRoot();
+    if (!root) return;
+    var main = root.querySelector('main');
+    if (!main) return;
+    var cards = main.querySelectorAll('.ltFeedCard[data-ltcard]');
+    var byId = feedById();
+    for (var i = 0; i < cards.length; i++) {
+      var f = byId[cards[i].getAttribute('data-ltcard')];
+      var hide = !!(f && isStoreExcluded(f.store));
+      cards[i].setAttribute('data-cmel-storehide', hide ? '1' : '0');
+    }
+    main.classList.toggle('cmelStoreOn', loadExcludedStores().length > 0);
+  }
+  function buildStoreBar() {
+    var bar = document.createElement('div');
+    bar.className = 'cmelStoreBar';
+    bar.id = STORE_BAR_ID;
+    bar.setAttribute('role', 'note');
+    bar.innerHTML =
+      '<span class="cmelStoreTxt"><span aria-hidden="true">🚫</span> 除外店：<b data-cmel-store-count="1">0</b>件</span>' +
+      '<button type="button" class="cmelStoreToggle" data-cmel-store-toggle="1" aria-expanded="false">管理・解除</button>' +
+      '<span class="cmelStoreList" data-cmel-store-list="1" hidden></span>';
+    bar.hidden = true;
+    bar.addEventListener('click', function (e) {
+      var tg = e.target && e.target.closest ? e.target.closest('[data-cmel-store-toggle]') : null;
+      var rs = e.target && e.target.closest ? e.target.closest('[data-cmel-store-restore]') : null;
+      var root = findRoot();
+      var main = root ? root.querySelector('main') : null;
+      if (tg) {
+        e.preventDefault(); e.stopPropagation();
+        storeMgrOpen = !storeMgrOpen;
+        if (main) updateStoreBar(main);
+        return;
+      }
+      if (rs) {
+        e.preventDefault(); e.stopPropagation();
+        var key = rs.getAttribute('data-cmel-store-restore');
+        var name = storeDisplayName(key);
+        var list = loadExcludedStores().slice();
+        var idx = list.indexOf(key);
+        if (idx >= 0) list.splice(idx, 1);
+        saveExcludedStores(list);
+        if (!list.length) storeMgrOpen = false;
+        if (main) updateStoreBar(main);
+        toast('「' + name + '」の除外を解除しました');
+      }
+    });
+    return bar;
+  }
+  function updateStoreBar(main) {
+    var bar = main.querySelector('#' + STORE_BAR_ID);
+    if (!bar) return;
+    var list = loadExcludedStores();
+    var tog = bar.querySelector('[data-cmel-store-toggle]');
+    var box = bar.querySelector('[data-cmel-store-list]');
+    var cnt = bar.querySelector('[data-cmel-store-count]');
+    if (!list.length) storeMgrOpen = false;
+    bar.hidden = list.length === 0;
+    if (cnt) cnt.textContent = String(list.length);
+    if (box) {
+      var html = '';
+      for (var i = 0; i < list.length; i++) {
+        html += '<button type="button" class="cmelStoreChip" data-cmel-store-restore="' + esc(list[i]) + '" aria-label="' + esc(storeDisplayName(list[i])) + 'の除外を解除">' +
+          '<span class="cmelStoreName">' + esc(storeDisplayName(list[i])) + '</span><span class="cmelStoreX">× 解除</span></button>';
+      }
+      box.innerHTML = html;
+      box.hidden = !storeMgrOpen;
+    }
+    if (tog) {
+      tog.setAttribute('aria-expanded', storeMgrOpen ? 'true' : 'false');
+      tog.textContent = storeMgrOpen ? '閉じる' : '管理・解除';
+    }
+    applyStoreFilter();
   }
 
   /* ---------------- clipboard / toast ---------------- */
@@ -259,6 +474,30 @@
     '.cmelKind{font-size:9.5px;font-weight:800;color:#6d6455;background:#f3ecdc;border:1px solid #e6d9be;border-radius:999px;padding:2px 8px;line-height:1.4;margin-right:auto;white-space:nowrap}' +
     '.cmelBtn{border:1px solid #c9b98f!important;background:#fffaf0!important;color:#2b2733!important;border-radius:999px!important;padding:5px 11px!important;font-size:10.5px!important;font-weight:800;line-height:1.2!important;min-height:0!important;box-shadow:none!important;white-space:nowrap;touch-action:manipulation}' +
     '.cmelBtn.primary{background:linear-gradient(125deg,#8b5cf6,#5b21b6)!important;border-color:transparent!important;color:#fff!important}' +
+    '.cmelProf .cmelProfChips{padding:0 12px 10px;min-width:0}' +
+    '.cmelProf .cmelProfChips[hidden]{display:none}' +
+    '.cmelChipsTtl{display:block;font-size:9.5px;font-weight:800;color:#77694f;line-height:1.5;margin:0 0 5px;text-align:left}' +
+    '.cmelChips{display:flex;flex-wrap:wrap;gap:5px;min-width:0}' +
+    '.cmelChip{display:inline-flex;align-items:center;justify-content:center;border:1px solid #c9b98f!important;background:#fffaf0!important;color:#2b2733!important;border-radius:999px!important;padding:6px 12px!important;font-size:11.5px!important;font-weight:800;line-height:1.2!important;min-height:0!important;box-shadow:none!important;white-space:nowrap;touch-action:manipulation;cursor:pointer;font-family:inherit}' +
+    '.cmelChip:active{transform:scale(.95)}' +
+    '.cmelChip.copied{background:#0b6b4f!important;border-color:#0b6b4f!important;color:#fff!important}' +
+    '.cmelPanel{flex:1 1 100%;box-sizing:border-box;margin:6px 0 2px;padding:9px 10px 10px;border:1px solid #e6d9be;border-radius:12px;background:#faf6ec;min-width:0}' +
+    '.cmelPanel[hidden]{display:none}' +
+    '.cmelPanel .cmelChips{gap:6px}' +
+    '.cmelPanelFoot{display:flex;justify-content:flex-end;margin-top:8px}' +
+    '.cmelPanelAll{border:1px solid #d9cbb0!important;background:#fff!important;color:#6d6455!important;border-radius:999px!important;padding:4px 10px!important;font-size:10px!important;font-weight:800;line-height:1.2!important;min-height:0!important;box-shadow:none!important;white-space:nowrap;cursor:pointer}' +
+    '.cmelPanelHint{display:block;font-size:10.5px;font-weight:700;color:#6d6455;line-height:1.5}' +
+    '.cmelStoreBtn{border:1px solid #d9cbb0!important;background:#f6f2e9!important;color:#6d6455!important;border-radius:999px!important;padding:5px 11px!important;font-size:10px!important;font-weight:800;line-height:1.2!important;min-height:0!important;box-shadow:none!important;white-space:nowrap;cursor:pointer;touch-action:manipulation}' +
+    '.cmelStoreBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px;padding:7px 10px;border:1px dashed #b8a8e0;border-radius:12px;background:#f4f0fb;color:#4b2f8a;font-size:10.5px;font-weight:800;line-height:1.4}' +
+    '.cmelStoreBar[hidden]{display:none}' +
+    '.cmelStoreTxt{flex:1;min-width:0}' +
+    '.cmelStoreToggle{flex:none;border:1px solid #8b5cf6!important;background:#fff!important;color:#5b21b6!important;border-radius:999px!important;padding:4px 10px!important;font-size:10px!important;font-weight:800;line-height:1.2!important;min-height:0!important;box-shadow:none!important;white-space:nowrap;cursor:pointer}' +
+    '.cmelStoreList{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;min-width:0}' +
+    '.cmelStoreList[hidden]{display:none}' +
+    '.cmelStoreChip{display:inline-flex;align-items:center;gap:6px;max-width:100%;min-width:0;border:1px solid #c9b8ec!important;background:#fff!important;color:#2b2733!important;border-radius:12px!important;padding:5px 9px!important;font-size:10.5px!important;font-weight:800;line-height:1.3!important;min-height:0!important;box-shadow:none!important;cursor:pointer;text-align:left;font-family:inherit}' +
+    '.cmelStoreName{min-width:0;overflow-wrap:anywhere;word-break:break-word}' +
+    '.cmelStoreX{flex:none;color:#b42318;font-weight:800;white-space:nowrap}' +
+    '.cmelStoreOn .ltFeedCard[data-cmel-storehide="1"]{display:none!important}' +
     '.cmelToast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom,0px));transform:translate(-50%,8px);max-width:calc(100vw - 32px);width:max-content;box-sizing:border-box;background:#14111b;color:#fff;font-size:12px;font-weight:700;line-height:1.5;padding:10px 14px;border-radius:12px;box-shadow:0 8px 24px #00000040;z-index:9999;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;text-align:center;overflow-wrap:anywhere;word-break:break-word}' +
     '.cmelToast.show{opacity:1;transform:translate(-50%,0)}' +
     '.cmelWarn{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:800;color:#8a1c13;background:#fdeceb;border:1px solid #e9b1ab;border-radius:999px;padding:2px 8px;line-height:1.45;white-space:nowrap}' +
@@ -324,7 +563,8 @@
             '<button type="button" class="cmelClear' + (clearArmed ? ' armed' : '') + '" data-cmel-clear="1">' + (clearArmed ? 'もう一度押すと消去' : 'すべて消去') + '</button>' +
           '</div>' +
         '</div>' +
-      '</details>';
+      '</details>' +
+      '<div class="cmelProfChips" data-cmel-profchips="1" hidden></div>';
 
     var fold = sec.querySelector('details');
     fold.addEventListener('toggle', function () { profOpen = !!fold.open; }, true);
@@ -336,9 +576,13 @@
     });
 
     sec.addEventListener('click', function (e) {
+      var chipEl = e.target.closest ? e.target.closest('[data-cmel-copy]') : null;
       var saveBtn = e.target.closest ? e.target.closest('[data-cmel-save]') : null;
       var clrBtn = e.target.closest ? e.target.closest('[data-cmel-clear]') : null;
-      if (saveBtn) {
+      if (chipEl) {
+        e.preventDefault(); e.stopPropagation();
+        onCopyChip(chipEl);
+      } else if (saveBtn) {
         e.preventDefault(); e.stopPropagation();
         doSave(sec);
       } else if (clrBtn) {
@@ -346,7 +590,22 @@
         onClear(sec, clrBtn);
       }
     });
+    renderProfChips(sec);
     return sec;
+  }
+
+  /* マイプロフカードの個別コピーチップ（登録済みの項目だけ表示） */
+  function renderProfChips(sec) {
+    var wrap = sec.querySelector('[data-cmel-profchips]');
+    if (!wrap) return;
+    var p = getSaved();
+    var html = '';
+    for (var i = 0; i < PROF_CHIP_ITEMS.length; i++) {
+      if (copyValue(PROF_CHIP_ITEMS[i].key, p)) html += chipBtn(PROF_CHIP_ITEMS[i], '');
+    }
+    if (!html) { wrap.hidden = true; wrap.innerHTML = ''; return; }
+    wrap.hidden = false;
+    wrap.innerHTML = '<span class="cmelChipsTtl">1タップで1項目だけコピー</span><span class="cmelChips">' + html + '</span>';
   }
 
   function collectValues(sec) {
@@ -377,6 +636,8 @@
     saved = obj;
     draft = null;
     syncChip(sec);
+    renderProfChips(sec);
+    refreshPanels();
     toast('マイプロフを保存しました（この端末だけ）');
   }
 
@@ -402,6 +663,8 @@
     for (var i = 0; i < els.length; i++) els[i].value = '';
     draft = null;
     syncChip(sec);
+    renderProfChips(sec);
+    refreshPanels();
     btn.textContent = 'すべて消去';
     btn.classList.remove('armed');
     toast('マイプロフを消去しました');
@@ -426,6 +689,42 @@
     return need ? '<span class="cmelWarn" data-cmel-hist-badge="1" aria-label="購入履歴が必要な抽選">⚠️ 購入履歴必要</span>' : '';
   }
 
+  function doStoreExclude(id, f) {
+    if (!f) f = feedById()[id];
+    if (!f) return;
+    var st = trim(f.store);
+    if (!st) { toast('店舗名が未確認のため店ごと除外できません'); return; }
+    var skey = normStore(st);
+    var slist = loadExcludedStores().slice();
+    if (slist.indexOf(skey) < 0) slist.push(skey);
+    saveExcludedStores(slist);
+    var sroot = findRoot();
+    var smain = sroot ? sroot.querySelector('main') : null;
+    if (smain) updateStoreBar(smain);
+    toast('「' + st + '」を店ごと除外しました（上部の「除外店」バーから解除できます）');
+  }
+  function onStoreBtnClick(e) {
+    var b = e.currentTarget;
+    e.preventDefault();
+    e.stopPropagation();
+    if (b) doStoreExclude(b.getAttribute('data-cmel-storeid'));
+  }
+
+  function doCopyAll(id) {
+    var f = feedById()[id];
+    if (!f) return;
+    var pr = currentProfile();
+    if (!hasAny(pr)) {
+      openProfile();
+      toast('先に「⚡ 応募用マイプロフ」を入力して保存してね');
+      return;
+    }
+    copyText(addrText(pr)).then(function (ok) {
+      if (ok) toast('住所・連絡先をまとめてコピーしました');
+      else toast('コピーできませんでした。マイプロフを開いて手動でコピーしてね');
+    });
+  }
+
   function onCardButton(e) {
     var b = e.target && e.target.closest ? e.target.closest('button[data-cmel-act]') : null;
     if (!b) return;
@@ -440,7 +739,27 @@
       openUrl(f.url);
       return;
     }
-    var kind = detectKind(f);
+    if (act === 'panel') {
+      var pr0 = currentProfile();
+      if (!hasAny(pr0)) {
+        openProfile();
+        toast('先に「⚡ 応募用マイプロフ」を入力して保存してね');
+        return;
+      }
+      var cardEl = b.closest ? b.closest('.ltFeedCard') : null;
+      var panelEl = cardEl ? cardEl.querySelector('.cmelPanel') : null;
+      if (!panelEl) return;
+      var willOpen = panelEl.hidden;
+      panelEl.hidden = !willOpen;
+      openPanels[id] = willOpen;
+      b.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+      if (willOpen) { try { panelEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {} }
+      return;
+    }
+    if (act === 'store') {
+      doStoreExclude(id, f);
+      return;
+    }    var kind = detectKind(f);
     if (act === 'x') {
       var p = currentProfile();
       var text = xText(f, p);
@@ -452,17 +771,53 @@
       return;
     }
     if (act === 'addr') {
-      var pr = currentProfile();
-      if (!hasAny(pr)) {
-        openProfile();
-        toast('先に「⚡ 応募用マイプロフ」を入力して保存してね');
-        return;
-      }
-      var payload = addrText(pr);
-      copyText(payload).then(function (ok) {
-        if (ok) toast((KIND_LABEL[kind] || '応募フォーム') + '用に住所・連絡先をコピーしました → フォームの各欄に貼り付けてね');
-        else toast('コピーできませんでした。マイプロフを開いて手動でコピーしてね');
-      });
+      doCopyAll(id);
+    }
+  }
+
+  /* 抽選カード内の個別コピーパネル */
+  function cardPanelHtml(id, kind) {
+    var p = currentProfile();
+    var f = kind === 'x' ? feedById()[id] : null;
+    var items = CARD_CHIP_ITEMS.slice();
+    if (kind === 'x') items = items.concat(CARD_X_EXTRA);
+    var chips = '';
+    for (var i = 0; i < items.length; i++) {
+      if (copyValue(items[i].key, p, f)) chips += chipBtn(items[i], id);
+    }
+    if (!chips) return '<span class="cmelPanelHint">先に「⚡ 応募用マイプロフ」を入力して保存してね</span>';
+    var out = '<span class="cmelChipsTtl">1タップで1項目だけコピー</span><span class="cmelChips">' + chips + '</span>';
+    if (kind !== 'x') {
+      out += '<span class="cmelPanelFoot"><button type="button" class="cmelPanelAll" data-cmel-copyall="1" data-cmel-id="' + esc(id) + '">📋 全部まとめてコピー</button></span>';
+    }
+    return out;
+  }
+
+  function onPanelClick(e) {
+    var chipEl = e.target && e.target.closest ? e.target.closest('[data-cmel-copy]') : null;
+    if (chipEl) { e.preventDefault(); e.stopPropagation(); onCopyChip(chipEl); return; }
+    var allEl = e.target && e.target.closest ? e.target.closest('[data-cmel-copyall]') : null;
+    if (allEl) { e.preventDefault(); e.stopPropagation(); doCopyAll(allEl.getAttribute('data-cmel-id')); }
+  }
+
+  function buildCardPanel(id, kind) {
+    var el = document.createElement('div');
+    el.className = 'cmelPanel';
+    el.setAttribute('data-cmel-panel', id);
+    el.hidden = !openPanels[id];
+    el.innerHTML = cardPanelHtml(id, kind);
+    el.addEventListener('click', onPanelClick);
+    return el;
+  }
+
+  function refreshPanels() {
+    var root = findRoot();
+    if (!root) return;
+    var panels = root.querySelectorAll('.cmelPanel[data-cmel-panel]');
+    for (var i = 0; i < panels.length; i++) {
+      var id = panels[i].getAttribute('data-cmel-panel');
+      var f = feedById()[id];
+      panels[i].innerHTML = cardPanelHtml(id, f ? detectKind(f) : 'web');
     }
   }
 
@@ -483,10 +838,12 @@
       btns.className = 'cmelBtns';
       btns.setAttribute('data-cmel-for', id);
       var html = histBadgeHtml(hi.need) + '<span class="cmelKind">' + esc(KIND_LABEL[kind] || 'Web抽選') + '</span>';
+      var exp = openPanels[id] ? 'true' : 'false';
       if (kind === 'x') {
         html += '<button type="button" class="cmelBtn primary" data-cmel-act="x" data-cmel-id="' + esc(id) + '" aria-label="' + esc(KIND_LABEL[kind]) + '：定型文をコピーして応募ページを開く">📋 定型文コピーして開く</button>';
+        html += '<button type="button" class="cmelBtn" data-cmel-act="panel" data-cmel-id="' + esc(id) + '" aria-expanded="' + exp + '" aria-label="' + esc(KIND_LABEL[kind]) + '：姓名・X・定型文などを1項目ずつコピー">📋 項目コピー</button>';
       } else {
-        html += '<button type="button" class="cmelBtn primary" data-cmel-act="addr" data-cmel-id="' + esc(id) + '" aria-label="' + esc(KIND_LABEL[kind]) + '：住所・連絡先をコピー">📋 住所・連絡先コピー</button>';
+        html += '<button type="button" class="cmelBtn primary" data-cmel-act="panel" data-cmel-id="' + esc(id) + '" aria-expanded="' + exp + '" aria-label="' + esc(KIND_LABEL[kind]) + '：姓名・住所・電話などを1項目ずつコピー">📋 項目コピー</button>';
         if (f && /^https?:\/\//i.test(f.url || '')) {
           html += '<button type="button" class="cmelBtn" data-cmel-act="open" data-cmel-id="' + esc(id) + '" aria-label="' + esc(KIND_LABEL[kind]) + '：応募ページを開く">⚡ 開く</button>';
         }
@@ -496,6 +853,20 @@
       var dis = foot.querySelector('.ltDismissBtn');
       if (dis && dis.parentNode === foot) foot.insertBefore(btns, dis);
       else foot.appendChild(btns);
+      /* 既存の「× 受けない」の隣に「× 店ごと受けない」を小さく並べる */
+      if (f && trim(f.store)) {
+        var sbtn = document.createElement('button');
+        sbtn.type = 'button';
+        sbtn.className = 'cmelStoreBtn';
+        sbtn.setAttribute('data-cmel-act', 'store');
+        sbtn.setAttribute('data-cmel-storeid', id);
+        sbtn.setAttribute('aria-label', esc(trim(f.store)) + 'のカードを店ごと除外');
+        sbtn.textContent = '× 店ごと受けない';
+        sbtn.addEventListener('click', onStoreBtnClick);
+        if (dis && dis.parentNode === foot) foot.insertBefore(sbtn, dis);
+        else foot.appendChild(sbtn);
+      }
+      if (!card.querySelector('.cmelPanel')) card.appendChild(buildCardPanel(id, kind));
     }
   }
 
@@ -588,6 +959,15 @@
       else main.insertBefore(hb, main.firstChild);
     }
     updateHistBar(main);
+
+    // 除外店バー（購入履歴バーの直後。除外店が1件以上のときだけ表示）
+    if (!main.querySelector('#' + STORE_BAR_ID)) {
+      var sb = buildStoreBar();
+      var hbEl = main.querySelector('#' + HIST_BAR_ID);
+      if (hbEl && hbEl.parentNode === main) hbEl.insertAdjacentElement('afterend', sb);
+      else main.insertBefore(sb, main.firstChild);
+    }
+    updateStoreBar(main);
   }
 
   function schedule() {
@@ -600,6 +980,7 @@
   function needsSync(app) {
     if (!app.querySelector('#' + CARD_ID)) return true;
     if (!app.querySelector('#' + HIST_BAR_ID)) return true;
+    if (!app.querySelector('#' + STORE_BAR_ID)) return true;
     if (!app.querySelector('#cmPushCard')) return true;
     var cards = app.querySelectorAll('.ltFeedCard[data-ltcard]');
     for (var i = 0; i < cards.length; i++) if (!cards[i].querySelector('.cmelBtns')) return true;
