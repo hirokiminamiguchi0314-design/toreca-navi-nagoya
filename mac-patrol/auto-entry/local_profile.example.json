@@ -1,0 +1,27 @@
+{
+  "_about": "このファイルはダミー値だけの見本です。コピーして local_profile.json を作り、自分の情報に書き換えてください。local_profile.json は .gitignore 済みで GitHub には送られません。",
+  "_fields": {
+    "last": "姓（漢字）",
+    "first": "名（漢字）",
+    "kanaLast": "セイ（カナ・姓）",
+    "kanaFirst": "メイ（カナ・名）",
+    "fullName": "フルネーム（任意。空なら「姓 名」を使います）",
+    "postal": "郵便番号（例 000-0000）",
+    "address": "住所（都道府県・市区町村・番地・建物）",
+    "tel": "電話番号",
+    "email": "メールアドレス",
+    "x": "Xハンドル（任意・@付き）",
+    "memo": "自由メモ（任意）"
+  },
+  "last": "山田",
+  "first": "太郎",
+  "kanaLast": "ヤマダ",
+  "kanaFirst": "タロウ",
+  "fullName": "",
+  "postal": "000-0000",
+  "address": "〇〇県〇〇市〇〇町0-0-0 〇〇ビル000",
+  "tel": "090-0000-0000",
+  "email": "example@example.com",
+  "x": "@example",
+  "memo": ""
+}

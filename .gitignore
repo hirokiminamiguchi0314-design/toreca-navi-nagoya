@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.DS_Store
+
+# 個人プロフィール（auto-entry 用・絶対にコミットしない）
+mac-patrol/auto-entry/local_profile.json
+mac-patrol/auto-entry/screenshots/

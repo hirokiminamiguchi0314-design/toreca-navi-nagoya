@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=360">
+<title>CARD MARKET 応募フォーム自動入力</title>
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+<header class="hd">
+  <div class="hd-t"><b>⚡ 応募フォーム自動入力</b><small>CARD MARKET 抽選ランチャー</small></div>
+  <span class="hd-chip" id="stateChip">未登録</span>
+</header>
+
+<main>
+  <p class="note">🔒 このChromeの中だけに保存します（外部には送信しません）。<br>送信ボタンは絶対に押しません。</p>
+
+  <div class="grid">
+    <label>姓<input type="text" data-f="last" autocomplete="off" placeholder="山田"></label>
+    <label>名<input type="text" data-f="first" autocomplete="off" placeholder="太郎"></label>
+    <label>セイ<input type="text" data-f="kanaLast" autocomplete="off" placeholder="ヤマダ"></label>
+    <label>メイ<input type="text" data-f="kanaFirst" autocomplete="off" placeholder="タロウ"></label>
+    <label>郵便番号<input type="text" data-f="postal" autocomplete="off" inputmode="numeric" placeholder="000-0000"></label>
+    <label>電話番号<input type="tel" data-f="tel" autocomplete="off" inputmode="tel" placeholder="090-0000-0000"></label>
+    <label class="wide">住所<input type="text" data-f="address" autocomplete="off" placeholder="都道府県・市区町村・番地・建物"></label>
+    <label class="wide">メールアドレス<input type="email" data-f="email" autocomplete="off" inputmode="email" placeholder="example@example.com"></label>
+    <label class="wide">Xハンドル（任意）<input type="text" data-f="x" autocomplete="off" placeholder="@example"></label>
+    <label class="wide">メモ（任意）<textarea data-f="memo" rows="2" placeholder="自由メモ"></textarea></label>
+  </div>
+
+  <button type="button" id="autofillBtn" class="primary">⚡ このページに自動入力</button>
+
+  <div class="ops">
+    <button type="button" id="saveBtn" class="ghost">保存</button>
+    <button type="button" id="clearBtn" class="ghost danger">すべて消去</button>
+    <span id="saveMsg" class="saveMsg" role="status"></span>
+  </div>
+
+  <div id="result" class="result" role="status" aria-live="polite" hidden></div>
+</main>
+
+<script src="popup.js"></script>
+</body>
+</html>

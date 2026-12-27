@@ -1,0 +1,9 @@
+# 本人のプロフィール（絶対にコミットしない）
+local_profile.json
+
+# 自動応募スクリプトのスクリーンショット
+screenshots/
+
+# Python のキャッシュ
+__pycache__/
+*.pyc
