@@ -95,6 +95,7 @@
   var syncAgain = false;
   var syncWatchersOn = false;
   var syncUiTimer = 0;
+  var syncReloadTimer = 0;
 
   /* ---------------- helpers ---------------- */
 
@@ -780,6 +781,20 @@
     try { sessionStorage.setItem('cm_lt_sync_reload_at', String(now)); } catch (_) {}
     try { location.reload(); return true; } catch (_) { return false; }
   }
+  /* リロードを見送った（直近8秒以内の再読込・入力中など）場合、少し待ってから画面を揃える */
+  function markNeedSyncReload() {
+    try { sessionStorage.setItem('cm_lt_sync_need_reload', '1'); } catch (_) {}
+    if (syncReloadTimer) return;
+    syncReloadTimer = setInterval(function () {
+      var need = false;
+      try { need = sessionStorage.getItem('cm_lt_sync_need_reload') === '1'; } catch (_) {}
+      if (!need) { clearInterval(syncReloadTimer); syncReloadTimer = 0; return; }
+      if (maybeReloadForSync()) { clearInterval(syncReloadTimer); syncReloadTimer = 0; }
+    }, 2000);
+  }
+  function clearNeedSyncReload() {
+    try { sessionStorage.removeItem('cm_lt_sync_need_reload'); } catch (_) {}
+  }
 
   function syncFetch(method, key, payload) {
     var url = SYNC_API + (method === 'GET' ? '?key=' + encodeURIComponent(key) : '');
@@ -823,7 +838,7 @@
           st.observed = factsSnapshot();
           saveSyncState(st);
           updateSyncCardDom();
-          if (localChanged) maybeReloadForSync();
+          if (localChanged && !maybeReloadForSync()) markNeedSyncReload();
           return false;
         }
         var F = cleanEntries(done.items);
@@ -834,7 +849,7 @@
         st.observed = factsSnapshot();
         saveSyncState(st);
         updateSyncCardDom();
-        if (localChanged) maybeReloadForSync();
+        if (localChanged && !maybeReloadForSync()) markNeedSyncReload();
         return true;
       });
     }).catch(function () {
@@ -1787,6 +1802,7 @@
   }
 
   function initSyncEngine() {
+    clearNeedSyncReload();
     var linked = false;
     try { linked = consumeSyncHash(); } catch (_) {}
     var key = getSyncKey();
