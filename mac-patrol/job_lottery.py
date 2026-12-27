@@ -463,6 +463,61 @@ def make_id(key):
     return "lt-" + hashlib.sha1(key.encode("utf-8")).hexdigest()[:12]
 
 
+# --------------------------------------------------------------------------- 購入履歴必要 判定
+# card-market/entry-launcher.js の「⚠️ 購入履歴必要」自動検出バッジと同じ規則。
+# フラグは参考情報（フロントは feed の文面からも同じ判定をする）。
+HIST_NEED_RE = re.compile(
+    r"購入履歴|購入実績|ご?購入いただいた|ご?購入頂いた|ご利用いただいたお客様|過去に(ご)?購入|過去\s*[0-9]+\s*日|"
+    r"購入者限定|以上(の|のご)?購入|購入のある方|購入のあるお客様|購入された方|購入済み|お買い上げ|お買い求め"
+)
+HIST_NONE_RE = re.compile(
+    r"購入履歴(は|が|も)?\s*(不要|なし|無し|ありません|ない|不問|条件なし)|"
+    r"購入実績(は|が|も)?\s*(不要|なし|無し|ありません|ない|不問|条件なし)|"
+    r"購入履歴の条件(は|が)?(なし|ありません|不要)|購入(は|の)?(不要|不問)|購入条件なし|"
+    r"誰でも(応募|参加|購入)|どなたでも|誰でもOK|"
+    r"レシート(は|が|も)?\s*(不要|なし|無し|いりません|必要ありません)|レシート不要"
+)
+HIST_RECEIPT_RE = re.compile(r"レシート|領収書")
+HIST_RECEIPT_COND_RE = re.compile(
+    r"(レシート|領収書)[^。\n]{0,12}(必要|必須|提示|持参|確認|条件)|(必要|要|提示|持参|条件)[^。\n]{0,6}(レシート|領収書)"
+)
+HIST_KNOWN_HOSTS = ("gamesearch.base.ec", "card.luruna.jp", "pokemon.fukufukutoreka.com")
+HIST_KNOWN_STORE_RE = re.compile(r"dandan|ダンダン|eightman|エイトマン|hobby\s*base|ホビーベース|ゲームサーチ|luruna|ルルナ", re.I)
+HIST_SKIP_FIELDS = {"id", "url", "start", "end", "observed", "title", "kind", "verified"}
+
+
+def _hist_norm(s) -> str:
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", str(s or ""))).strip()
+
+
+def needs_purchase_history(rec: dict) -> bool:
+    """抽選レコードから「購入履歴が必要」な案件かを判定する。
+
+    - 「購入履歴不要」「誰でも応募」「どなたでも」などの明確な不要表現を最優先で除外（誤爆防止）
+    - 購入履歴キーワード → 条件文脈の「レシート」 → 既知の購入履歴系ショップ（URL・店名）の順で判定
+    """
+    if not isinstance(rec, dict):
+        return False
+    parts = [str(v) for k, v in rec.items() if k not in HIST_SKIP_FIELDS and isinstance(v, str) and v]
+    text = _hist_norm(" ".join(parts))
+    if text:
+        if HIST_NONE_RE.search(text):
+            return False
+        if HIST_NEED_RE.search(text):
+            return True
+        if HIST_RECEIPT_RE.search(text):
+            conds = _hist_norm(rec.get("conditions") or "")
+            if HIST_RECEIPT_RE.search(conds) or HIST_RECEIPT_COND_RE.search(text):
+                return True
+    host = (urlparse(str(rec.get("url") or "")).hostname or "").lower()
+    for h in HIST_KNOWN_HOSTS:
+        if host == h or host.endswith("." + h):
+            return True
+    if HIST_KNOWN_STORE_RE.search(_hist_norm(rec.get("store") or "")):
+        return True
+    return False
+
+
 # --------------------------------------------------------------------------- chusen-master
 def _decode_js_array(text, marker):
     i = text.find(marker)
@@ -948,6 +1003,13 @@ def main():
     # 締切が近い順（開始前・受付中のみ）
     records.sort(key=lambda r: (parse_iso(r["end"]) or now, parse_iso(r["start"]) or now, r["id"]))
 
+    # 「購入履歴が必要」フラグ（entry-launcher.js の自動検出バッジと同じ規則・参考情報）
+    need_history = 0
+    for r in records:
+        if needs_purchase_history(r):
+            r["needHistory"] = True
+            need_history += 1
+
     # 同じ締切・URL・商品の重複が残っていないか最終確認
     try:
         assert_safe(records)
@@ -963,6 +1025,7 @@ def main():
         "by_title": dict(collections.Counter(r["title"] for r in records)),
         "by_region": dict(collections.Counter(r.get("region") or "" for r in records)),
         "by_method": dict(collections.Counter(r.get("methodLabel") or "" for r in records)),
+        "need_history": need_history,
     }
     out = publish_lottery(records, repo=args.repo, dry_run=args.dry_run, now=now, state_dir=state_dir,
                           meta=stats_summary, out=(args.out or None))

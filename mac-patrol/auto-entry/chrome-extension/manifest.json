@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "CARD MARKET 応募フォーム自動入力",
   "short_name": "CM自動入力",
-  "version": "1.0.0",
-  "description": "抽選・応募フォームに自分のプロフィールを自動入力します（送信ボタンは絶対に押しません）。入力内容はこのChromeの中だけに保存し、外部には送信しません。",
+  "version": "1.1.0",
+  "description": "抽選・応募フォームに自分のプロフィールを自動入力します（送信ボタンは絶対に押しません）。対応：Googleフォーム／ドラスタ通販／LivePocket／汎用フォーム。入力内容はこのChromeの中だけに保存し、外部には送信しません。",
   "permissions": ["activeTab", "scripting", "storage"],
   "action": {
     "default_title": "応募フォーム自動入力",

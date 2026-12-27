@@ -1,16 +1,23 @@
 /* CARD MARKET 応募フォーム自動入力 — popup.js
    ・プロフィールは chrome.storage.local だけに保存（外部送信なし）
    ・「⚡ このページに自動入力」で、いま開いているタブに content-fill.js を注入して入力
-   ・送信ボタンは押さない */
+   ・対応サイト（Googleフォーム / ドラスタ通販 / LivePocket / 汎用フォーム）を現在のタブと一覧で表示
+   ・送信ボタンは押さない（ドラスタ通販・LivePocket のログイン・決済・最終送信も自動化しない） */
 (function () {
   'use strict';
 
   var STORAGE_KEY = 'cmAutoEntryProfile';
-  var FIELDS = ['last', 'first', 'kanaLast', 'kanaFirst', 'postal', 'address', 'tel', 'email', 'x', 'memo'];
+  var FIELDS = ['last', 'first', 'kanaLast', 'kanaFirst', 'postal', 'address', 'tel', 'email', 'birthday', 'x', 'memo'];
   var LABELS = {
     last: '姓', first: '名', kanaLast: 'セイ', kanaFirst: 'メイ', postal: '郵便番号',
-    address: '住所', tel: '電話番号', email: 'メールアドレス', x: 'Xハンドル', memo: 'メモ'
+    address: '住所', tel: '電話番号', email: 'メールアドレス', birthday: '生年月日', x: 'Xハンドル', memo: 'メモ'
   };
+  var SITE_LABELS = { google_form: 'Googleフォーム', dorasuta: 'ドラスタ通販', livepocket: 'LivePocket', generic_form: '汎用フォーム' };
+  var SITE_GUARDS = {
+    dorasuta: 'ログイン・Cloudflare認証・最終送信はしません（本人操作）',
+    livepocket: 'ログイン・決済・最終申込はしません（本人操作）'
+  };
+  var currentTabUrl = '';
 
   function $(id) { return document.getElementById(id); }
   function trim(v) { return String(v == null ? '' : v).replace(/^\s+|\s+$/g, ''); }
@@ -57,6 +64,45 @@
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
+  }
+
+  /* ---------------- 対応サイト表示 ---------------- */
+
+  function siteFromUrl(url) {
+    try {
+      var u = new URL(url);
+      var host = u.hostname.toLowerCase();
+      if (host === 'docs.google.com' && /\/forms\//.test(u.pathname)) return 'google_form';
+      if (host === 'dorasuta.membercard.jp') return 'dorasuta';
+      if (/(^|\.)livepocket\.jp$/.test(host)) return 'livepocket';
+      return 'generic_form';
+    } catch (_) { return ''; }
+  }
+
+  function markSite(site) {
+    var chips = document.querySelectorAll('.siteChip');
+    for (var i = 0; i < chips.length; i++) {
+      chips[i].classList.toggle('on', !!site && chips[i].getAttribute('data-site') === site);
+    }
+    var cur = $('curSite');
+    if (!cur) return;
+    if (!site) {
+      cur.textContent = 'このタブ：対応外のページ（Chromeの内部ページなど）';
+      return;
+    }
+    var html = 'このタブ：<b>' + esc(SITE_LABELS[site] || site) + '</b>';
+    if (SITE_GUARDS[site]) html += '　🔒 ' + esc(SITE_GUARDS[site]);
+    cur.innerHTML = html;
+  }
+
+  function detectCurrentTab() {
+    try {
+      chrome.tabs.query({ active: true, currentWindow: true }).then(function (tabs) {
+        var tab = tabs && tabs[0];
+        currentTabUrl = (tab && tab.url) || '';
+        markSite(/^https?:/i.test(currentTabUrl) ? siteFromUrl(currentTabUrl) : '');
+      }).catch(function () { markSite(''); });
+    } catch (_) { markSite(''); }
   }
 
   /* ---------------- storage ---------------- */
@@ -121,6 +167,7 @@
     });
 
     $('autofillBtn').addEventListener('click', runAutofill);
+    detectCurrentTab();
   }
 
   /* ---------------- autofill ---------------- */
@@ -133,6 +180,7 @@
     }
     clearTimeout(saveTimer);
     var btn = $('autofillBtn');
+    var tabSite = '';
     btn.disabled = true;
     btn.textContent = '自動入力中…';
     showResult('', '自動入力中…');
@@ -143,13 +191,16 @@
       var tab = tabs && tabs[0];
       if (!tab || !tab.id) throw new Error('no_tab');
       if (tab.url && !/^https?:/i.test(tab.url)) throw new Error('not_http');
+      currentTabUrl = tab.url || currentTabUrl;
+      tabSite = currentTabUrl ? siteFromUrl(currentTabUrl) : '';
+      if (tabSite) markSite(tabSite);
       return chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content-fill.js'] }).then(function () {
-        return chrome.tabs.sendMessage(tab.id, { type: 'cm-auto-fill', profile: p });
+        return chrome.tabs.sendMessage(tab.id, { type: 'cm-auto-fill', profile: p, options: tabSite ? { site: tabSite } : {} });
       });
     }).then(function (res) {
       if (!res || !res.ok) throw new Error((res && res.error) || 'no_response');
       if (res.filled === 0 && res.alreadyFilled.length === 0) {
-        if (res.candidates === 0) showResult('warn', 'このページに入力できるフォームが見つかりませんでした。<br><small>Googleフォームや応募フォームのページで押してみてね（iframe内のフォームには対応していない場合があります）。</small>');
+        if (res.candidates === 0) showResult('warn', 'このページに入力できるフォームが見つかりませんでした。<br><small>' + (tabSite && SITE_GUARDS[tabSite] ? esc(SITE_GUARDS[tabSite]) + '。自分でログイン・認証してから、フォームのページで押してね。' : 'Googleフォームや応募フォームのページで押してみてね（iframe内のフォームには対応していない場合があります）。') + '</small>');
         else showResult('warn', 'プロフィールに合う入力欄が見つかりませんでした。<br><small>このページの項目名（姓・名・メール等）が対応表にありませんでした。</small>');
         return;
       }
@@ -157,7 +208,16 @@
       if (res.filled > 0) html += '✅ <b>' + res.filled + '項目</b>を入力しました：' + esc(res.fieldLabels.join('・'));
       if (res.alreadyFilled.length > 0) html += (html ? '<br>' : '') + '🖊 すでに入力済み（触っていません）：' + esc(res.alreadyFilled.join('・'));
       if (res.missingLabels.length > 0) html += '<br>🔍 このページに見つからなかった欄：' + esc(res.missingLabels.join('・'));
+      if (res.agreeChecked > 0 || res.agreeAlready > 0) {
+        var aparts = [];
+        if (res.agreeChecked > 0) aparts.push('自動でチェック ' + res.agreeChecked + '件');
+        if (res.agreeAlready > 0) aparts.push('入力済み ' + res.agreeAlready + '件');
+        html += '<br>☑ 同意・確認チェック：' + esc(aparts.join('／')) + '<small>' + esc((res.agreeLabels || []).join(' / ')) + '（チェック内容は自分で確認してね）</small>';
+      }
+      if (res.products && res.products.length) html += '<br>🛍 選択中の商品：' + esc(res.products.join(' / '));
+      if (res.selections && res.selections.length) html += '<br>📝 選択中の項目：' + esc(res.selections.join(' / '));
       html += '<small>送信ボタンは押していません。内容を確認して、自分で送信ボタンを押してください。</small>';
+      if (res.guidance) html += '<small>' + esc(res.guidance) + '</small>';
       showResult('ok', html);
     }).catch(function (err) {
       var m = String((err && err.message) || err || '');

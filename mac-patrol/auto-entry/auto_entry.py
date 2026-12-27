@@ -3,13 +3,17 @@
 """CARD MARKET 応募フォーム自動入力（Playwright 土台）
 
 ・local_profile.json（.gitignore 済み・GitHub には送られない）を読み込み、
-  対象 URL を開いてサイト別アダプター（google_form / generic_form）でフォームに自動入力する。
+  対象 URL を開いてサイト別アダプター（google_form / dorasuta / livepocket / generic_form）でフォームに自動入力する。
 ・既定は --dry-run：送信ボタンを押す手前で止め、入力後のスクリーンショットを screenshots/ に保存する。
   実際に送信するときだけ --submit を明示する（自動送信は絶対に既定にしない）。
+・ドラスタ通販（dorasuta.membercard.jp）と LivePocket（livepocket.jp）は、
+  ログイン・Cloudflare認証・決済・最終送信（申込）ボタンの押下を絶対に自動化しない（本人操作前提。--submit も不可）。
 ・入力ロジックは Chrome 拡張の chrome-extension/content-fill.js と共通。
 
 使い方:
   python3 auto_entry.py --url "https://docs.google.com/forms/d/e/.../viewform"
+  python3 auto_entry.py --url "https://dorasuta.membercard.jp/lottery-entry?ekey=..."
+  python3 auto_entry.py --url "https://t.livepocket.jp/e/..."
   python3 auto_entry.py --url "https://example.com/form" --adapter generic_form
   python3 auto_entry.py --url "..." --profile local_profile.json --dry-run
   python3 auto_entry.py --help
@@ -31,8 +35,15 @@ CONTENT_FILL_JS = HERE / "chrome-extension" / "content-fill.js"
 DEFAULT_SCREENSHOT_DIR = HERE / "screenshots"
 
 # local_profile.json で使うキー（_ で始まる説明用キーは読み飛ばす）
-PROFILE_KEYS = ["last", "first", "kanaLast", "kanaFirst", "fullName", "postal", "address", "tel", "email", "x", "memo"]
+PROFILE_KEYS = ["last", "first", "kanaLast", "kanaFirst", "fullName", "birthday", "postal", "address", "tel", "email", "x", "memo"]
 REQUIRED_FILL_KEYS = ["last", "first", "kanaLast", "kanaFirst", "postal", "address", "tel", "email", "x"]
+
+ADAPTERS = ("google_form", "dorasuta", "livepocket", "generic_form")
+# ログイン・Cloudflare認証・決済・最終送信を絶対に自動化しないサイト（本人操作前提）
+NO_AUTO_SUBMIT = {
+    "dorasuta": "ドラスタ通販はログイン・Cloudflare認証・最終送信ボタンの押下を自動化しません（本人操作）。入力後に自分で送信ボタンを押してください。",
+    "livepocket": "LivePocket はログイン・決済・最終申込ボタンの押下を自動化しません（本人操作）。入力後に自分で申込ボタンを押してください。",
+}
 
 SUBMIT_SELECTORS = {
     "google_form": [
@@ -40,6 +51,21 @@ SUBMIT_SELECTORS = {
         'div[role="button"]:has-text("Submit")',
         'button:has-text("送信")',
         'button:has-text("Submit")',
+    ],
+    "dorasuta": [
+        'button:has-text("応募する")',
+        'button:has-text("応募")',
+        'button:has-text("確認画面へ")',
+        'input[type="submit"]',
+        'button[type="submit"]',
+    ],
+    "livepocket": [
+        'button:has-text("申込を確定")',
+        'button:has-text("申し込む")',
+        'button:has-text("確定する")',
+        'button:has-text("次へ")',
+        'input[type="submit"]',
+        'button[type="submit"]',
     ],
     "generic_form": [
         'button[type="submit"]',
@@ -106,21 +132,32 @@ def is_example_profile(profile: dict) -> bool:
 
 def detect_adapter(url: str) -> str:
     try:
-        host = (urlparse(url).hostname or "").lower()
-        path = urlparse(url).path or ""
+        u = urlparse(url)
+        host = (u.hostname or "").lower()
+        path = u.path or ""
     except Exception:  # noqa: BLE001
         return "generic_form"
     if host == "docs.google.com" and "/forms/" in path:
         return "google_form"
+    if host == "dorasuta.membercard.jp":
+        return "dorasuta"
+    if host == "livepocket.jp" or host.endswith(".livepocket.jp"):
+        return "livepocket"
     return "generic_form"
 
 
 def resolve_adapter(adapter: str | None, url: str) -> str:
     if not adapter or adapter == "auto":
         return detect_adapter(url)
-    if adapter not in ("google_form", "generic_form"):
-        raise AutoEntryError(f"未知のアダプターです: {adapter}（google_form / generic_form / auto）")
+    if adapter not in ADAPTERS:
+        raise AutoEntryError(f"未知のアダプターです: {adapter}（{' / '.join(ADAPTERS)} / auto）")
     return adapter
+
+
+def guard_no_auto_submit(adapter: str) -> None:
+    """ドラスタ通販・LivePocket は最終送信（申込・決済）を自動化しない。"""
+    if adapter in NO_AUTO_SUBMIT:
+        raise AutoEntryError(NO_AUTO_SUBMIT[adapter])
 
 
 # --------------------------------------------------------------------------
@@ -155,15 +192,33 @@ def _first_visible(page, selectors):
     return None
 
 
-def fill_current_page(page, profile: dict) -> dict:
+def fill_current_page(page, profile: dict, site: str | None = None) -> dict:
     """content-fill.js を注入し、共通の入力ロジックでフォームへ入力する（送信しない）。"""
     if not CONTENT_FILL_JS.exists():
         raise AutoEntryError(f"content-fill.js が見つかりません: {CONTENT_FILL_JS}")
     page.add_script_tag(path=str(CONTENT_FILL_JS))
-    res = page.evaluate("(p) => (window.__cmAutoFill ? window.__cmAutoFill.fill(p) : {error: 'no_filler'})", profile)
+    res = page.evaluate(
+        "([p, s]) => (window.__cmAutoFill ? window.__cmAutoFill.fill(p, s ? {site: s} : {}) : {error: 'no_filler'})",
+        [profile, site or ""],
+    )
     if not isinstance(res, dict) or res.get("error"):
         raise AutoEntryError(f"フォームの自動入力に失敗しました: {res}")
     return res
+
+
+def _blocked_reason(page) -> str:
+    """ログイン画面・Cloudflare チャレンジを検知したら自動入力を止める（突破は絶対にしない）。"""
+    try:
+        title = page.title() or ""
+        if "Just a moment" in title or "Attention Required" in title or "Cloudflare" in title:
+            return "cloudflare"
+        if page.locator('#challenge-form, #cf-challenge-running, .cf-turnstile').count() > 0:
+            return "cloudflare"
+        if page.locator('input[type="password"]:visible').count() > 0:
+            return "login"
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
 
 
 def run_entry(
@@ -182,6 +237,8 @@ def run_entry(
         raise AutoEntryError("--url には http:// または https:// の URL を指定してください")
 
     resolved = resolve_adapter(adapter, url)
+    if not dry_run:
+        guard_no_auto_submit(resolved)
     out_dir = Path(screenshot_dir) if screenshot_dir else DEFAULT_SCREENSHOT_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -200,7 +257,23 @@ def run_entry(
             pass
         page.wait_for_timeout(600)
 
-        res = fill_current_page(page, profile)
+        blocked = _blocked_reason(page)
+        if blocked:
+            shot = _screenshot_path(out_dir, url)
+            page.screenshot(path=str(shot), full_page=False)
+            result = {
+                "url": url, "adapter": resolved, "dry_run": bool(dry_run),
+                "blocked": blocked, "filled": 0, "field_labels": [], "missing_labels": [],
+                "already_filled": [], "candidates": 0, "agree_checked": 0, "agree_already": 0,
+                "agree_labels": [], "products": [], "selections": [],
+                "guidance": "ログイン画面またはCloudflare認証を検知したため自動入力しませんでした。自分でログイン/認証してから、もう一度実行してください（ログイン・認証の突破は自動化しません）。",
+                "submit_button_found": False, "submitted": False, "screenshot": str(shot),
+                "page_errors": console_errors,
+            }
+            browser.close()
+            return result
+
+        res = fill_current_page(page, profile, site=resolved)
         page.wait_for_timeout(300)
 
         shot = _screenshot_path(out_dir, url)
@@ -210,12 +283,19 @@ def run_entry(
         result = {
             "url": url,
             "adapter": resolved,
+            "site": res.get("site") or resolved,
             "dry_run": bool(dry_run),
             "filled": res.get("filled", 0),
             "field_labels": res.get("fieldLabels", []),
             "missing_labels": res.get("missingLabels", []),
             "already_filled": res.get("alreadyFilled", []),
             "candidates": res.get("candidates", 0),
+            "agree_checked": res.get("agreeChecked", 0),
+            "agree_already": res.get("agreeAlready", 0),
+            "agree_labels": res.get("agreeLabels", []),
+            "products": res.get("products", []),
+            "selections": res.get("selections", []),
+            "guidance": res.get("guidance", ""),
             "submit_button_found": bool(submit_btn),
             "submitted": False,
             "screenshot": str(shot),
@@ -224,6 +304,7 @@ def run_entry(
 
         if not dry_run:
             guard_dry_run(dry_run, allow_submit=True)
+            guard_no_auto_submit(resolved)
             if not submit_btn:
                 result["submit_error"] = "送信ボタンが見つかりませんでした"
             else:
@@ -249,7 +330,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ap.add_argument("--url", required=True, help="応募フォームのURL（http/https）")
     ap.add_argument("--profile", default=None, help=f"プロフィールJSON（既定: {DEFAULT_PROFILE.name}）")
-    ap.add_argument("--adapter", choices=["auto", "google_form", "generic_form"], default="auto",
+    ap.add_argument("--adapter", choices=["auto", *ADAPTERS], default="auto",
                     help="サイト別アダプター（既定 auto：URLから自動判定）")
     ap.add_argument("--dry-run", action="store_true", help="送信せずスクリーンショット保存だけ（既定の動作）")
     ap.add_argument("--submit", action="store_true", help="入力後に送信ボタンを押す（明示した時だけ。既定は押さない）")
@@ -267,6 +348,9 @@ def main(argv: list[str] | None = None) -> int:
     dry_run = not args.submit  # 既定は常に dry-run
 
     try:
+        resolved = resolve_adapter(args.adapter, args.url)
+        if args.submit:
+            guard_no_auto_submit(resolved)
         profile = load_profile(args.profile)
         if args.submit and is_example_profile(profile):
             raise AutoEntryError("example のダミープロフィールのまま送信はできません。local_profile.json に自分の情報を入れてください。")

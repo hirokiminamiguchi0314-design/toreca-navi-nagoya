@@ -15,6 +15,15 @@
 <main>
   <p class="note">🔒 このChromeの中だけに保存します（外部には送信しません）。<br>送信ボタンは絶対に押しません。</p>
 
+  <div class="sites" id="siteRow" aria-live="polite">
+    <span class="sitesLabel">対応サイト</span>
+    <span class="siteChip" data-site="google_form">Googleフォーム</span>
+    <span class="siteChip" data-site="dorasuta">ドラスタ通販</span>
+    <span class="siteChip" data-site="livepocket">LivePocket</span>
+    <span class="siteChip" data-site="generic_form">汎用フォーム</span>
+  </div>
+  <p class="curSite" id="curSite">このタブ：確認中…</p>
+
   <div class="grid">
     <label>姓<input type="text" data-f="last" autocomplete="off" placeholder="山田"></label>
     <label>名<input type="text" data-f="first" autocomplete="off" placeholder="太郎"></label>
@@ -24,6 +33,7 @@
     <label>電話番号<input type="tel" data-f="tel" autocomplete="off" inputmode="tel" placeholder="090-0000-0000"></label>
     <label class="wide">住所<input type="text" data-f="address" autocomplete="off" placeholder="都道府県・市区町村・番地・建物"></label>
     <label class="wide">メールアドレス<input type="email" data-f="email" autocomplete="off" inputmode="email" placeholder="example@example.com"></label>
+    <label class="wide">生年月日（任意）<input type="text" data-f="birthday" autocomplete="off" placeholder="1990-01-01"></label>
     <label class="wide">Xハンドル（任意）<input type="text" data-f="x" autocomplete="off" placeholder="@example"></label>
     <label class="wide">メモ（任意）<textarea data-f="memo" rows="2" placeholder="自由メモ"></textarea></label>
   </div>

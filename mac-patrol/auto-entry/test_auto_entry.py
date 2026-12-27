@@ -3,9 +3,9 @@
 """auto_entry.py のユニットテスト（python3 -m unittest test_auto_entry.py -v）
 
 ・ダミープロフィール読込
-・アダプター判定
-・dry-run ガード
-・モックHTML（Googleフォーム風 / 一般フォーム風）に対するフィールド判定・フォーム入力
+・アダプター判定（google_form / dorasuta / livepocket / generic_form）
+・dry-run ガード（ドラスタ通販・LivePocket は --submit でも送信しない）
+・モックHTML（Googleフォーム風 / 一般フォーム風 / ドラスタ通販風 / LivePocket風）に対するフィールド判定・フォーム入力
 ・dry-run 実行（送信されない）／--submit 明示時のみ送信される
 """
 from __future__ import annotations
@@ -32,6 +32,7 @@ DUMMY_PROFILE = {
     "postal": "100-0001", "address": "東京都千代田区千代田1-1 テストビル101",
     "tel": "03-0000-0000", "email": "test@example.com", "x": "@test_user", "memo": "",
 }
+BIRTHDAY_PROFILE = dict(DUMMY_PROFILE, birthday="1990-01-01")
 
 GOOGLE_FORM_MOCK = """<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>抽選応募フォーム</title></head><body>
 <form id="f" onsubmit="window.__submitted=true; return false;">
@@ -59,6 +60,52 @@ GENERIC_FORM_MOCK = """<!doctype html><html lang="ja"><head><meta charset="utf-8
   <label for="ad">住所</label><input id="ad" autocomplete="street-address">
   <input name="company_name" placeholder="会社名">
   <button type="submit">送信する</button>
+</form></body></html>"""
+
+# ドラスタ通販（dorasuta.membercard.jp）の抽選応募フォームを模したモック
+DORASUTA_FORM_MOCK = """<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>抽選応募フォーム</title></head><body>
+<form id="f" onsubmit="window.__submitted=true; return false;">
+  <h1>ドラゴンスター通販 抽選応募フォーム</h1>
+  <fieldset>
+    <legend>応募する商品を選択してください</legend>
+    <label><input type="checkbox" name="item[]" value="a" checked>30th CELEBRATION 1BOX</label>
+    <label><input type="checkbox" name="item[]" value="b">ストームエメラルダ 1BOX</label>
+  </fieldset>
+  <div><label for="d_sei">氏名（姓）</label><input id="d_sei" name="last_name" placeholder="山田"></div>
+  <div><label for="d_mei">氏名（名）</label><input id="d_mei" name="first_name" placeholder="太郎"></div>
+  <div><label for="d_kana">フリガナ</label><input id="d_kana" name="kana" placeholder="ヤマダ タロウ"></div>
+  <div><label for="d_mail">メールアドレス</label><input id="d_mail" type="email" name="email"></div>
+  <div><label for="d_tel">電話番号</label><input id="d_tel" type="tel" name="tel"></div>
+  <div><label for="d_zip">郵便番号</label><input id="d_zip" name="postal_code" placeholder="000-0000"></div>
+  <div><label for="d_pref">都道府県</label><input id="d_pref" name="pref"></div>
+  <div><label for="d_city">市区町村</label><input id="d_city" name="city"></div>
+  <div><label for="d_street">番地</label><input id="d_street" name="street"></div>
+  <div><label for="d_bld">建物名</label><input id="d_bld" name="building"></div>
+  <label><input type="checkbox" id="d_agree" name="agree">上記の内容を確認し、応募規約に同意します</label>
+  <label><input type="checkbox" id="d_mailmaga" name="newsletter">メールマガジンの配信を希望する</label>
+  <button type="submit" id="d_submit">応募する</button>
+</form></body></html>"""
+
+# LivePocket（t.livepocket.jp）の抽選申込フォームを模したモック
+LIVEPOCKET_FORM_MOCK = """<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>LivePocket 申込</title></head><body>
+<form id="f" onsubmit="window.__submitted=true; return false;">
+  <h1>30th CELEBRATION 1BOX 抽選</h1>
+  <label for="lp_sei">姓</label><input id="lp_sei" name="familyName">
+  <label for="lp_mei">名</label><input id="lp_mei" name="givenName">
+  <label for="lp_sei_kana">セイ</label><input id="lp_sei_kana" name="familyNameKana">
+  <label for="lp_mei_kana">メイ</label><input id="lp_mei_kana" name="givenNameKana">
+  <label for="lp_mail">メールアドレス</label><input id="lp_mail" type="email" name="email">
+  <label for="lp_tel">電話番号</label><input id="lp_tel" type="tel" name="tel">
+  <label for="lp_bd">生年月日</label><input id="lp_bd" name="birthday" placeholder="1990/01/01">
+  <label for="lp_zip">郵便番号</label><input id="lp_zip" name="postalCode">
+  <label for="lp_addr">住所</label><input id="lp_addr" name="address">
+  <label for="lp_qty">チケット枚数</label>
+  <select id="lp_qty" name="quantity"><option value="">選択してください</option><option value="1" selected>1枚</option><option value="2">2枚</option></select>
+  <label><input type="radio" name="slot" value="a" checked>12月28日 第1部</label>
+  <label><input type="radio" name="slot" value="b">12月28日 第2部</label>
+  <label><input type="checkbox" id="lp_agree" name="agree">利用規約と個人情報の取り扱いに同意します</label>
+  <label><input type="checkbox" id="lp_news" name="newsletter">お得な情報の配信を受け取る</label>
+  <button type="submit" id="lp_submit">申込を確定する</button>
 </form></body></html>"""
 
 
@@ -111,12 +158,55 @@ class AdapterAndGuardTests(unittest.TestCase):
         self.assertEqual(ae.detect_adapter("https://docs.google.com/document/d/ABC"), "generic_form")
         self.assertEqual(ae.detect_adapter("https://example.com/form"), "generic_form")
         self.assertEqual(ae.detect_adapter("https://www.gangi.co.jp/blog/drawsale-737"), "generic_form")
+        # ドラスタ通販（dorasuta.membercard.jp 配下）
+        self.assertEqual(ae.detect_adapter("https://dorasuta.membercard.jp/lottery"), "dorasuta")
+        self.assertEqual(ae.detect_adapter("https://dorasuta.membercard.jp/lottery-entry?ekey=abc"), "dorasuta")
+        # LivePocket（livepocket.jp / t.livepocket.jp）
+        self.assertEqual(ae.detect_adapter("https://t.livepocket.jp/e/jy-cp"), "livepocket")
+        self.assertEqual(ae.detect_adapter("https://livepocket.jp/p/hpmzs"), "livepocket")
+        # 別店舗の membercard.jp は汎用フォームのまま
+        self.assertEqual(ae.detect_adapter("https://torecaplaza55.membercard.jp/lottery"), "generic_form")
+        # なりすましホストは拾わない
+        self.assertEqual(ae.detect_adapter("https://dorasuta.membercard.jp.evil.example/lottery"), "generic_form")
+        self.assertEqual(ae.detect_adapter("https://livepocket.jp.evil.example/e/x"), "generic_form")
 
     def test_resolve_adapter(self):
         self.assertEqual(ae.resolve_adapter("auto", "https://docs.google.com/forms/d/e/x/viewform"), "google_form")
         self.assertEqual(ae.resolve_adapter("generic_form", "https://docs.google.com/forms/d/e/x/viewform"), "generic_form")
+        self.assertEqual(ae.resolve_adapter("auto", "https://dorasuta.membercard.jp/lottery"), "dorasuta")
+        self.assertEqual(ae.resolve_adapter("auto", "https://t.livepocket.jp/e/abc"), "livepocket")
+        self.assertEqual(ae.resolve_adapter("dorasuta", "https://example.com/form"), "dorasuta")
+        self.assertEqual(ae.resolve_adapter("livepocket", "https://example.com/form"), "livepocket")
         with self.assertRaises(ae.AutoEntryError):
             ae.resolve_adapter("unknown", "https://example.com")
+
+    def test_parser_choices_include_site_adapters(self):
+        choices = ae.build_parser()._option_string_actions["--adapter"].choices
+        for name in ("auto", "google_form", "dorasuta", "livepocket", "generic_form"):
+            self.assertIn(name, choices)
+
+    def test_dorasuta_and_livepocket_never_auto_submit(self):
+        # --submit 相当（dry_run=False）でもブラウザを起動せずに止める
+        for adapter, url in (("dorasuta", "https://dorasuta.membercard.jp/lottery"),
+                             ("livepocket", "https://t.livepocket.jp/e/abc")):
+            with self.subTest(adapter=adapter):
+                with self.assertRaises(ae.AutoEntryError) as cm:
+                    ae.run_entry(url, DUMMY_PROFILE, adapter=adapter, dry_run=False)
+                self.assertIn("本人操作", str(cm.exception))
+        with self.assertRaises(ae.AutoEntryError):
+            ae.guard_no_auto_submit("dorasuta")
+        with self.assertRaises(ae.AutoEntryError):
+            ae.guard_no_auto_submit("livepocket")
+        ae.guard_no_auto_submit("google_form")  # Googleフォームは従来どおり
+
+    def test_cli_submit_is_rejected_for_dorasuta_and_livepocket(self):
+        with tempfile.TemporaryDirectory() as td:
+            prof_path = Path(td) / "local_profile.json"
+            prof_path.write_text(json.dumps(DUMMY_PROFILE, ensure_ascii=False), encoding="utf-8")
+            rc1 = ae.main(["--url", "https://dorasuta.membercard.jp/lottery", "--adapter", "dorasuta", "--submit", "--profile", str(prof_path)])
+            rc2 = ae.main(["--url", "https://t.livepocket.jp/e/abc", "--submit", "--profile", str(prof_path)])
+            self.assertEqual(rc1, 2)
+            self.assertEqual(rc2, 2)
 
     def test_dry_run_guard_blocks_by_default(self):
         with self.assertRaises(ae.DryRunSubmitBlocked):
@@ -202,10 +292,158 @@ class MockFormTests(unittest.TestCase):
             "姓": "last", "名": "first", "セイ": "kanaLast", "メイ": "kanaFirst",
             "姓（カナ）": "kanaLast", "名（カナ）": "kanaFirst", "X（旧Twitter）アカウント": "x",
             "商品名": None, "ニックネーム": None,
+            # フリガナ（姓・名に分かれていない）・生年月日・分割住所（ドラスタ通販 / LivePocket 対応）
+            "フリガナ": "kanaFull", "フリガナ（全角カナ）": "kanaFull", "氏名（カナ）": "kanaFull",
+            "氏名（姓）": "last", "氏名（名）": "first", "お名前（姓）": "last", "お名前（名）": "first",
+            "生年月日": "birthday", "誕生日": "birthday", "birthday": "birthday",
+            "都道府県": "pref", "市区町村": "city", "番地": "street", "建物名": "building", "番地・建物": "street",
         }
         got = {k: page.evaluate("(t) => window.__cmAutoFill.classifyText(t)", k) for k in cases}
         page.close()
         self.assertEqual(got, cases)
+
+    def test_split_address_unit_cases(self):
+        page = self.browser.new_page()
+        page.set_content("<p>x</p>")
+        page.add_script_tag(path=str(ae.CONTENT_FILL_JS))
+        cases = {
+            "東京都千代田区千代田1-1 テストビル101": {"pref": "東京都", "city": "千代田区", "street": "千代田1-1", "building": "テストビル101"},
+            "愛知県岡崎市明大寺町2-1-2": {"pref": "愛知県", "city": "岡崎市", "street": "明大寺町2-1-2"},
+            "北海道札幌市中央区北1条西2丁目": {"pref": "北海道", "city": "札幌市中央区", "street": "北1条西2丁目"},
+            "京都府京都市左京区一乗寺1-2-3": {"pref": "京都府", "city": "京都市左京区", "street": "一乗寺1-2-3"},
+        }
+        got = {k: page.evaluate("(a) => window.__cmAutoFill.splitAddress(a)", k) for k in cases}
+        page.close()
+        self.assertEqual(got, cases)
+
+
+@unittest.skipUnless(sync_playwright is not None, "playwright が無い環境ではスキップ")
+class SiteAdapterFormTests(unittest.TestCase):
+    """ドラスタ通販・LivePocket の専用アダプター（モックHTML・実サイトへは一切アクセスしない）"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch(headless=True)
+
+    @classmethod
+    def tearDownClass(cls):
+        try:
+            cls.browser.close()
+        finally:
+            cls.pw.stop()
+
+    def _fill(self, html, profile, site=None, url=None):
+        """url を指定した場合は page.route でモックHTMLを返し、実サイトへは通信しない。"""
+        page = self.browser.new_page(viewport={"width": 430, "height": 932})
+        try:
+            if url:
+                page.route("**/*", lambda route: route.fulfill(status=200, content_type="text/html; charset=utf-8", body=html))
+                page.goto(url, wait_until="load", timeout=15000)
+            else:
+                page.set_content(html)
+            page.add_script_tag(path=str(ae.CONTENT_FILL_JS))
+            expr = "([p, s]) => window.__cmAutoFill.fill(p, s ? {site: s} : {})" if site else "(p) => window.__cmAutoFill.fill(p)"
+            arg = [profile, site] if site else profile
+            res = _parse_js_result(page.evaluate(expr, arg))
+            values = page.evaluate("""() => {
+              const o = {};
+              document.querySelectorAll('input,textarea').forEach(e => { o[e.id || e.name || e.type] = e.type === 'checkbox' || e.type === 'radio' ? e.checked : e.value; });
+              return o;
+            }""")
+            submitted = page.evaluate("() => !!window.__submitted")
+            return res, values, submitted
+        finally:
+            page.close()
+
+    def test_dorasuta_adapter_fill_split_address_agree_and_products(self):
+        res, values, submitted = self._fill(DORASUTA_FORM_MOCK, DUMMY_PROFILE, site="dorasuta")
+        self.assertEqual(res["site"], "dorasuta")
+        self.assertEqual(values["d_sei"], "テスト")
+        self.assertEqual(values["d_mei"], "太郎")
+        self.assertEqual(values["d_kana"], "テスト タロウ")
+        self.assertEqual(values["d_mail"], "test@example.com")
+        self.assertEqual(values["d_tel"], "03-0000-0000")
+        self.assertEqual(values["d_zip"], "100-0001")
+        # 分割住所：都道府県 / 市区町村 / 番地 / 建物名
+        self.assertEqual(values["d_pref"], "東京都")
+        self.assertEqual(values["d_city"], "千代田区")
+        self.assertEqual(values["d_street"], "千代田1-1")
+        self.assertEqual(values["d_bld"], "テストビル101")
+        # 同意・確認チェックだけを入れ、メルマガ（任意オプトイン）は触らない
+        self.assertTrue(values["d_agree"])
+        self.assertFalse(values["d_mailmaga"])
+        self.assertEqual(res["agreeChecked"], 1)
+        self.assertEqual(res["agreeAlready"], 0)
+        # 選択中の商品名を案内用に返す（チェック済みの 30th CELEBRATION 1BOX のみ）
+        self.assertEqual(len(res["products"]), 1)
+        self.assertIn("30th CELEBRATION 1BOX", res["products"][0])
+        self.assertIn("ドラスタ通販", res["guidance"])
+        self.assertIn("30th CELEBRATION 1BOX", res["guidance"])
+        self.assertIn("本人操作", res["guidance"])
+        # 送信ボタンは絶対に押されない
+        self.assertFalse(submitted)
+        # 分割住所が入ったので「住所」は missing にしない
+        self.assertNotIn("住所", res["missingLabels"])
+
+    def test_dorasuta_site_detected_from_hostname(self):
+        res, values, submitted = self._fill(DORASUTA_FORM_MOCK, DUMMY_PROFILE,
+                                            url="https://dorasuta.membercard.jp/lottery-entry?ekey=test")
+        self.assertEqual(res["site"], "dorasuta")
+        self.assertEqual(values["d_sei"], "テスト")
+        self.assertTrue(values["d_agree"])
+        self.assertFalse(submitted)
+
+    def test_livepocket_adapter_fill_birthday_agree_and_selections(self):
+        res, values, submitted = self._fill(LIVEPOCKET_FORM_MOCK, BIRTHDAY_PROFILE,
+                                            url="https://t.livepocket.jp/e/test-only-mock")
+        self.assertEqual(res["site"], "livepocket")
+        self.assertEqual(values["lp_sei"], "テスト")
+        self.assertEqual(values["lp_mei"], "太郎")
+        self.assertEqual(values["lp_sei_kana"], "テスト")
+        self.assertEqual(values["lp_mei_kana"], "タロウ")
+        self.assertEqual(values["lp_mail"], "test@example.com")
+        self.assertEqual(values["lp_tel"], "03-0000-0000")
+        self.assertEqual(values["lp_bd"], "1990-01-01")
+        self.assertEqual(values["lp_zip"], "100-0001")
+        self.assertEqual(values["lp_addr"], "東京都千代田区千代田1-1 テストビル101")
+        self.assertTrue(values["lp_agree"])
+        self.assertFalse(values["lp_news"])  # 配信希望は触らない
+        self.assertEqual(res["agreeChecked"], 1)
+        # 選択中の項目（枚数・日程）を案内用に返す
+        joined = " / ".join(res["selections"])
+        self.assertIn("1枚", joined)
+        self.assertIn("12月28日 第1部", joined)
+        self.assertNotIn("同意します", joined)  # 同意チェックは selections に混ぜない
+        self.assertIn("LivePocket", res["guidance"])
+        self.assertIn("本人操作", res["guidance"])
+        self.assertFalse(submitted)
+
+    def test_livepocket_without_birthday_leaves_field_empty(self):
+        res, values, submitted = self._fill(LIVEPOCKET_FORM_MOCK, DUMMY_PROFILE,
+                                            url="https://t.livepocket.jp/e/test-only-mock")
+        self.assertEqual(values["lp_bd"], "")
+        self.assertNotIn("生年月日", res["missingLabels"])
+        self.assertFalse(submitted)
+
+    def test_chrome_message_listener_passes_site_option(self):
+        """ポップアップからの cm-auto-fill メッセージ（options.site 付き）が fill まで届く。"""
+        page = self.browser.new_page(viewport={"width": 430, "height": 932})
+        try:
+            page.set_content("<p>x</p>")
+            page.evaluate("() => { window.__listeners = []; window.chrome = { runtime: { onMessage: { addListener: (fn) => window.__listeners.push(fn) } } }; }")
+            page.add_script_tag(path=str(ae.CONTENT_FILL_JS))
+            res = page.evaluate("""() => {
+                let got = null;
+                window.__listeners[0]({ type: 'cm-auto-fill', profile: { last: 'テスト', first: '太郎', email: 'a@example.com' }, options: { site: 'dorasuta' } }, {}, (r) => { got = r; });
+                return got;
+            }""")
+            res = _parse_js_result(res)
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["site"], "dorasuta")
+            self.assertIn("ドラスタ通販", res["guidance"])
+        finally:
+            page.close()
 
 
 @unittest.skipUnless(sync_playwright is not None, "playwright が無い環境ではスキップ")
@@ -216,6 +454,8 @@ class DryRunEndToEndTests(unittest.TestCase):
         root = Path(cls.tmp.name)
         (root / "google.html").write_text(GOOGLE_FORM_MOCK, encoding="utf-8")
         (root / "generic.html").write_text(GENERIC_FORM_MOCK, encoding="utf-8")
+        (root / "dorasuta.html").write_text(DORASUTA_FORM_MOCK, encoding="utf-8")
+        (root / "livepocket.html").write_text(LIVEPOCKET_FORM_MOCK, encoding="utf-8")
         class Quiet(http.server.SimpleHTTPRequestHandler):
             def log_message(self, *a):  # noqa: D401
                 pass
@@ -264,6 +504,47 @@ class DryRunEndToEndTests(unittest.TestCase):
             "--profile", str(prof_path), "--out", str(self.shots),
         ])
         self.assertEqual(rc, 0)
+
+    def test_dry_run_dorasuta_adapter_on_local_mock(self):
+        url = f"http://127.0.0.1:{self.port}/dorasuta.html"
+        result = ae.run_entry(url, DUMMY_PROFILE, adapter="dorasuta", dry_run=True, screenshot_dir=self.shots)
+        self.assertEqual(result["adapter"], "dorasuta")
+        self.assertEqual(result["site"], "dorasuta")
+        self.assertTrue(result["dry_run"])
+        self.assertFalse(result["submitted"])
+        self.assertTrue(result["submit_button_found"])  # 見つけるだけ（押さない）
+        self.assertEqual(result["filled"], 10)  # 姓・名・フリガナ・メール・電話・郵便・都道府県・市区町村・番地・建物名
+        self.assertEqual(result["agree_checked"], 1)
+        self.assertIn("30th CELEBRATION 1BOX", " / ".join(result["products"]))
+        self.assertIn("ドラスタ通販", result["guidance"])
+        self.assertTrue(Path(result["screenshot"]).exists())
+
+    def test_dry_run_livepocket_adapter_on_local_mock(self):
+        url = f"http://127.0.0.1:{self.port}/livepocket.html"
+        result = ae.run_entry(url, BIRTHDAY_PROFILE, adapter="livepocket", dry_run=True, screenshot_dir=self.shots)
+        self.assertEqual(result["adapter"], "livepocket")
+        self.assertEqual(result["site"], "livepocket")
+        self.assertFalse(result["submitted"])
+        self.assertTrue(result["submit_button_found"])
+        self.assertEqual(result["filled"], 9)  # 姓・名・セイ・メイ・メール・電話・生年月日・郵便・住所
+        self.assertEqual(result["agree_checked"], 1)
+        self.assertIn("1枚", " / ".join(result["selections"]))
+        self.assertTrue(Path(result["screenshot"]).exists())
+        # --submit を明示しても LivePocket アダプターでは送信しない（AutoEntryError）
+        with self.assertRaises(ae.AutoEntryError):
+            ae.run_entry(url, BIRTHDAY_PROFILE, adapter="livepocket", dry_run=False, screenshot_dir=self.shots)
+
+    def test_login_page_is_not_filled_or_entered(self):
+        login_html = "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><title>ログイン</title></head><body><h1>会員ログイン</h1><form onsubmit=\"window.__submitted=true; return false;\"><label for=\"u\">メールアドレス</label><input id=\"u\" name=\"email\"><label for=\"pw\">パスワード</label><input id=\"pw\" type=\"password\" name=\"password\"><button type=\"submit\">ログイン</button></form></body></html>"
+        path = Path(self.tmp.name) / "login.html"
+        path.write_text(login_html, encoding="utf-8")
+        url = f"http://127.0.0.1:{self.port}/login.html"
+        result = ae.run_entry(url, DUMMY_PROFILE, adapter="dorasuta", dry_run=True, screenshot_dir=self.shots)
+        self.assertEqual(result["blocked"], "login")
+        self.assertEqual(result["filled"], 0)
+        self.assertFalse(result["submitted"])
+        self.assertTrue(Path(result["screenshot"]).exists())
+        self.assertIn("ログイン", result["guidance"])
 
 
 if __name__ == "__main__":
