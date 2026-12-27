@@ -13,7 +13,7 @@
 |---|---|---|---|
 | `google_form` | `docs.google.com/forms/...` | 氏名・フリガナ・郵便番号・住所・電話・メール・X | 送信（`--submit` 明示時以外） |
 | `dorasuta`（ドラスタ通販） | `dorasuta.membercard.jp` | 氏名・フリガナ・連絡先・郵便番号・住所（都道府県/市区町村/番地/建物の分割欄）・同意/確認チェック補助・選択中の商品名の案内 | **ログイン・Cloudflare認証・最終送信ボタン**（本人操作） |
-| `livepocket`（LivePocket） | `t.livepocket.jp` / `livepocket.jp` | 氏名・フリガナ・連絡先・郵便番号・住所・生年月日（プロフィールにあれば）・同意チェック補助・選択項目（枚数/日程など）の案内 | **ログイン・決済・最終申込ボタン**（本人操作） |
+| `livepocket`（LivePocket） | `t.livepocket.jp` / `livepocket.jp` | 氏名・フリガナ・連絡先・郵便番号・住所・生年月日（プロフィールにあれば）・**ふるいち会員番号（memberNo）・プレイヤーID（playerId）**（どちらも任意・入力がある時だけ）・同意チェック補助・選択項目（枚数/日程など）の案内 | **ログイン・決済・最終申込ボタン**（本人操作） |
 | `generic_form`（汎用フォーム） | その他 | `autocomplete` / `label` / `name` / `placeholder` から判定できる範囲 | 送信（`--submit` 明示時以外） |
 
 - ポップアップには「対応サイト：Googleフォーム／ドラスタ通販／LivePocket／汎用フォーム」の一覧が小さく出て、**いま開いているタブ**がどれかが強調表示されます。
@@ -40,6 +40,7 @@ git -C ~/card-market-patrol/repo pull --rebase origin main
 **③ ポップアップに情報を1回保存**
 
 右上のパズルピース →「⚡ CARD MARKET 応募フォーム自動入力」を開く → 姓・名・セイ・メイ・郵便番号・電話番号・住所・メールアドレスを入れて「**保存**」。
+ふるいちの抽選用に「**ふるいち会員番号（任意）**」「**プレイヤーID（任意）**」も入れておけば、LivePocketの応募フォームで該当欄にだけ自動入力されます（空欄なら何もしません）。
 
 > 保存先はこの Chrome の中だけ（`chrome.storage.local`）。GitHub や外部には送信されません。
 
@@ -57,6 +58,9 @@ git -C ~/card-market-patrol/repo pull --rebase origin main
 - すでに入力済みの欄は上書きしません。
 - 対応：Googleフォーム（質問見出し・aria-labelledby から判定）、ドラスタ通販、LivePocket、汎用HTMLフォーム（`autocomplete` / `label` / `name` / `placeholder` から判定）。
 - 生年月日は任意項目です。ポップアップの「生年月日（任意）」に入れた場合だけ、生年月日欄に自動入力されます。
+- ふるいち会員番号・プレイヤーIDも任意項目です。ポップアップの「ふるいち会員番号（任意）」「プレイヤーID（任意）」に値を入れた時だけ、次の欄へ自動入力されます（電話番号・郵便番号・ログインID・パスワードには絶対に誤爆しません）。
+  - 会員番号（`memberNo`）：ラベル・placeholder・name・id・aria-label に `会員番号` / `メンバー番号` / `メンバーズ番号` / `メンバーID` / `ふるいち…番号` / `furuichi` / `member_no` 等
+  - プレイヤーID（`playerId`）：`プレイヤーID` / `プレーヤーID` / `プレイヤーズID` / `トレーナーID` / `player_id` / `playerid` / `player id` 等
 
 ---
 
@@ -73,14 +77,15 @@ python3 auto_entry.py --url "https://docs.google.com/forms/d/e/…/viewform"
 - 実際に送信する時だけ `--submit` を明示（`--dry-run` と同時指定はエラー）。
 - アダプターはURLから自動判定（`docs.google.com/forms` → `google_form`、`dorasuta.membercard.jp` → `dorasuta`、`livepocket.jp` / `t.livepocket.jp` → `livepocket`、その他 → `generic_form`）。`--adapter` で明示も可。
 - **ドラスタ通販・LivePocket では `--submit` を指定しても送信しません**（ログイン・Cloudflare認証・決済・最終送信は本人操作。エラーで止まります）。
+- LivePocket アダプターは、`local_profile.json` に `memberNo`（ふるいち会員番号）・`playerId`（プレイヤーID）があれば、ふるいちの抽選フォーム（会員番号のみ／会員番号＋プレイヤーID）の該当欄にも自動入力します（空なら何もしません）。
 - ログイン画面（パスワード欄）やCloudflareチャレンジを検知した場合は、入力せずに止めてスクリーンショットだけ保存します（突破はしません）。
 - `--headed` でブラウザ画面を表示、`--help` で全オプション表示。
 
 ```bash
 python3 auto_entry.py --help
 python3 auto_entry.py --url "https://dorasuta.membercard.jp/lottery-entry?ekey=..."   # ドラスタ通販（既定 dry-run）
-python3 auto_entry.py --url "https://t.livepocket.jp/e/..."                          # LivePocket（既定 dry-run）
-python3 -m unittest test_auto_entry.py -v   # テスト（31件）
+python3 auto_entry.py --url "https://t.livepocket.jp/e/..."                          # LivePocket（既定 dry-run・会員番号/プレイヤーIDも自動入力）
+python3 -m unittest test_auto_entry.py -v   # テスト（40件）
 ```
 
 ---
@@ -90,7 +95,7 @@ python3 -m unittest test_auto_entry.py -v   # テスト（31件）
 | パス | 内容 |
 |---|---|
 | `chrome-extension/manifest.json` | Manifest V3・権限は `activeTab` / `scripting` / `storage` のみ |
-| `chrome-extension/popup.html` / `popup.js` / `popup.css` | プロフィール入力・保存（`chrome.storage.local` のみ）・対応サイト表示（現在のタブを強調）・「⚡ このページに自動入力」 |
+| `chrome-extension/popup.html` / `popup.js` / `popup.css` | プロフィール入力・保存（`chrome.storage.local` のみ・ふるいち会員番号/プレイヤーIDの任意欄を含む）・対応サイト表示（現在のタブを強調）・「⚡ このページに自動入力」 |
 | `chrome-extension/content-fill.js` | 汎用フォーマッター＋サイト別アダプター（Googleフォーム／ドラスタ通販／LivePocket／汎用）。native setter＋input/change/blur、同意チェック補助、**送信しない** |
 | `chrome-extension/icons/` | 16 / 48 / 128 px アイコン |
 | `auto_entry.py` | Playwright 自動応募スクリプト土台（既定 `--dry-run`、サイト別アダプター、ログイン/Cloudflare検知で停止） |

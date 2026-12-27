@@ -8,12 +8,14 @@
   実際に送信するときだけ --submit を明示する（自動送信は絶対に既定にしない）。
 ・ドラスタ通販（dorasuta.membercard.jp）と LivePocket（livepocket.jp）は、
   ログイン・Cloudflare認証・決済・最終送信（申込）ボタンの押下を絶対に自動化しない（本人操作前提。--submit も不可）。
+・LivePocket アダプターは、ふるいち抽選の応募フォームにある会員番号（memberNo）・プレイヤーID（playerId）
+  （どちらも任意・local_profile.json にある時だけ）も content-fill.js の共通ロジックで自動入力する。
 ・入力ロジックは Chrome 拡張の chrome-extension/content-fill.js と共通。
 
 使い方:
   python3 auto_entry.py --url "https://docs.google.com/forms/d/e/.../viewform"
   python3 auto_entry.py --url "https://dorasuta.membercard.jp/lottery-entry?ekey=..."
-  python3 auto_entry.py --url "https://t.livepocket.jp/e/..."
+  python3 auto_entry.py --url "https://t.livepocket.jp/e/..."   # ふるいち会員番号・プレイヤーIDも自動入力（任意）
   python3 auto_entry.py --url "https://example.com/form" --adapter generic_form
   python3 auto_entry.py --url "..." --profile local_profile.json --dry-run
   python3 auto_entry.py --help
@@ -35,8 +37,11 @@ CONTENT_FILL_JS = HERE / "chrome-extension" / "content-fill.js"
 DEFAULT_SCREENSHOT_DIR = HERE / "screenshots"
 
 # local_profile.json で使うキー（_ で始まる説明用キーは読み飛ばす）
-PROFILE_KEYS = ["last", "first", "kanaLast", "kanaFirst", "fullName", "birthday", "postal", "address", "tel", "email", "x", "memo"]
+PROFILE_KEYS = ["last", "first", "kanaLast", "kanaFirst", "fullName", "birthday", "postal", "address", "tel", "email", "x", "memberNo", "playerId", "memo"]
 REQUIRED_FILL_KEYS = ["last", "first", "kanaLast", "kanaFirst", "postal", "address", "tel", "email", "x"]
+# LivePocket（ふるいち抽選）の任意項目：ふるいち会員番号（memberNo）・プレイヤーID（playerId）。
+# 値がある時だけ content-fill.js が会員番号・プレイヤーIDの欄へ入力する（電話・郵便・ログインIDには誤爆しない）。
+LIVEPOCKET_EXTRA_KEYS = ("memberNo", "playerId")
 
 ADAPTERS = ("google_form", "dorasuta", "livepocket", "generic_form")
 # ログイン・Cloudflare認証・決済・最終送信を絶対に自動化しないサイト（本人操作前提）
@@ -160,6 +165,16 @@ def guard_no_auto_submit(adapter: str) -> None:
         raise AutoEntryError(NO_AUTO_SUBMIT[adapter])
 
 
+def adapter_extra_keys(adapter: str) -> tuple[str, ...]:
+    """アダプター固有の任意入力キー。
+
+    LivePocket（ふるいち抽選）は会員番号（memberNo）・プレイヤーID（playerId）に対応する。
+    値は PROFILE_KEYS 経由でプロフィールからそのまま content-fill.js に渡り、
+    値がある時だけ該当の欄へ入力される（電話番号・郵便番号・ログインIDには誤爆しない）。
+    """
+    return LIVEPOCKET_EXTRA_KEYS if adapter == "livepocket" else ()
+
+
 # --------------------------------------------------------------------------
 # 送信ガード
 # --------------------------------------------------------------------------
@@ -263,6 +278,7 @@ def run_entry(
             page.screenshot(path=str(shot), full_page=False)
             result = {
                 "url": url, "adapter": resolved, "dry_run": bool(dry_run),
+                "adapter_extra_keys": list(adapter_extra_keys(resolved)),
                 "blocked": blocked, "filled": 0, "field_labels": [], "missing_labels": [],
                 "already_filled": [], "candidates": 0, "agree_checked": 0, "agree_already": 0,
                 "agree_labels": [], "products": [], "selections": [],
@@ -284,6 +300,7 @@ def run_entry(
             "url": url,
             "adapter": resolved,
             "site": res.get("site") or resolved,
+            "adapter_extra_keys": list(adapter_extra_keys(resolved)),
             "dry_run": bool(dry_run),
             "filled": res.get("filled", 0),
             "field_labels": res.get("fieldLabels", []),

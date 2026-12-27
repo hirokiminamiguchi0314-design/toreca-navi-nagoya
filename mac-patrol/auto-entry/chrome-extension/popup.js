@@ -7,15 +7,16 @@
   'use strict';
 
   var STORAGE_KEY = 'cmAutoEntryProfile';
-  var FIELDS = ['last', 'first', 'kanaLast', 'kanaFirst', 'postal', 'address', 'tel', 'email', 'birthday', 'x', 'memo'];
+  var FIELDS = ['last', 'first', 'kanaLast', 'kanaFirst', 'postal', 'address', 'tel', 'email', 'birthday', 'x', 'memberNo', 'playerId', 'memo'];
   var LABELS = {
     last: '姓', first: '名', kanaLast: 'セイ', kanaFirst: 'メイ', postal: '郵便番号',
-    address: '住所', tel: '電話番号', email: 'メールアドレス', birthday: '生年月日', x: 'Xハンドル', memo: 'メモ'
+    address: '住所', tel: '電話番号', email: 'メールアドレス', birthday: '生年月日', x: 'Xハンドル',
+    memberNo: '会員番号', playerId: 'プレイヤーID', memo: 'メモ'
   };
   var SITE_LABELS = { google_form: 'Googleフォーム', dorasuta: 'ドラスタ通販', livepocket: 'LivePocket', generic_form: '汎用フォーム' };
   var SITE_GUARDS = {
     dorasuta: 'ログイン・Cloudflare認証・最終送信はしません（本人操作）',
-    livepocket: 'ログイン・決済・最終申込はしません（本人操作）'
+    livepocket: 'ログイン・決済・最終申込はしません（本人操作）・会員番号・プレイヤーID対応'
   };
   var currentTabUrl = '';
 

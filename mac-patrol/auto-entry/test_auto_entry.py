@@ -33,6 +33,8 @@ DUMMY_PROFILE = {
     "tel": "03-0000-0000", "email": "test@example.com", "x": "@test_user", "memo": "",
 }
 BIRTHDAY_PROFILE = dict(DUMMY_PROFILE, birthday="1990-01-01")
+# ふるいち会員番号（memberNo）・プレイヤーID（playerId）はダミー値（実在の番号は絶対に書かない）
+FURUICHI_PROFILE = dict(DUMMY_PROFILE, memberNo="9876543210", playerId="1122334455")
 
 GOOGLE_FORM_MOCK = """<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>抽選応募フォーム</title></head><body>
 <form id="f" onsubmit="window.__submitted=true; return false;">
@@ -109,6 +111,52 @@ LIVEPOCKET_FORM_MOCK = """<!doctype html><html lang="ja"><head><meta charset="ut
 </form></body></html>"""
 
 
+# LivePocket のふるいち抽選（会員番号のみ）を模したモック
+# 電話番号・郵便番号・ログインID・パスワードへ会員番号が誤爆しないことも確認する
+FURUICHI_MEMBER_ONLY_MOCK = """<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>LivePocket 申込</title></head><body>
+<form id="f" onsubmit="window.__submitted=true; return false;">
+  <h1>ふるいち カードゲーム抽選 応募フォーム</h1>
+  <label for="fm_sei">姓</label><input id="fm_sei" name="familyName">
+  <label for="fm_mei">名</label><input id="fm_mei" name="givenName">
+  <label for="fm_mail">メールアドレス</label><input id="fm_mail" type="email" name="email">
+  <label for="fm_tel">電話番号</label><input id="fm_tel" type="tel" name="tel">
+  <label for="fm_zip">郵便番号</label><input id="fm_zip" name="postalCode">
+  <label for="fm_mem">ふるいち会員番号</label><input id="fm_mem" name="member_no" placeholder="会員番号を入力">
+  <label for="fm_login">ログインID</label><input id="fm_login" name="login_id">
+  <label for="fm_pw">パスワード</label><input id="fm_pw" type="password" name="password">
+  <button type="submit" id="fm_submit">申込を確定する</button>
+</form></body></html>"""
+
+# LivePocket のふるいち熱田抽選（会員番号＋プレイヤーID両方）を模したモック
+FURUICHI_ATSUTA_MOCK = """<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>LivePocket 申込</title></head><body>
+<form id="f" onsubmit="window.__submitted=true; return false;">
+  <h1>ふるいち熱田 ポケモンカード抽選</h1>
+  <label for="fa_sei">姓</label><input id="fa_sei" name="familyName">
+  <label for="fa_mei">名</label><input id="fa_mei" name="givenName">
+  <label for="fa_kana_sei">セイ</label><input id="fa_kana_sei" name="familyNameKana">
+  <label for="fa_kana_mei">メイ</label><input id="fa_kana_mei" name="givenNameKana">
+  <label for="fa_mail">メールアドレス</label><input id="fa_mail" type="email" name="email">
+  <label for="fa_tel">電話番号</label><input id="fa_tel" type="tel" name="tel">
+  <label for="fa_zip">郵便番号</label><input id="fa_zip" name="postalCode">
+  <label for="fa_addr">住所</label><input id="fa_addr" name="address">
+  <label for="fa_mem">会員番号</label><input id="fa_mem" name="memberNo">
+  <label for="fa_pid">プレイヤーID</label><input id="fa_pid" name="playerId" placeholder="プレイヤーID（半角数字）">
+  <button type="submit" id="fa_submit">申込を確定する</button>
+</form></body></html>"""
+
+# ラベルなし（placeholder / name / aria-label 頼り）のふるいち系フィールド
+FURUICHI_ATTR_ONLY_MOCK = """<!doctype html><html lang="ja"><head><meta charset="utf-8"><title>LivePocket 申込</title></head><body>
+<form id="f" onsubmit="window.__submitted=true; return false;">
+  <input id="b1" name="member_no">
+  <input id="b2" placeholder="プレイヤーIDを入力">
+  <input id="b3" aria-label="メンバー番号">
+  <input id="b4" name="player_id">
+  <input id="b5" placeholder="ログインID">
+  <input id="b6" name="tel" placeholder="電話番号">
+  <button type="submit">送信する</button>
+</form></body></html>"""
+
+
 def _parse_js_result(raw):
     """page.evaluate の戻り値は dict のことが多いが、念のため JSON 文字列にも対応。"""
     if isinstance(raw, str):
@@ -151,6 +199,21 @@ class ProfileTests(unittest.TestCase):
         self.assertTrue(ae.is_example_profile(ae.load_profile(ae.EXAMPLE_PROFILE)))
         self.assertFalse(ae.is_example_profile(DUMMY_PROFILE))
 
+    def test_profile_loads_member_no_and_player_id(self):
+        # example にはキーだけ（ダミーは空欄）があり、実値は local_profile.json にだけ入れる
+        ex = ae.load_profile(ae.EXAMPLE_PROFILE)
+        self.assertEqual(ex["memberNo"], "")
+        self.assertEqual(ex["playerId"], "")
+        self.assertIn("memberNo", ae.PROFILE_KEYS)
+        self.assertIn("playerId", ae.PROFILE_KEYS)
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "local_profile.json"
+            p.write_text(json.dumps({"last": "テスト", "email": "test@example.com",
+                                     "memberNo": " 9876543210 ", "playerId": " 1122334455 "}, ensure_ascii=False), encoding="utf-8")
+            prof = ae.load_profile(p)
+            self.assertEqual(prof["memberNo"], "9876543210")
+            self.assertEqual(prof["playerId"], "1122334455")
+
 
 class AdapterAndGuardTests(unittest.TestCase):
     def test_detect_adapter(self):
@@ -179,6 +242,11 @@ class AdapterAndGuardTests(unittest.TestCase):
         self.assertEqual(ae.resolve_adapter("livepocket", "https://example.com/form"), "livepocket")
         with self.assertRaises(ae.AutoEntryError):
             ae.resolve_adapter("unknown", "https://example.com")
+
+    def test_livepocket_adapter_extra_keys_member_no_and_player_id(self):
+        self.assertEqual(ae.adapter_extra_keys("livepocket"), ("memberNo", "playerId"))
+        for other in ("google_form", "dorasuta", "generic_form"):
+            self.assertEqual(ae.adapter_extra_keys(other), ())
 
     def test_parser_choices_include_site_adapters(self):
         choices = ae.build_parser()._option_string_actions["--adapter"].choices
@@ -297,6 +365,29 @@ class MockFormTests(unittest.TestCase):
             "氏名（姓）": "last", "氏名（名）": "first", "お名前（姓）": "last", "お名前（名）": "first",
             "生年月日": "birthday", "誕生日": "birthday", "birthday": "birthday",
             "都道府県": "pref", "市区町村": "city", "番地": "street", "建物名": "building", "番地・建物": "street",
+        }
+        got = {k: page.evaluate("(t) => window.__cmAutoFill.classifyText(t)", k) for k in cases}
+        page.close()
+        self.assertEqual(got, cases)
+
+    def test_classify_furuichi_member_no_and_player_id_unit_cases(self):
+        """ふるいち会員番号（memberNo）・プレイヤーID（playerId）の判定と、電話・郵便・ログインIDへの不誤爆"""
+        page = self.browser.new_page()
+        page.set_content("<p>x</p>")
+        page.add_script_tag(path=str(ae.CONTENT_FILL_JS))
+        cases = {
+            # 会員番号
+            "会員番号": "memberNo", "ふるいち会員番号": "memberNo", "ふるいち 会員番号": "memberNo",
+            "メンバー番号": "memberNo", "メンバーズ番号": "memberNo", "メンバーID": "memberNo",
+            "会員No.": "memberNo", "furuichi member no": "memberNo", "memberNo": "memberNo",
+            "member_no": "memberNo", "member number": "memberNo",
+            # プレイヤーID
+            "プレイヤーID": "playerId", "プレーヤーID": "playerId", "プレイヤーズID": "playerId",
+            "トレーナーID": "playerId", "player_id": "playerId", "playerId": "playerId",
+            "playerid": "playerId", "player id": "playerId",
+            # 誤爆禁止：電話・郵便・ログインID・パスワードは会員番号にならない
+            "電話番号": "tel", "郵便番号": "postal", "ログインID": None, "パスワード": None,
+            "メールアドレス": "email", "ログイン用会員番号（パスワード）": None,
         }
         got = {k: page.evaluate("(t) => window.__cmAutoFill.classifyText(t)", k) for k in cases}
         page.close()
@@ -426,6 +517,67 @@ class SiteAdapterFormTests(unittest.TestCase):
         self.assertNotIn("生年月日", res["missingLabels"])
         self.assertFalse(submitted)
 
+    def test_furuichi_member_only_form_fills_member_no_without_misfire(self):
+        """ふるいち模擬フォーム（会員番号のみ）：会員番号だけに入り、電話・郵便・ログインID・パスワードへ誤爆しない"""
+        res, values, submitted = self._fill(FURUICHI_MEMBER_ONLY_MOCK, FURUICHI_PROFILE, site="livepocket")
+        self.assertEqual(res["filled"], 6, res)  # 姓・名・メール・電話・郵便・会員番号
+        self.assertEqual(values["fm_sei"], "テスト")
+        self.assertEqual(values["fm_mei"], "太郎")
+        self.assertEqual(values["fm_mail"], "test@example.com")
+        self.assertEqual(values["fm_tel"], "03-0000-0000")   # 電話番号には電話番号の値（会員番号ではない）
+        self.assertEqual(values["fm_zip"], "100-0001")       # 郵便番号には郵便番号の値
+        self.assertEqual(values["fm_mem"], "9876543210")      # 会員番号は正確に
+        self.assertEqual(values["fm_login"], "")              # ログインIDには入れない
+        self.assertEqual(values["fm_pw"], "")                 # パスワードには入れない
+        self.assertIn("memberNo", res["fields"])
+        self.assertIn("会員番号", res["fieldLabels"])
+        self.assertNotIn("playerId", res["fields"])
+        # プロフィールにプレイヤーIDがあるがこのフォームに欄が無い → missing に載る
+        self.assertIn("プレイヤーID", res["missingLabels"])
+        self.assertNotIn("会員番号", res["missingLabels"])
+        self.assertFalse(submitted)
+
+    def test_furuichi_atsuta_form_fills_member_no_and_player_id(self):
+        """ふるいち熱田模擬フォーム（会員番号＋プレイヤーID両方）"""
+        res, values, submitted = self._fill(FURUICHI_ATSUTA_MOCK, FURUICHI_PROFILE,
+                                            url="https://t.livepocket.jp/e/furuichi-atsuta-mock")
+        self.assertEqual(res["site"], "livepocket")
+        self.assertEqual(res["filled"], 10, res)
+        self.assertEqual(values["fa_mem"], "9876543210")
+        self.assertEqual(values["fa_pid"], "1122334455")
+        self.assertEqual(values["fa_tel"], "03-0000-0000")
+        self.assertEqual(values["fa_zip"], "100-0001")
+        self.assertIn("memberNo", res["fields"])
+        self.assertIn("playerId", res["fields"])
+        self.assertIn("会員番号", res["fieldLabels"])
+        self.assertIn("プレイヤーID", res["fieldLabels"])
+        self.assertNotIn("会員番号", res["missingLabels"])
+        self.assertNotIn("プレイヤーID", res["missingLabels"])
+        self.assertIn("会員番号・プレイヤーID対応", res["guidance"])
+        self.assertIn("本人操作", res["guidance"])
+        self.assertFalse(submitted)
+
+    def test_furuichi_forms_leave_member_fields_empty_when_profile_has_none(self):
+        """任意項目：プロフィールに会員番号・プレイヤーIDが無ければ空のまま（missingにも出さない）"""
+        res, values, submitted = self._fill(FURUICHI_ATSUTA_MOCK, DUMMY_PROFILE, site="livepocket")
+        self.assertEqual(values["fa_mem"], "")
+        self.assertEqual(values["fa_pid"], "")
+        self.assertEqual(res["filled"], 8, res)  # 姓・名・セイ・メイ・メール・電話・郵便・住所
+        self.assertNotIn("会員番号", res["missingLabels"])
+        self.assertNotIn("プレイヤーID", res["missingLabels"])
+        self.assertFalse(submitted)
+
+    def test_furuichi_attr_only_fields_matched_by_name_placeholder_aria_label(self):
+        """ラベルなしでも name / placeholder / aria-label で会員番号・プレイヤーIDの欄を拾う"""
+        res, values, submitted = self._fill(FURUICHI_ATTR_ONLY_MOCK, FURUICHI_PROFILE, site="livepocket")
+        self.assertEqual(values["b1"], "9876543210")   # name="member_no"
+        self.assertEqual(values["b2"], "1122334455")   # placeholder="プレイヤーIDを入力"
+        self.assertEqual(values["b3"], "9876543210")   # aria-label="メンバー番号"
+        self.assertEqual(values["b4"], "1122334455")   # name="player_id"
+        self.assertEqual(values["b5"], "")             # placeholder="ログインID" には入れない
+        self.assertEqual(values["b6"], "03-0000-0000") # 電話番号欄には電話番号の値
+        self.assertFalse(submitted)
+
     def test_chrome_message_listener_passes_site_option(self):
         """ポップアップからの cm-auto-fill メッセージ（options.site 付き）が fill まで届く。"""
         page = self.browser.new_page(viewport={"width": 430, "height": 932})
@@ -456,6 +608,7 @@ class DryRunEndToEndTests(unittest.TestCase):
         (root / "generic.html").write_text(GENERIC_FORM_MOCK, encoding="utf-8")
         (root / "dorasuta.html").write_text(DORASUTA_FORM_MOCK, encoding="utf-8")
         (root / "livepocket.html").write_text(LIVEPOCKET_FORM_MOCK, encoding="utf-8")
+        (root / "furuichi_atsuta.html").write_text(FURUICHI_ATSUTA_MOCK, encoding="utf-8")
         class Quiet(http.server.SimpleHTTPRequestHandler):
             def log_message(self, *a):  # noqa: D401
                 pass
@@ -534,6 +687,24 @@ class DryRunEndToEndTests(unittest.TestCase):
         with self.assertRaises(ae.AutoEntryError):
             ae.run_entry(url, BIRTHDAY_PROFILE, adapter="livepocket", dry_run=False, screenshot_dir=self.shots)
 
+    def test_dry_run_livepocket_adapter_fills_furuichi_member_no_and_player_id(self):
+        """LivePocketアダプター（既定 dry-run）：ふるいち熱田フォームの会員番号・プレイヤーIDも入力する"""
+        url = f"http://127.0.0.1:{self.port}/furuichi_atsuta.html"
+        result = ae.run_entry(url, FURUICHI_PROFILE, adapter="livepocket", dry_run=True, screenshot_dir=self.shots)
+        self.assertEqual(result["adapter"], "livepocket")
+        self.assertEqual(result["adapter_extra_keys"], ["memberNo", "playerId"])
+        self.assertTrue(result["dry_run"])
+        self.assertFalse(result["submitted"])
+        self.assertTrue(result["submit_button_found"])  # 見つけるだけ（押さない）
+        self.assertEqual(result["filled"], 10)
+        self.assertIn("会員番号", result["field_labels"])
+        self.assertIn("プレイヤーID", result["field_labels"])
+        self.assertIn("本人操作", result["guidance"])
+        self.assertTrue(Path(result["screenshot"]).exists())
+        # --submit を明示しても LivePocket アダプターでは送信しない（拒否維持）
+        with self.assertRaises(ae.AutoEntryError):
+            ae.run_entry(url, FURUICHI_PROFILE, adapter="livepocket", dry_run=False, screenshot_dir=self.shots)
+
     def test_login_page_is_not_filled_or_entered(self):
         login_html = "<!doctype html><html lang=\"ja\"><head><meta charset=\"utf-8\"><title>ログイン</title></head><body><h1>会員ログイン</h1><form onsubmit=\"window.__submitted=true; return false;\"><label for=\"u\">メールアドレス</label><input id=\"u\" name=\"email\"><label for=\"pw\">パスワード</label><input id=\"pw\" type=\"password\" name=\"password\"><button type=\"submit\">ログイン</button></form></body></html>"
         path = Path(self.tmp.name) / "login.html"
@@ -564,13 +735,15 @@ class PopupUiTests(unittest.TestCase):
         finally:
             cls.pw.stop()
 
-    def _open(self, tab_url):
+    def _open(self, tab_url, profile=None):
+        if profile is None:
+            profile = {"last": "山田", "first": "太郎", "email": "example@example.com"}
         ctx = self.browser.new_context(viewport={"width": 360, "height": 900}, locale="ja-JP")
         stub = """
           window.__sentMsgs = [];
           window.chrome = {
             storage: { local: {
-              get: () => Promise.resolve({ cmAutoEntryProfile: { last: '山田', first: '太郎', email: 'example@example.com' } }),
+              get: () => Promise.resolve({ cmAutoEntryProfile: %s }),
               set: () => Promise.resolve(),
               remove: () => Promise.resolve()
             } },
@@ -583,7 +756,7 @@ class PopupUiTests(unittest.TestCase):
             },
             scripting: { executeScript: () => Promise.resolve([]) }
           };
-        """ % json.dumps(tab_url, ensure_ascii=False)
+        """ % (json.dumps(profile, ensure_ascii=False), json.dumps(tab_url, ensure_ascii=False))
         ctx.add_init_script(stub)
         pg = ctx.new_page()
         pg.goto(self.popup_uri)
@@ -619,6 +792,53 @@ class PopupUiTests(unittest.TestCase):
                         self.assertIn(lab, s["labels"])
                 finally:
                     ctx.close()
+
+    def test_popup_furuichi_member_no_and_player_id_fields_fixed_360(self):
+        """ポップアップ360px固定・ふるいち会員番号／プレイヤーID欄・LivePocket案内文・送信ペイロード"""
+        prof = {"last": "山田", "first": "太郎", "email": "example@example.com",
+                "memberNo": "9876543210", "playerId": "1122334455"}
+        ctx, pg = self._open("https://t.livepocket.jp/e/abc", profile=prof)
+        try:
+            s = pg.evaluate("""() => {
+              const de = document.documentElement;
+              const m = document.querySelector('[data-f="memberNo"]');
+              const p = document.querySelector('[data-f="playerId"]');
+              const labText = (el) => { const l = el.closest('label'); return l ? [...l.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').trim() : ''; };
+              const rect = (el) => { const r = el.getBoundingClientRect(); return { x: Math.round(r.x), right: Math.round(r.right) }; };
+              const all = [...document.querySelectorAll('label, input, textarea')].map(rect);
+              return { innerW: innerWidth, scrollW: Math.max(de.scrollWidth, document.body.scrollWidth),
+                       mExists: !!m, pExists: !!p, mVal: m ? m.value : '', pVal: p ? p.value : '',
+                       mPh: m ? m.placeholder : '', pPh: p ? p.placeholder : '',
+                       mLabel: m ? labText(m) : '', pLabel: p ? labText(p) : '',
+                       offscreen: all.filter(r => r.x < -1 || r.right > 361).length,
+                       cur: document.getElementById('curSite').textContent,
+                       order: [...document.querySelectorAll('[data-f]')].map(e => e.getAttribute('data-f')) };
+            }""")
+            self.assertEqual(s["innerW"], 360)
+            self.assertEqual(s["scrollW"], 360)
+            self.assertTrue(s["mExists"] and s["pExists"])
+            self.assertEqual(s["mLabel"], "ふるいち会員番号（任意）")
+            self.assertEqual(s["pLabel"], "プレイヤーID（任意）")
+            self.assertEqual(s["mPh"], "0000000000")
+            self.assertEqual(s["pPh"], "0000000000")
+            self.assertEqual(s["mVal"], "9876543210")
+            self.assertEqual(s["pVal"], "1122334455")
+            self.assertEqual(s["offscreen"], 0)
+            self.assertIn("LivePocket", s["cur"])
+            self.assertIn("会員番号・プレイヤーID対応", s["cur"])
+            self.assertIn("memberNo", s["order"])
+            self.assertIn("playerId", s["order"])
+
+            pg.click("#autofillBtn")
+            pg.wait_for_timeout(300)
+            sent = pg.evaluate("() => window.__sentMsgs")
+            self.assertEqual(len(sent), 1)
+            self.assertEqual(sent[0]["type"], "cm-auto-fill")
+            self.assertEqual(sent[0]["options"]["site"], "livepocket")
+            self.assertEqual(sent[0]["profile"]["memberNo"], "9876543210")
+            self.assertEqual(sent[0]["profile"]["playerId"], "1122334455")
+        finally:
+            ctx.close()
 
     def test_popup_autofill_sends_site_option_and_renders_guidance(self):
         ctx, pg = self._open("https://dorasuta.membercard.jp/lottery-entry?ekey=x")

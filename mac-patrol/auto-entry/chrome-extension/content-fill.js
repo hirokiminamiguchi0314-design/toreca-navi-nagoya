@@ -4,7 +4,7 @@
      一般HTMLフォーム（autocomplete / name / id / placeholder / label[for]）の両方に対応
    ・サイト別アダプター：Googleフォーム / ドラスタ通販（dorasuta.membercard.jp）/ LivePocket（livepocket.jp）/ 汎用フォーム
      - ドラスタ通販：氏名・フリガナ・連絡先・郵便番号・住所（都道府県/市区町村/番地/建物の分割欄）・同意/確認チェック補助・選択中の商品名の案内
-     - LivePocket：氏名・フリガナ・連絡先・郵便番号・住所・生年月日（プロフィールにあれば）・同意チェック補助・選択項目の案内
+     - LivePocket：氏名・フリガナ・連絡先・郵便番号・住所・生年月日（プロフィールにあれば）・ふるいち会員番号（memberNo）・プレイヤーID（playerId）・同意チェック補助・選択項目の案内
      - ログイン・Cloudflare認証・決済・最終送信ボタンは絶対に押さない（本人操作前提）
    ・React / Google Forms でも値が反映されるように native setter + input / change / blur を発火
    ・送信ボタン（type=submit / button / 送信）は絶対に押さない・Enter も押さない
@@ -14,16 +14,17 @@
   if (window.__cmAutoFillInstalled) return;
   window.__cmAutoFillInstalled = true;
 
-  var KEYS = ['last', 'first', 'kanaLast', 'kanaFirst', 'fullName', 'kanaFull', 'birthday', 'postal', 'address', 'pref', 'city', 'street', 'building', 'tel', 'email', 'x'];
+  var KEYS = ['last', 'first', 'kanaLast', 'kanaFirst', 'fullName', 'kanaFull', 'birthday', 'postal', 'address', 'pref', 'city', 'street', 'building', 'tel', 'email', 'x', 'memberNo', 'playerId'];
   var LABELS = {
     last: '姓', first: '名', kanaLast: 'セイ', kanaFirst: 'メイ', fullName: '氏名', kanaFull: 'フリガナ',
     birthday: '生年月日', postal: '郵便番号', address: '住所', pref: '都道府県', city: '市区町村',
-    street: '番地', building: '建物名', tel: '電話番号', email: 'メールアドレス', x: 'Xハンドル'
+    street: '番地', building: '建物名', tel: '電話番号', email: 'メールアドレス', x: 'Xハンドル',
+    memberNo: '会員番号', playerId: 'プレイヤーID'
   };
   var SITE_NOTES = {
     google_form: 'Googleフォーム：入力後に内容を確認して、自分で送信ボタンを押してください。',
     dorasuta: 'ドラスタ通販：ログイン・Cloudflare認証・最終送信ボタンは押しません（本人操作）。',
-    livepocket: 'LivePocket：ログイン・決済・最終申込ボタンは押しません（本人操作）。',
+    livepocket: 'LivePocket：ログイン・決済・最終申込ボタンは押しません（本人操作）。会員番号・プレイヤーID対応。',
     generic_form: '汎用フォーム：送信ボタンは押しません。内容を確認して自分で送信してください。'
   };
 
@@ -43,6 +44,16 @@
 
   /* 名前に「名」を含む別種の質問（商品名・会社名など）を取り違えないための除外語 */
   var GUARD = /商品名|店舗名|会社名|法人名|屋号|カード名|シリーズ名|学校名|病院名|団体名|部署名|件名|題名|ニックネーム|ペンネーム|口座名|名義|銀行|支店|ミドルネーム/;
+
+  /* ふるいち会員番号（memberNo）の判定。
+     「会員番号」「メンバー番号」「メンバーズ番号」「メンバーID」「ふるいち…番号」「furuichi」等。
+     パスワード・ログインID・電話番号・郵便番号・メールには絶対に誤爆させない（GUARD を先に判定）。 */
+  var MEMBER_NO_RE = /会員番号|会員\s*no\.?|会員\s*ナンバー|会員\s*番号|メンバー\s*番号|メンバー\s*ナンバー|メンバー\s*id|メンバーズ\s*番号|メンバーズ\s*ナンバー|メンバーズ\s*id|ふるいち[^\n]{0,20}番号|furuichi|member\s*_?\s*(?:no\.?|number|num|id)|members?\s*[-_]?\s*(?:no\.?|number|num|id)/i;
+  var MEMBER_NO_GUARD_RE = /パスワード|password|passwd|ログイン|login|sign[\s_-]*in|電話|携帯|phone|(^|[^a-z])tel([^a-z]|$)|郵便|postal|postcode|〒|zip|e-?mail|メール/i;
+
+  /* プレイヤーID（playerId）の判定。
+     「プレイヤーID」「プレーヤーID」「プレイヤーズID」「トレーナーID」「player_id」「playerid」「player id」等。 */
+  var PLAYER_ID_RE = /プレイヤー\s*id|プレーヤー\s*id|プレイヤーズ\s*id|トレーナー\s*id|player[\s_-]*ids?/i;
 
   /* 住所文字列を 都道府県 / 市区町村 / 番地 / 建物名 に分割（分割欄があるフォーム用） */
   var PREF_RE = /^(東京都|北海道|(?:京都|大阪)府|[^\s]{2,3}県)/;
@@ -76,6 +87,14 @@
     if (/郵便|postal|postcode|zip|〒/i.test(t)) return 'postal';
     if (/twitter|ツイッター|旧twitter|x\s*ハンドル|x\s*アカウント|x\s*id|@|sns\s*(id|アカウント|ユーザー)/i.test(t)) return 'x';
     if (/生年月日|誕生日|birth\s*_?-?\s*(date|day)|date\s*of\s*birth/i.test(t)) return 'birthday';
+
+    /* ふるいち会員番号（memberNo）・プレイヤーID（playerId）：LivePocket のふるいち抽選フォーム用
+       - 会員番号：会員番号 / メンバー番号 / メンバーズ番号 / メンバーID / ふるいち…番号 / furuichi / member_no 等
+       - プレイヤーID：プレイヤーID / プレーヤーID / プレイヤーズID / トレーナーID / player_id / playerid / player id 等
+       - パスワード・ログインID・電話番号・郵便番号・メールには絶対に誤爆させない
+         （メール・電話・郵便は上の判定が先に拾い、残りも MEMBER_NO_GUARD で弾く） */
+    if (PLAYER_ID_RE.test(t)) return 'playerId';
+    if (MEMBER_NO_RE.test(t) && !MEMBER_NO_GUARD_RE.test(t)) return 'memberNo';
 
     var kana = /カナ|フリガナ|ふりがな|kana|セイ|メイ/.test(t);
     if (kana && /姓|名字|苗字|last[\s_\-]*name|family[\s_\-]*name|surname/i.test(t)) return 'kanaLast';
@@ -396,6 +415,8 @@
       if (norm(profile && profile[k]) && !hit) { out.missing.push(k); out.missingLabels.push(LABELS[k]); }
     }
     if (norm(profile && profile.birthday) && !matched.birthday) { out.missing.push('birthday'); out.missingLabels.push(LABELS.birthday); }
+    if (norm(profile && profile.memberNo) && !matched.memberNo) { out.missing.push('memberNo'); out.missingLabels.push(LABELS.memberNo); }
+    if (norm(profile && profile.playerId) && !matched.playerId) { out.missing.push('playerId'); out.missingLabels.push(LABELS.playerId); }
     if ((norm(profile && profile.last) || norm(profile && profile.first)) && !matched.last && !matched.first && !matched.fullName) {
       out.missing.push('fullName'); out.missingLabels.push(LABELS.fullName);
     }
