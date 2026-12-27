@@ -547,5 +547,95 @@ class DryRunEndToEndTests(unittest.TestCase):
         self.assertIn("ログイン", result["guidance"])
 
 
+@unittest.skipUnless(sync_playwright is not None, "playwright が無い環境ではスキップ")
+class PopupUiTests(unittest.TestCase):
+    """Chrome拡張ポップアップ（popup.html）: 360px固定幅・対応サイト表示・送信する options.site"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.pw = sync_playwright().start()
+        cls.browser = cls.pw.chromium.launch(headless=True)
+        cls.popup_uri = (HERE / "chrome-extension" / "popup.html").resolve().as_uri()
+
+    @classmethod
+    def tearDownClass(cls):
+        try:
+            cls.browser.close()
+        finally:
+            cls.pw.stop()
+
+    def _open(self, tab_url):
+        ctx = self.browser.new_context(viewport={"width": 360, "height": 900}, locale="ja-JP")
+        stub = """
+          window.__sentMsgs = [];
+          window.chrome = {
+            storage: { local: {
+              get: () => Promise.resolve({ cmAutoEntryProfile: { last: '山田', first: '太郎', email: 'example@example.com' } }),
+              set: () => Promise.resolve(),
+              remove: () => Promise.resolve()
+            } },
+            tabs: {
+              query: () => Promise.resolve([{ id: 7, url: %s }]),
+              sendMessage: (id, msg) => {
+                window.__sentMsgs.push(msg);
+                return Promise.resolve({ ok: true, site: msg.options && msg.options.site, filled: 1, fieldLabels: ['姓'], alreadyFilled: [], missingLabels: [], candidates: 3, agreeChecked: 1, agreeAlready: 0, agreeLabels: ['応募規約に同意します'], products: ['30th CELEBRATION 1BOX'], selections: [], guidance: 'ドラスタ通販：ログイン・Cloudflare認証・最終送信ボタンは押しません（本人操作）。' });
+              }
+            },
+            scripting: { executeScript: () => Promise.resolve([]) }
+          };
+        """ % json.dumps(tab_url, ensure_ascii=False)
+        ctx.add_init_script(stub)
+        pg = ctx.new_page()
+        pg.goto(self.popup_uri)
+        pg.wait_for_timeout(350)
+        return ctx, pg
+
+    def test_popup_width_fixed_360_and_site_chips(self):
+        cases = (
+            ("https://dorasuta.membercard.jp/lottery-entry?ekey=x", "dorasuta", "ドラスタ通販", "ログイン・Cloudflare認証"),
+            ("https://t.livepocket.jp/e/abc", "livepocket", "LivePocket", "ログイン・決済"),
+            ("https://docs.google.com/forms/d/e/ABC/viewform", "google_form", "Googleフォーム", ""),
+            ("https://example.com/form", "generic_form", "汎用フォーム", ""),
+        )
+        for url, site, label, guard in cases:
+            with self.subTest(url=url):
+                ctx, pg = self._open(url)
+                try:
+                    s = pg.evaluate("""() => {
+                      const de = document.documentElement;
+                      const chips = [...document.querySelectorAll('.siteChip')].map(c => ({ site: c.dataset.site, text: c.textContent, on: c.classList.contains('on'), right: Math.round(c.getBoundingClientRect().right) }));
+                      return { innerW: innerWidth, scrollW: Math.max(de.scrollWidth, document.body.scrollWidth),
+                               chips, cur: document.getElementById('curSite').textContent,
+                               labels: chips.map(c => c.text) };
+                    }""")
+                    self.assertEqual(s["innerW"], 360)
+                    self.assertEqual(s["scrollW"], 360)  # 360px固定・横溢れなし
+                    self.assertEqual([c["site"] for c in s["chips"] if c["on"]], [site])
+                    self.assertTrue(all(c["right"] <= 360 for c in s["chips"]))
+                    self.assertIn(label, s["cur"])
+                    if guard:
+                        self.assertIn(guard, s["cur"])
+                    for lab in ("Googleフォーム", "ドラスタ通販", "LivePocket", "汎用フォーム"):
+                        self.assertIn(lab, s["labels"])
+                finally:
+                    ctx.close()
+
+    def test_popup_autofill_sends_site_option_and_renders_guidance(self):
+        ctx, pg = self._open("https://dorasuta.membercard.jp/lottery-entry?ekey=x")
+        try:
+            pg.click("#autofillBtn")
+            pg.wait_for_timeout(300)
+            sent = pg.evaluate("() => window.__sentMsgs")
+            self.assertEqual(len(sent), 1)
+            self.assertEqual(sent[0]["type"], "cm-auto-fill")
+            self.assertEqual(sent[0]["options"]["site"], "dorasuta")
+            res = pg.evaluate("() => document.getElementById('result').innerText")
+            self.assertIn("同意・確認チェック", res)
+            self.assertIn("30th CELEBRATION 1BOX", res)
+            self.assertIn("送信ボタンは押していません", res)
+        finally:
+            ctx.close()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

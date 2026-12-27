@@ -80,7 +80,7 @@ python3 auto_entry.py --url "https://docs.google.com/forms/d/e/…/viewform"
 python3 auto_entry.py --help
 python3 auto_entry.py --url "https://dorasuta.membercard.jp/lottery-entry?ekey=..."   # ドラスタ通販（既定 dry-run）
 python3 auto_entry.py --url "https://t.livepocket.jp/e/..."                          # LivePocket（既定 dry-run）
-python3 -m unittest test_auto_entry.py -v   # テスト（29件）
+python3 -m unittest test_auto_entry.py -v   # テスト（31件）
 ```
 
 ---
