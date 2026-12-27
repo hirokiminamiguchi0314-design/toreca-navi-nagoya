@@ -10,6 +10,7 @@
 
   var PROFILE_KEY = 'cm_entry_profile_v1';
   var CARD_ID = 'cmEntryProf';
+  var HIST_BAR_ID = 'cmelHistBar';
   var STYLE_ID = 'cmEntryStyle';
   var TOAST_ID = 'cmEntryToast';
 
@@ -26,6 +27,7 @@
   var observer = null;
   var scheduled = false;
   var observerApp = null;
+  var histHidden = false; // 「購入履歴必要」を隠すトグル（既定OFF・保存しない）
 
   /* ---------------- helpers ---------------- */
 
@@ -65,6 +67,63 @@
   }
   function hostOf(u) {
     try { return new URL(u, location.href).hostname.toLowerCase(); } catch (_) { return ''; }
+  }
+
+  /* ---------------- 購入履歴必要 自動検出 ---------------- */
+  /* 抽選カードの名前・店名・条件・備考などの本文から「購入履歴が必要」な案件を自動検出する。
+     - 「購入履歴不要」「誰でも応募」「どなたでも」などの明確な不要表現を最優先で除外（誤爆防止）
+     - 購入履歴キーワード → 条件文脈の「レシート」 → 既知の購入履歴系ショップ（URL・店名）の順で判定 */
+  var HIST_NEED_RE = /購入履歴|購入実績|ご?購入いただいた|ご?購入頂いた|ご利用いただいたお客様|過去に(ご)?購入|過去\s*[0-9]+\s*日|購入者限定|以上(の|のご)?購入|購入のある方|購入のあるお客様|購入された方|購入済み|お買い上げ|お買い求め/;
+  var HIST_NONE_RE = /購入履歴(は|が|も)?\s*(不要|なし|無し|ありません|ない|不問|条件なし)|購入実績(は|が|も)?\s*(不要|なし|無し|ありません|ない|不問|条件なし)|購入履歴の条件(は|が)?(なし|ありません|不要)|購入(は|の)?(不要|不問)|購入条件なし|誰でも(応募|参加|購入)|どなたでも|誰でもOK|レシート(は|が|も)?\s*(不要|なし|無し|いりません|必要ありません)|レシート不要/;
+  var HIST_RECEIPT_RE = /レシート|領収書/;
+  var HIST_RECEIPT_COND_RE = /(レシート|領収書)[^。\n]{0,12}(必要|必須|提示|持参|確認|条件)|(必要|要|提示|持参|条件)[^。\n]{0,6}(レシート|領収書)/;
+  var HIST_KNOWN_HOSTS = ['gamesearch.base.ec', 'card.luruna.jp', 'pokemon.fukufukutoreka.com'];
+  var HIST_KNOWN_STORE_RE = /dandan|ダンダン|eightman|エイトマン|hobby\s*base|ホビーベース|ゲームサーチ|luruna|ルルナ/i;
+  var HIST_SKIP_FIELDS = { id: 1, url: 1, start: 1, end: 1, observed: 1, title: 1, kind: 1, verified: 1 };
+
+  function histNorm(s) {
+    var t = String(s == null ? '' : s);
+    try { t = t.normalize('NFKC'); } catch (_) {}
+    return t.replace(/\s+/g, ' ').replace(/^\s+|\s+$/g, '');
+  }
+
+  /* カードの全テキスト（名前・店名・条件・備考・本文など）を 1 本にまとめる */
+  function histText(f) {
+    if (!f || typeof f !== 'object') return '';
+    var parts = [];
+    for (var k in f) {
+      if (!Object.prototype.hasOwnProperty.call(f, k) || HIST_SKIP_FIELDS[k]) continue;
+      var v = f[k];
+      if (typeof v === 'string' && v) parts.push(v);
+    }
+    return histNorm(parts.join(' '));
+  }
+
+  function isHistKnownHost(url) {
+    var host = hostOf(url);
+    if (!host) return false;
+    for (var i = 0; i < HIST_KNOWN_HOSTS.length; i++) {
+      var h = HIST_KNOWN_HOSTS[i];
+      if (host === h || host.slice(-(h.length + 1)) === '.' + h) return true;
+    }
+    return false;
+  }
+
+  /* 戻り値: { need: boolean, reason: 'text' | 'receipt' | 'shop_url' | 'shop_name' | 'excluded' | '' } */
+  function needPurchaseHistory(f) {
+    if (!f || typeof f !== 'object') return { need: false, reason: '' };
+    var text = histText(f);
+    if (text) {
+      if (HIST_NONE_RE.test(text)) return { need: false, reason: 'excluded' };
+      if (HIST_NEED_RE.test(text)) return { need: true, reason: 'text' };
+      if (HIST_RECEIPT_RE.test(text)) {
+        var conds = histNorm(f.conditions || '');
+        if (HIST_RECEIPT_RE.test(conds) || HIST_RECEIPT_COND_RE.test(text)) return { need: true, reason: 'receipt' };
+      }
+    }
+    if (isHistKnownHost(f.url)) return { need: true, reason: 'shop_url' };
+    if (HIST_KNOWN_STORE_RE.test(histNorm(f.store || ''))) return { need: true, reason: 'shop_name' };
+    return { need: false, reason: '' };
   }
 
   /* 応募種別を URL と本文（methodLabel / conditions / name 等）から自動判定 */
@@ -201,7 +260,14 @@
     '.cmelBtn{border:1px solid #c9b98f!important;background:#fffaf0!important;color:#2b2733!important;border-radius:999px!important;padding:5px 11px!important;font-size:10.5px!important;font-weight:800;line-height:1.2!important;min-height:0!important;box-shadow:none!important;white-space:nowrap;touch-action:manipulation}' +
     '.cmelBtn.primary{background:linear-gradient(125deg,#8b5cf6,#5b21b6)!important;border-color:transparent!important;color:#fff!important}' +
     '.cmelToast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom,0px));transform:translate(-50%,8px);max-width:calc(100vw - 32px);width:max-content;box-sizing:border-box;background:#14111b;color:#fff;font-size:12px;font-weight:700;line-height:1.5;padding:10px 14px;border-radius:12px;box-shadow:0 8px 24px #00000040;z-index:9999;opacity:0;pointer-events:none;transition:opacity .18s,transform .18s;text-align:center;overflow-wrap:anywhere;word-break:break-word}' +
-    '.cmelToast.show{opacity:1;transform:translate(-50%,0)}';
+    '.cmelToast.show{opacity:1;transform:translate(-50%,0)}' +
+    '.cmelWarn{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:800;color:#8a1c13;background:#fdeceb;border:1px solid #e9b1ab;border-radius:999px;padding:2px 8px;line-height:1.45;white-space:nowrap}' +
+    '.cmelHistBar{display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:7px 10px;border:1px dashed #e0b46a;border-radius:12px;background:#fff8e6;color:#7a4b00;font-size:10.5px;font-weight:800;line-height:1.4}' +
+    '.cmelHistBar[hidden]{display:none}' +
+    '.cmelHistTxt{flex:1;min-width:0}' +
+    '.cmelHistToggle{flex:none;border:1px solid #d9a441!important;background:#fff!important;color:#7a4b00!important;border-radius:999px!important;padding:4px 10px!important;font-size:10px!important;font-weight:800;line-height:1.2!important;min-height:0!important;box-shadow:none!important;white-space:nowrap;cursor:pointer}' +
+    '.cmelHistToggle[aria-pressed="true"]{background:#7a4b00!important;border-color:#7a4b00!important;color:#fff!important}' +
+    '.cmelHistOn .ltFeedCard[data-cmel-hist="1"]{display:none!important}';
 
   function ensureStyle(root) {
     if (root.querySelector('#' + STYLE_ID)) return;
@@ -356,6 +422,10 @@
 
   /* ---------------- 抽選カードのボタン ---------------- */
 
+  function histBadgeHtml(need) {
+    return need ? '<span class="cmelWarn" data-cmel-hist-badge="1" aria-label="購入履歴が必要な抽選">⚠️ 購入履歴必要</span>' : '';
+  }
+
   function onCardButton(e) {
     var b = e.target && e.target.closest ? e.target.closest('button[data-cmel-act]') : null;
     if (!b) return;
@@ -407,10 +477,12 @@
       var id = card.getAttribute('data-ltcard');
       var f = byId[id];
       var kind = f ? detectKind(f) : 'web';
+      var hi = f ? needPurchaseHistory(f) : { need: false };
+      card.setAttribute('data-cmel-hist', hi.need ? '1' : '0');
       var btns = document.createElement('span');
       btns.className = 'cmelBtns';
       btns.setAttribute('data-cmel-for', id);
-      var html = '<span class="cmelKind">' + esc(KIND_LABEL[kind] || 'Web抽選') + '</span>';
+      var html = histBadgeHtml(hi.need) + '<span class="cmelKind">' + esc(KIND_LABEL[kind] || 'Web抽選') + '</span>';
       if (kind === 'x') {
         html += '<button type="button" class="cmelBtn primary" data-cmel-act="x" data-cmel-id="' + esc(id) + '" aria-label="' + esc(KIND_LABEL[kind]) + '：定型文をコピーして応募ページを開く">📋 定型文コピーして開く</button>';
       } else {
@@ -425,6 +497,53 @@
       if (dis && dis.parentNode === foot) foot.insertBefore(btns, dis);
       else foot.appendChild(btns);
     }
+  }
+
+  /* ---------------- 購入履歴バー（件数表示＋隠すトグル） ---------------- */
+
+  function applyHistFilter() {
+    var root = findRoot();
+    if (!root) return;
+    var main = root.querySelector('main');
+    if (!main) return;
+    main.classList.toggle('cmelHistOn', !!histHidden);
+  }
+
+  function buildHistBar() {
+    var bar = document.createElement('div');
+    bar.className = 'cmelHistBar';
+    bar.id = HIST_BAR_ID;
+    bar.setAttribute('role', 'note');
+    bar.innerHTML =
+      '<span class="cmelHistTxt"><span aria-hidden="true">⚠️</span> 購入履歴が必要な抽選：<b data-cmel-hist-count="1">0</b>件</span>' +
+      '<button type="button" class="cmelHistToggle" data-cmel-hist-toggle="1" aria-pressed="' + (histHidden ? 'true' : 'false') + '">' + (histHidden ? '表示する' : '隠す') + '</button>';
+    bar.hidden = true;
+    bar.addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('[data-cmel-hist-toggle]') : null;
+      if (!b) return;
+      e.preventDefault();
+      e.stopPropagation();
+      histHidden = !histHidden;
+      b.setAttribute('aria-pressed', histHidden ? 'true' : 'false');
+      b.textContent = histHidden ? '表示する' : '隠す';
+      applyHistFilter();
+    });
+    return bar;
+  }
+
+  function updateHistBar(main) {
+    var bar = main.querySelector('#' + HIST_BAR_ID);
+    if (!bar) return;
+    var cards = main.querySelectorAll('.ltFeedCard[data-ltcard]');
+    var total = 0, flagged = 0;
+    for (var i = 0; i < cards.length; i++) {
+      total++;
+      if (cards[i].getAttribute('data-cmel-hist') === '1') flagged++;
+    }
+    var cnt = bar.querySelector('[data-cmel-hist-count]');
+    if (cnt) cnt.textContent = String(flagged);
+    bar.hidden = !(total > 0 && flagged > 0);
+    applyHistFilter();
   }
 
   /* ---------------- placement / observer ---------------- */
@@ -460,6 +579,15 @@
       }
     }
     syncCards(main);
+
+    // 購入履歴バー（マイプロフカードの直後。件数と「隠す」トグル）
+    if (!main.querySelector('#' + HIST_BAR_ID)) {
+      var hb = buildHistBar();
+      var prof = main.querySelector('#' + CARD_ID);
+      if (prof && prof.parentNode === main) prof.insertAdjacentElement('afterend', hb);
+      else main.insertBefore(hb, main.firstChild);
+    }
+    updateHistBar(main);
   }
 
   function schedule() {
@@ -471,6 +599,7 @@
 
   function needsSync(app) {
     if (!app.querySelector('#' + CARD_ID)) return true;
+    if (!app.querySelector('#' + HIST_BAR_ID)) return true;
     if (!app.querySelector('#cmPushCard')) return true;
     var cards = app.querySelectorAll('.ltFeedCard[data-ltcard]');
     for (var i = 0; i < cards.length; i++) if (!cards[i].querySelector('.cmelBtns')) return true;
@@ -507,6 +636,9 @@
       if (check() || ++n > 240) { clearInterval(iv); try { mo.disconnect(); } catch (_) {} }
     }, 250);
   }
+
+  /* 判定ロジックの単体テスト用フック（画面には出さない） */
+  try { window.__cmEntryHist = { needPurchaseHistory: needPurchaseHistory, histText: histText }; } catch (_) {}
 
   if (!isTarget()) return;
   waitForRoot(setup);
