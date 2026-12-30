@@ -518,9 +518,22 @@ def analyze_line(line, pending_name, master, rarity_hint=""):
                 out.append((p, price, _cond_candidates(p, flags), line))
                 return out
     else:
+        # 2026-12-30 追加: 「リオル(でんこうせっか) ¥1,100」のように括弧内にカード名以外の
+        # 特徴（わざ名など）が付いた行で、括弧を外した同名カードが別型番で複数ある場合（リオル等）は
+        # 既存フィード採用実績で推測しない（M7のARリオルへ誤マッチした事例）。
+        has_qualifier = bool(re.search(r"[（(][^）)]+[）)]", name_part or ""))
         for nm in names:
             p = master.find_single(nm, None, rarity=rarity or None)
             if single_ok(p):
+                if has_qualifier and nm != name_part:
+                    lst = list(master.s_by_name.get(cs.compact(nm), []))
+                    if rarity:
+                        lst = [q for q in lst if q.get("r") and cs.rarity_match(q["r"], rarity)]
+                    ids = {cs.code_norm(cs.split_code(q.get("c") or "")[0]) or "" for q in lst}
+                    # 仕様タグ矛盾で確実に弾かれる行（軍子宮(騎士団パラレル)等）は従来どおり
+                    # guard理由を記録させるため通し、それ以外の推測マッチだけ止める。
+                    if len(ids) > 1 and not spec_tag_conflicts(p, ctx, master):
+                        continue
                 out.append((p, price, _cond_candidates(p, flags), line))
                 return out
     # 3) BOX

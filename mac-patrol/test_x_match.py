@@ -1456,6 +1456,12 @@ def main():
     check("guard-36 OCR 2カード混在行(093/071 と 131/106)は multi_code で弾く",
           jx.ambiguous_ocr_line("デカヌチャンex(093/071 SAR ミロカロスex(131/106 SAR) 税込 ¥11,000") == "multi_code"
           and jx.ambiguous_ocr_line("ダークライ&クレセリアLEGEND M6a 151/103・152/103 ¥25,000") == "")
+    m_q = build_master()
+    m_q.feed_counts.update({"product_84ad1987eb8c20e91c60": 5})
+    r_q, _ = run_text(m_q, "高価買取更新しました\nﾘｵﾙ(ﾊﾟﾝﾁ) ￥900\nﾘｵﾙ(でんこうせっか) ￥1,100")
+    check("guard-36 わざ名付き リオル(でんこうせっか) が M7 AR 085/078 に推測マッチしない",
+          all(not (r["name"] == "リオル" and r["code"] == "085/078") for r in r_q),
+          str([(r["name"], r["code"], r["price"]) for r in r_q]))
 
     bad_db = [m.validate_row(r) for r in cr_good + fh_good + cl_good + ot_good + pb_db_good + tl_db_good
               if not m.validate_row(r)[0]]
