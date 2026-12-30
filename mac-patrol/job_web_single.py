@@ -230,7 +230,7 @@ def collect_shinsoku_single(master, now):
         if not p:
             stats["amb"] += 1
             continue
-        row = master.make_row(p["id"], shop=SHOP_SHIN, region="未確認", method="mail_in",
+        row = master.make_row(p["id"], shop=SHOP_SHIN, region="東京", method="mail_in",
                               price=int(i["postal_purchase_price_s"]), condition="通常", source="shinsoku",
                               url=SHINSOKU_URL, terms=terms + " 掲載名: " + i["name"], observed=obs,
                               checked_at=checked, posted=posted, unit="枚")

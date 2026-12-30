@@ -829,7 +829,7 @@ def collect_shinsoku(master, now):
                 stats["skip_corp_blocked"] += 1
                 continue
             cond = "シュリンク有" if t == "pokemon" else "未開封"
-            row = master.make_row(pid, shop=SHOP_SHIN, region="未確認", method="mail_in",
+            row = master.make_row(pid, shop=SHOP_SHIN, region="東京", method="mail_in",
                                   price=int(i["postal_purchase_price_s"]), condition=cond,
                                   source="shinsoku", url=SHINSOKU_URL,
                                   terms=terms + " 掲載名: " + i["name"], observed=obs, checked_at=checked,
@@ -840,7 +840,7 @@ def collect_shinsoku(master, now):
         elif i.get("type") == "UNOPENED_OTHER" and i.get("postal_purchase_price_s"):
             pid = SK_UNOPENED.get(i["name"])
             if pid and pid in master.by_id and not master.image_blocked(pid):
-                row = master.make_row(pid, shop=SHOP_SHIN, region="未確認", method="mail_in",
+                row = master.make_row(pid, shop=SHOP_SHIN, region="東京", method="mail_in",
                                       price=int(i["postal_purchase_price_s"]), condition="未開封",
                                       source="shinsoku", url=SHINSOKU_URL,
                                       terms=terms + " 掲載名: " + i["name"], observed=obs, checked_at=checked,
@@ -876,7 +876,7 @@ def collect_shinsoku(master, now):
                 cand = []
         if len(cand) == 1 and cand[0].get("c"):
             p = cand[0]
-            row = master.make_row(p["id"], shop=SHOP_SHIN, region="未確認", method="mail_in",
+            row = master.make_row(p["id"], shop=SHOP_SHIN, region="東京", method="mail_in",
                                   price=int(i["postal_purchase_price_s"]), condition="PSA10",
                                   source="shinsoku", url=SHINSOKU_URL,
                                   terms=terms + " 掲載名: " + i["name"] + "（型番 " + str(i.get("modelno")) + " / " +

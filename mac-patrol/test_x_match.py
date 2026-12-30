@@ -1422,6 +1422,41 @@ def main():
               {"id": "product_psa", "n": "レックウザVMAX", "r": "HR", "cond": "PSA10", "c": "083/067", "y": "psa", "g": "10"},
               900000, "レックウザVMAX(SA) 083/067 ¥900,000", True, mg, None, True))
 
+    # 36) 差益レーダー誤マッチ根本修正ガード（2026-12-30）:
+    #   MUR買取表の見出しをレアリティヒントにして SAR/SR への誤マッチを防ぐ
+    #   同一商品に複数価格がある投稿は自動確定しない
+    #   OCR合成行に別カードの番号が2つ混ざる行は使わない
+    check("guard-36 MUR見出しはレアリティヒント MUR",
+          jx.post_rarity_hint("MEGAシリーズ\nMUR買取表更新🆙") == "MUR"
+          and jx.post_rarity_hint("なつかしのSR・SSR・HR・URなどなど💫") == ""
+          and jx.post_rarity_hint("💧メガゲッコウガex　SAR\n💧💧💧10,000円買取💧💧💧") == "")
+    mur_text = ("【買取情報】\n\nMEGAシリーズ\nMUR買取表更新🆙\n\nメガサーナイトex ￥23,000\n"
+                "メガリザードンXex ￥90,000\nメガダークライex ￥20,000\nメガカイリューex ￥13,000\n\n"
+                "一枚からでも買い取ります❕")
+    r_mur, sk_mur = run_text(mg, mur_text)
+    got_mur = {(r["product"], r["code"], r["rarity"], r["price"]) for r in r_mur}
+    check("guard-36 MUR表 メガリザードンXex は MUR/116/080 90,000 に入る(SAR 110/080に誤マッチしない)",
+          ("product_cd659cf164855ad0550a", "116/080", "MUR", 90000) in got_mur
+          and all(not (r["rarity"] == "SAR" and r["price"] in (90000, 20000, 13000)) for r in r_mur),
+          str(got_mur))
+    check("guard-36 MUR表 メガダークライex・メガカイリューex も MUR に入る",
+          ("product_02be7ae00dedd529b9ff", "118/081", "MUR", 20000) in got_mur
+          and ("product_04bfcf018fa03524fad8", "250/193", "MUR", 13000) in got_mur, str(got_mur))
+    wl_text = ("【ワンリズ本店 #ポケカ 買取情報】\n\n💧ゲッコウガex　MUR\n　💧💧💧25,000円買取💧💧💧\n\n"
+               "💧メガゲッコウガex　SAR\n　💧💧💧10,000円買取💧💧💧\n\n"
+               "💧メガゲッコウガex　SAR\n　💧💧💧20,000円買取💧💧💧")
+    r_wl, sk_wl = run_text(mg, wl_text)
+    check("guard-36 同一商品に2価格(10,000/20,000)の投稿は自動確定しない",
+          len(r_wl) == 0 and sum(1 for s in sk_wl if s.get("why") == "multi_price_same_product") == 2,
+          str([(r["name"], r["price"]) for r in r_wl]) + " / " + str([(s.get("name"), s.get("why")) for s in sk_wl]))
+    r_rio, _ = run_text(mg, "【買取情報】\n✨スタン汎用大募集✨pickup！！\n\nリオル SVI,MC ￥700\nリオル SVM ￥1,300\n\n一枚からでも買い取ります❕")
+    check("guard-36 リオル SVM/SVI,MC 行が M7 AR 085/078 に誤マッチしない",
+          all(not (r["name"] == "リオル" and r["code"] == "085/078") for r in r_rio),
+          str([(r["name"], r["code"], r["price"]) for r in r_rio]))
+    check("guard-36 OCR 2カード混在行(093/071 と 131/106)は multi_code で弾く",
+          jx.ambiguous_ocr_line("デカヌチャンex(093/071 SAR ミロカロスex(131/106 SAR) 税込 ¥11,000") == "multi_code"
+          and jx.ambiguous_ocr_line("ダークライ&クレセリアLEGEND M6a 151/103・152/103 ¥25,000") == "")
+
     bad_db = [m.validate_row(r) for r in cr_good + fh_good + cl_good + ot_good + pb_db_good + tl_db_good
               if not m.validate_row(r)[0]]
     check("DBFW 新ソース行も validate_row 全行通過", not bad_db, str(bad_db[:3]))

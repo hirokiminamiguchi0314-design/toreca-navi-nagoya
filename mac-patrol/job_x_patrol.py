@@ -118,6 +118,9 @@ _POST_TAG_RULES = (
     ("KOMIPARA", re.compile(r"コミパラ|コミックパラレル")),
     ("WAGARA", re.compile(r"和柄")),
     ("PROMO", re.compile(r"^[\s✨🔥⭐️]*プロモ(カード)?[\s✨🔥⭐️]*$")),
+    # 2026-12-30 追加: 「MUR買取表更新」のような投稿見出しのレアリティ。
+    # 見出しが MUR なのにレアリティ無記載の本文行が SAR/SR 等へ誤マッチするのを防ぐ
+    ("MUR", re.compile(r"(?:(?<![A-Za-z])MUR(?![A-Za-z])[^\n]{0,12}(?:買取|レア|表|更新)|(?:買取|レア|更新)[^\n]{0,12}(?<![A-Za-z])MUR(?![A-Za-z]))")),
 )
 
 
@@ -186,6 +189,26 @@ def post_spec_tags(text):
     return tags
 
 
+def post_rarity_hint(text):
+    """投稿見出し（短い行）に単一のレアリティだけが書かれていれば、そのレアリティを返す。
+
+    例: 「MUR買取表更新🆙」→ "MUR"。
+    「SR・SSR・HR・URなどなど」のように複数レアリティが並ぶ行はヒントにしない。
+    本文行にレアリティが無いときだけ analyze_line がフォールバックとして使う。
+    """
+    tokens = ("MUR", "SRR", "SAR", "CSR", "CHR", "ACE", "BWR", "FUR", "RRR",
+              "UR", "HR", "SR", "AR", "RR", "MA", "PR")
+    for raw in unicodedata.normalize("NFKC", str(text or "")).splitlines():
+        ln = raw.strip()
+        if not ln or len(ln) > 30 or extract_price(ln):
+            continue
+        up = ln.upper()
+        found = [tok for tok in tokens if re.search(r"(?<![A-Z])" + tok + r"(?![A-Z])", up)]
+        if len(found) == 1 and re.search(r"買取|価格|更新|表", ln):
+            return found[0]
+    return ""
+
+
 def detect_psa10_context(text):
     """投稿が PSA10 の買取表か（素体リストや #PSA10 ハッシュタグ、「PSA10も大歓迎」は除く）。"""
     t = unicodedata.normalize("NFKC", str(text or ""))
@@ -244,6 +267,8 @@ def spec_tag_conflicts(product, context, master=None, post_tags=None):
         elif tag == "PROMO" and not ("プロモ" in blob or "PROMO" in blob
                                     or re.search(r"(?:S|M|SM)-P$|^PRB|/PRB", code, re.I)):
             reasons.append("post_tag_プロモ")
+        elif tag == "MUR" and "MUR" not in blob:
+            reasons.append("post_tag_MUR")
     return reasons
 
 
@@ -293,6 +318,14 @@ def count_price_tokens(text):
         merged.append((s, e))
     return len(merged)
 
+def _card_code_spans(t):
+    """カード番号らしい 3桁/3桁（085/078 等）の出現位置。日付のような 12/30 は拾わない。"""
+    spans = []
+    for m in re.finditer(r"(?<![0-9])\d{1,3}/\d{3}(?![0-9])", t):
+        spans.append((m.start(), m.end()))
+    return spans
+
+
 def ambiguous_ocr_line(line):
     """OCR合成行が2商品・2価格（A 7300/6500 ¥70 B ¥13,000 等）を1行に混ぜている場合は誤爆の温床なので使わない。"""
     t = preprocess(line)
@@ -301,6 +334,14 @@ def ambiguous_ocr_line(line):
         return "multi_price"
     if n >= 1 and _RATIO_PAIR_RE.search(t):
         return "ratio_pair_with_price"
+    # 2026-12-30 追加: 1行に別カードの番号が2つ以上混ざっている場合（例「デカヌチャンex(093/071 SAR ミロカロスex(131/106 SAR) 税込 ¥11,000」）。
+    # ただし「151/103・152/103」のように記号だけで並ぶ2枚1組カードは正常なので除外する。
+    spans = _card_code_spans(t)
+    if len(spans) >= 2:
+        for (s0, e0), (s1, e1) in zip(spans, spans[1:]):
+            gap = t[e0:s1]
+            if not re.fullmatch(r"[\s・/／&＆,、\-–—()（）\[\]【】]*", gap):
+                return "multi_code"
     return ""
 
 COND_WORDS = ("買取", "買取価格", "買取表", "価格", "更新", "本日", "BOX", "ボックス", "未開封",
@@ -428,7 +469,7 @@ def _cond_candidates(p, flags):
     return [t for t in raw if not cs.BANNED_COND.search(t)]
 
 
-def analyze_line(line, pending_name, master):
+def analyze_line(line, pending_name, master, rarity_hint=""):
     """1行（または名前行＋価格行の組）から (product, price, conds, excerpt) 候補を返す。"""
     t = preprocess(line)
     pz = extract_price(t)
@@ -443,7 +484,7 @@ def analyze_line(line, pending_name, master):
         "tape_cut": "テープカット" in ctx,
     }
     code = extract_code(t) or (extract_code(pending_name) if pending_name else "")
-    rarity = find_rarity(t) or (find_rarity(pending_name) if pending_name else "")
+    rarity = find_rarity(t) or (find_rarity(pending_name) if pending_name else "") or (rarity_hint or "")
     name_part = clean_name(before)
     if not name_part and pending_name:
         name_part = clean_name(pending_name)
@@ -1019,10 +1060,12 @@ def process_posts(posts, target, master, now, ocr_results, official_source, kind
             continue
         obs = dt.date().isoformat()
         posted = dt.isoformat(timespec="seconds")
+        post_start = len(rows)
         checked = now.isoformat(timespec="seconds")
         jst_str = dt.strftime("%Y-%m-%d %H:%M")
         text = preprocess(post.get("text") or "")
         post_tags = post_spec_tags(text)
+        rarity_hint = post_rarity_hint(text)
         psa_post = detect_psa10_context(text)
 
         def guard_reasons(p, price, src_name, code_present):
@@ -1068,9 +1111,9 @@ def process_posts(posts, target, master, now, ocr_results, official_source, kind
                 continue
             nm_before = clean_name(t2[:pz[1]])
             pend = pending if len(nm_before) < 2 else ""
-            matches = analyze_line(ln, pend or None, master)
+            matches = analyze_line(ln, pend or None, master, rarity_hint=rarity_hint)
             if not matches and pending and not pend:
-                matches = analyze_line(ln, pending, master)
+                matches = analyze_line(ln, pending, master, rarity_hint=rarity_hint)
                 if matches:
                     pend = pending
             if matches:
@@ -1107,7 +1150,7 @@ def process_posts(posts, target, master, now, ocr_results, official_source, kind
                         if c and len(c) >= 2:
                             pending = ln
                         continue
-                    matches = analyze_line(ln, pending if pending else None, master)
+                    matches = analyze_line(ln, pending if pending else None, master, rarity_hint=rarity_hint)
                     if matches:
                         src_txt = (pending + " " + ln).strip() if pending else ln
                         code_present = bool(extract_code(ln) or (pending and extract_code(pending)))
@@ -1116,6 +1159,25 @@ def process_posts(posts, target, master, now, ocr_results, official_source, kind
                         pending = ln if any(m[0].get("y") in ("box", "carton") for m in matches) else ""
                     else:
                         pending = ""
+
+        # 2026-12-30 追加: 同じ投稿の中で同じ商品・同じ条件に複数の異なる価格が出た場合は、
+        # どちらが正しいか決められない（例: 同じ「メガゲッコウガex SAR」が 10,000円・20,000円）ので自動確定しない。
+        post_rows = rows[post_start:]
+        price_sets = {}
+        for r in post_rows:
+            price_sets.setdefault((r.get("product"), r.get("condition")), set()).add(r.get("price"))
+        conflict_keys = {k for k, v in price_sets.items() if len(v) > 1}
+        if conflict_keys:
+            kept = []
+            for r in post_rows:
+                k = (r.get("product"), r.get("condition"))
+                if k in conflict_keys:
+                    skipped.append({"name": r.get("name"), "price": r.get("price"),
+                                    "why": "multi_price_same_product",
+                                    "prices": sorted(price_sets[k])})
+                else:
+                    kept.append(r)
+            rows[post_start:] = kept
     return rows, skipped
 
 
