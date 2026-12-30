@@ -96,8 +96,14 @@ def guarded_post_reason(text):
 # b) SA / SP / 騎士団 / G/RGB / MUR / コミパラ / 和柄 / プロモ 等の仕様タグ矛盾を弾く
 # c) 型番なしの名前だけマッチで既存相場から異常倍率（2.5倍超かつ差額3,000円以上）に
 #    跳ね上がる場合は自動確定させず除外する
+# d) 2026-12-31 追加: 型番なしの名前だけマッチで高レアリティ商品なのに既存相場の1/10以下
+#    （差額3,000円以上）の異常安値なら自動確定させず除外する
+#    （例: トップカード「メガルカリオZex 400円」が MUR 114/078(相場2〜3万円)へ誤マッチした事例）
 ABNORMAL_RATIO = 2.5
 ABNORMAL_MIN_DIFF = 3000
+ABNORMAL_LOW_RATIO = 10
+ABNORMAL_LOW_MIN_DIFF = 3000
+_HIGH_RARITY_RE = re.compile(r"(?<![A-Z])(?:MUR|SAR|SRR|SSR|SR|AR|UR|HR|RRR|MA|CSR|CHR|BWR|FUR|ACE|SA|SP|RGB)(?![A-Z])")
 
 _SA_TAG_RE = re.compile(r"\[SA\]|（SA）|\(SA\)|(?<![A-Za-z])SA(?![A-Za-z])|SA仕様|(?<![A-Za-z])sa(?![A-Za-z])")
 _SP_TAG_RE = re.compile(r"(?<![A-Za-z])SP(?![A-Za-z])|SPカード")
@@ -282,6 +288,11 @@ def abnormal_price_reason(master, product, price):
         return ""
     if price > ref * ABNORMAL_RATIO and price - ref >= ABNORMAL_MIN_DIFF:
         return f"abnormal_ratio_name_only:{price}>{ref}x{ABNORMAL_RATIO:g}"
+    # 2026-12-31 追加: 高レアリティ商品への異常安値（名前だけマッチの誤マッチ防止）
+    rar = str(product.get("r") or "").upper()
+    if (_HIGH_RARITY_RE.search(rar) and price > 0
+            and price * ABNORMAL_LOW_RATIO <= ref and ref - price >= ABNORMAL_LOW_MIN_DIFF):
+        return f"abnormal_low_name_only:{price}<{ref}/{ABNORMAL_LOW_RATIO:g}"
     return ""
 
 

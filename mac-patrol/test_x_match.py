@@ -1463,6 +1463,31 @@ def main():
           all(not (r["name"] == "リオル" and r["code"] == "085/078") for r in r_q),
           str([(r["name"], r["code"], r["price"]) for r in r_q]))
 
+    # 37) 2026-12-31: トップカード「メガルカリオZex 400円」→ MUR 114/078 誤マッチの再発防止
+    #   型番なし名前だけマッチで高レアリティ商品なのに既存相場の1/10以下の異常安値は推測しない
+    m_low = build_master()
+    m_low.feed_counts.update({"product_1e89ecd8cc95b973c959": 10, "product_5ac369a9fb25be842656": 5,
+                              "product_f7c1d7e048034a01e77d": 3})
+    m_low.set_market_refs([
+        {"product": "product_f7c1d7e048034a01e77d", "state": "confirmed", "price": 25000},
+        {"product": "product_1e89ecd8cc95b973c959", "state": "confirmed", "price": 7250},
+        {"product": "product_5ac369a9fb25be842656", "state": "confirmed", "price": 200},
+    ], [])
+    r_low, sk_low = run_text(m_low, "✊メガルカリオZex　400円✊")
+    check("guard-37 高レア(SAR/MUR)への異常安値400円は名前だけマッチで自動確定しない",
+          len(r_low) == 0 and any(str(s.get("why", "")).startswith("abnormal_low_name_only") for s in sk_low),
+          str([(r["name"], r["code"], r["rarity"], r["price"]) for r in r_low]) + " / " + str([(s.get("name"), s.get("why")) for s in sk_low]))
+    r_low2, _ = run_text(m_low, "✊メガルカリオZex　8,000円✊")
+    check("guard-37 相場内(8,000円)は通す",
+          any(r["price"] == 8000 and r["rarity"] == "SAR" for r in r_low2),
+          str([(r["name"], r["code"], r["rarity"], r["price"]) for r in r_low2]))
+    m_low2 = build_master()
+    m_low2.set_market_refs([{"product": "product_5ac369a9fb25be842656", "state": "confirmed", "price": 5000}], [])
+    check("guard-37 RR等の低レアは異常安値ガードの対象外",
+          not any("abnormal_low" in x for x in jx.row_guard_reasons(
+              {"id": "product_5ac369a9fb25be842656", "n": "メガルカリオZex", "r": "RR", "cond": "通常", "c": "M7 057/078", "y": "single"},
+              400, "メガルカリオZex 400円", False, m_low2)))
+
     bad_db = [m.validate_row(r) for r in cr_good + fh_good + cl_good + ot_good + pb_db_good + tl_db_good
               if not m.validate_row(r)[0]]
     check("DBFW 新ソース行も validate_row 全行通過", not bad_db, str(bad_db[:3]))
