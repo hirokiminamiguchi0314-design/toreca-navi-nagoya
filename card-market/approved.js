@@ -41,7 +41,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  for(const el of document.body.children)if(el!==host)el.style.setProperty('display','none','important')
  document.body.style.cssText='display:block;background:#faf5e7;margin:0;padding:0;overflow:auto'
  const root=host.attachShadow({mode:'open'})
- root.innerHTML='<link rel="stylesheet" href="approved.css"><div id="app"></div>'
+ root.innerHTML='<link rel="stylesheet" href="approved.css?v=20261231a"><div id="app"></div>'
  const app=root.querySelector('#app'), u=new URLSearchParams(location.search), page=Number(u.get('cm'))
  const archiveRequested=u.get('archive')==='1'
  const scoped=[1,2,3,4,5,6,7,8,11,12,13,14,16,18,19,21,42,43,44,45,46,47,48,49,53,56,57].includes(page)
@@ -1546,7 +1546,7 @@ function historyBadge(p,all){
   return `<span class="dchartBadge ${dir}"><em>${relPt?'発売日比':'記録開始比'}</em>（${phMD(base.day)}→${phMD(end.day)}）<b>${sign}${phYen(Math.abs(delta))}</b>（${pctTxt}）</span>`
 }
 function detailLineChart(rows){
-  const W=320,H=180,padL=14,padR=14,padT=34,padB=24
+  const W=320,H=200,padL=12,padR=12,padT=40,padB=34
   const vals=rows.map(r=>r.price)
   const max=Math.max(...vals),min=Math.min(...vals),span=(max-min)||1
   const n=rows.length
@@ -1555,43 +1555,118 @@ function detailLineChart(rows){
   const pts=rows.map((r,i)=>[X(i),Y(r.price)])
   const line=pts.map((q,i)=>(i?'L':'M')+q[0].toFixed(1)+' '+q[1].toFixed(1)).join(' ')
   const area=line+` L ${pts[n-1][0].toFixed(1)} ${H-padB} L ${pts[0][0].toFixed(1)} ${H-padB} Z`
-  const grid=[0,.5,1].map(t=>{const y=(padT+(H-padT-padB)*t).toFixed(1);return `<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#e9dfc9" stroke-width="1"${t===1?'':' stroke-dasharray="3 4"'}/>`}).join('')
-  const dots=pts.map((q,i)=>`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${i===n-1?3.6:2.6}" fill="#7c3aed" stroke="#fff" stroke-width="1.5"/>`).join('')
-  /* 点ラベル: 4点以下は全点、それ以上は「最初・最高値・最安値・最新」に 12/9 ¥6,200 形式で衝突回避して配置 */
+  const grid=[0,.5,1].map(t=>{const y=(padT+(H-padT-padB)*t).toFixed(1);return `<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#e9dfc9" stroke-width="1"${t===1?'':' stroke-dasharray="3 4"'} pointer-events="none"/>`}).join('')
+  const dots=pts.map((q,i)=>`<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="${i===n-1?3.8:2.7}" fill="${i===n-1?'#5b21b6':'#7c3aed'}" stroke="#fff" stroke-width="1.5" pointer-events="none"/>`).join('')
+  /* 価格ラベル: 「最新→開始→最高→最安」の順で必ず配置（6点以下は残りの点も全点トライ）。
+     従来は右端・上端で候補が全部はみ出す／隣の点と重なると黙って消えていたため、
+     上下への多段逃がし・右端 text-anchor="end" 固定・端寄せアンカーで取りこぼしをなくす。 */
   let iMax=0,iMin=0
   for(let i=1;i<n;i++){if(rows[i].price>rows[iMax].price)iMax=i;if(rows[i].price<rows[iMin].price)iMin=i}
-  const prio=n<=4?rows.map((_,i)=>i):[0,n-1,...[...new Set([iMax,iMin])].filter(i=>i>0&&i<n-1)]
-  const placed=[{x0:padL-2,y0:2,x1:padL+54,y1:16}]
-  const dotBoxes=pts.map(q=>[q[0]-4,q[1]-4,q[0]+4,q[1]+4])
-  const overlaps=a=>placed.some(b=>!(a.x1<b.x0-1||a.x0>b.x1+1||a.y1<b.y0-1||a.y0>b.y1+1))
-  const pointLabels=[]
-  for(const i of prio){
+  const keyIdx=[...new Set([n-1,0,iMax,iMin])]
+  const prio=n<=6?[...keyIdx,...rows.map((_,i)=>i).filter(i=>!keyIdx.includes(i))]:keyIdx
+  const _cv=(()=>{try{return document.createElement('canvas').getContext('2d')}catch{return null}})()
+  const tw=s=>{if(_cv){try{_cv.font='700 9px -apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif';const w=_cv.measureText(s).width;if(w>0)return w}catch{}}return s.length*5.0}
+  const placed=[],pointLabels=[]
+  const dotBoxes=pts.map(q=>[q[0]-3.4,q[1]-3.4,q[0]+3.4,q[1]+3.4])
+  const hitsBox=a=>placed.some(b=>!(a[2]<b[0]-1||a[0]>b[2]+1||a[3]<b[1]-1||a[1]>b[3]+1))
+  const hitsDot=(a,i)=>dotBoxes.some((b,bi)=>bi!==i&&!(a[2]<b[0]||a[0]>b[2]||a[3]<b[1]||a[1]>b[3]))
+  const place=(i,scan)=>{
     const [x,y]=pts[i]
     const txt=`${phMD(rows[i].day)} ${money(rows[i].price)}`
-    const w=Math.min(100,txt.length*5.4+4),hgt=10
-    const cands=[
-      ['middle',x,y-7,x-w/2,x+w/2,y-7-hgt,y-7+2],
-      ['middle',x,y+16,x-w/2,x+w/2,y+16-hgt,y+16+2],
-      ['start',x+7,y-7,x+7,x+7+w,y-7-hgt,y-7+2],
-      ['end',x-7,y-7,x-7-w,x-7,y-7-hgt,y-7+2],
-      ['start',x+7,y+16,x+7,x+7+w,y+16-hgt,y+16+2],
-      ['end',x-7,y+16,x-7-w,x-7,y+16-hgt,y+16+2]
-    ]
-    for(const [anc,tx,ty,x0,x1,y0,y1] of cands){
-      if(x0<2||x1>W-2||y0<10||y1>H-padB-1)continue
-      const box={x0,x1,y0,y1}
-      if(overlaps(box))continue
-      if(dotBoxes.some((b,bi)=>bi!==i&&!(x1<b[0]||x0>b[2]||y1<b[1]||y0>b[3])))continue
+    const w=tw(txt)
+    const tryAt=(anc,tx,ty)=>{
+      const x0=anc==='start'?tx:anc==='end'?tx-w:tx-w/2
+      const box=[x0,ty-7.4,x0+w,ty+2.6]
+      if(box[0]<2||box[2]>W-2||box[1]<8||box[3]>H-18)return false
+      if(hitsBox(box)||hitsDot(box,i))return false
       placed.push(box)
-      pointLabels.push(`<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anc}" font-size="9.5" font-weight="700" fill="#4c1d95" font-family="-apple-system,sans-serif" stroke="#fffdf8" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke">${h(txt)}</text>`)
-      break
+      pointLabels.push(`<text x="${tx.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="${anc}" font-size="9" font-weight="700" fill="#4c1d95" font-family="-apple-system,BlinkMacSystemFont,sans-serif" stroke="#fffdf8" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke" pointer-events="none">${h(txt)}</text>`)
+      return true
     }
+    const A=[]
+    if(x>W-84)A.push(['end',Math.min(x-6,W-2)],['end',W-2],['middle',x],['start',Math.min(x+6,W-2-w)])
+    else if(x<84)A.push(['start',Math.max(x+6,2)],['start',2],['middle',x],['end',x-6])
+    else A.push(['middle',x],['end',x-6],['start',x+6])
+    for(const dy of [-8,13,-18,23,-28,33,-38,44,-49,55,-60,66,-72,-85])for(const [anc,tx] of A)if(tryAt(anc,tx,y+dy))return true
+    if(scan)for(let ty=18;ty<=H-20;ty+=11)for(const [anc,tx] of A)if(tryAt(anc,tx,ty))return true
+    return false
   }
+  for(const i of prio){if(i<0||i>=n)continue;place(i,keyIdx.includes(i))}
   const labelIdx=n<=5?rows.map((_,i)=>i):[...new Set([0,Math.round((n-1)/4),Math.round((n-1)/2),Math.round((n-1)*3/4),n-1])]
-  const xlabels=labelIdx.map(i=>`<text x="${X(i).toFixed(1)}" y="${H-6}" text-anchor="${n===1?'middle':i===0?'start':i===n-1?'end':'middle'}" font-size="9.5" fill="#6d6455" font-family="-apple-system,sans-serif">${h(phMD(rows[i].day))}</text>`).join('')
-  const ylab=`<text x="${padL}" y="13" font-size="10" font-weight="700" fill="#5b21b6" font-family="-apple-system,sans-serif">${money(max)}</text>`
-  return `<svg class="dchartSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="価格推移グラフ"><defs><linearGradient id="dchartGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b5cf6" stop-opacity=".26"/><stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/></linearGradient></defs>${grid}${n>1?`<path d="${area}" fill="url(#dchartGrad)"/>`:''}<path d="${line}" fill="none" stroke="#7c3aed" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>${dots}${pointLabels.join('')}${xlabels}${ylab}</svg>`
+  const xlabels=labelIdx.map(i=>`<text x="${X(i).toFixed(1)}" y="${H-7}" text-anchor="${n===1?'middle':i===0?'start':i===n-1?'end':'middle'}" font-size="9.5" fill="#6d6455" font-family="-apple-system,sans-serif" pointer-events="none">${h(phMD(rows[i].day))}</text>`).join('')
+  const ptsData=rows.map((r,i)=>[+pts[i][0].toFixed(1),+pts[i][1].toFixed(1),r.day,r.price])
+  return `<svg class="dchartSvg" viewBox="0 0 ${W} ${H}" role="img" aria-label="価格推移グラフ" data-pts='${JSON.stringify(ptsData)}'><defs><linearGradient id="dchartGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b5cf6" stop-opacity=".26"/><stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/></linearGradient></defs>${grid}<rect x="0" y="0" width="${W}" height="${H}" fill="transparent"/><g pointer-events="none">${n>1?`<path d="${area}" fill="url(#dchartGrad)"/>`:''}<path d="${line}" fill="none" stroke="#7c3aed" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>${dots}${pointLabels.join('')}${xlabels}</g><g class="dchartCursor" style="display:none" pointer-events="none"><line class="dchartCursorLine" x1="0" y1="${padT}" x2="0" y2="${H-padB}" stroke="#a78bfa" stroke-width="1" stroke-dasharray="3 3"/><circle class="dchartCursorRing" cx="0" cy="0" r="6.5" fill="none" stroke="#7c3aed" stroke-width="1.6"/></g></svg>`
 }
+/* 価格履歴グラフ: 点タップ（タッチは pointerdown）／PCはホバーで、その日の日付・価格・前回比をツールチップ表示 */
+function dchartPts(svg){try{return JSON.parse(svg.dataset.pts||'[]')}catch{return[]}}
+function dchartHide(svg){
+  if(!svg)return
+  const wrap=svg.closest('.dchartWrap');if(wrap){const tip=wrap.querySelector('.dchartTip');if(tip)tip.classList.remove('on')}
+  const g=svg.querySelector('.dchartCursor');if(g)g.style.display='none'
+  try{delete svg.dataset.sel}catch{}
+}
+function dchartShow(svg,i){
+  const data=dchartPts(svg);if(!data.length)return
+  i=Math.max(0,Math.min(data.length-1,i))
+  svg.dataset.sel=String(i)
+  const p=data[i],vb=svg.viewBox&&svg.viewBox.baseVal,vw=(vb&&vb.width)||320,vh=(vb&&vb.height)||200
+  const g=svg.querySelector('.dchartCursor')
+  if(g){g.style.display='';const ln=g.querySelector('line'),rg=g.querySelector('circle');if(ln){ln.setAttribute('x1',p[0]);ln.setAttribute('x2',p[0])}if(rg){rg.setAttribute('cx',p[0]);rg.setAttribute('cy',p[1])}}
+  const wrap=svg.closest('.dchartWrap'),tip=wrap&&wrap.querySelector('.dchartTip');if(!tip)return
+  let iMax=0,iMin=0;data.forEach((q,k)=>{if(q[3]>data[iMax][3])iMax=k;if(q[3]<data[iMin][3])iMin=k})
+  const tags=[];if(i===data.length-1)tags.push('最新');if(i===iMax)tags.push('最高');if(i===iMin)tags.push('最安');if(i===0)tags.push('開始')
+  tip.textContent=''
+  const top=document.createElement('div');top.className='dchartTipTop'
+  const b=document.createElement('b');b.textContent=phMD(p[2]);top.append(b)
+  for(const t of tags){const s=document.createElement('span');s.className='dchartTipTag';s.textContent=t;top.append(s)}
+  const pr=document.createElement('div');pr.className='dchartTipPrice';pr.textContent=money(p[3])
+  const dl=document.createElement('div');dl.className='dchartTipDelta'
+  if(i===0){const s=document.createElement('span');s.textContent='記録開始の価格';dl.append(s)}
+  else{
+    const prev=data[i-1],d=p[3]-prev[3],pct=prev[3]>0?Math.round(d*100/prev[3]):0
+    const s=document.createElement('span');s.textContent=`前回 ${phMD(prev[2])} ${money(prev[3])}`;dl.append(s)
+    const bb=document.createElement('b');bb.className=d>0?'up':d<0?'down':'flat'
+    bb.textContent=`${d>0?'+':d<0?'-':'±'}${money(Math.abs(d))}（${d>0?'+':d<0?'-':''}${Math.abs(pct)}%）`
+    dl.append(bb)
+  }
+  tip.append(top,pr,dl);tip.classList.add('on')
+  const sr=svg.getBoundingClientRect(),wr=wrap.getBoundingClientRect()
+  const px=(p[0]/vw)*sr.width+(sr.left-wr.left),py=(p[1]/vh)*sr.height+(sr.top-wr.top)
+  const tw2=tip.offsetWidth,th2=tip.offsetHeight
+  let left=Math.round(px-tw2/2);left=Math.max(4,Math.min(left,wr.width-tw2-4))
+  let topPx=Math.round(py-th2-12);if(topPx<0)topPx=Math.round(py+16);if(topPx<0)topPx=0
+  tip.style.left=left+'px';tip.style.top=topPx+'px'
+}
+function dchartNearest(svg,cx){
+  const data=dchartPts(svg);if(!data.length)return 0
+  const r=svg.getBoundingClientRect(),vb=svg.viewBox&&svg.viewBox.baseVal,vw=(vb&&vb.width)||320
+  const vx=(cx-r.left)/Math.max(1,r.width)*vw
+  let bi=0,bd=Infinity
+  data.forEach((p,i)=>{const dd=Math.abs(p[0]-vx);if(dd<bd){bd=dd;bi=i}})
+  return bi
+}
+app.addEventListener('click',e=>{
+  const t=e.target,svg=t&&t.closest?t.closest('.dchartSvg'):null
+  if(svg){dchartShow(svg,dchartNearest(svg,e.clientX));return}
+  app.querySelectorAll('.dchartSvg[data-sel]').forEach(dchartHide)
+})
+app.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse')return
+  const t=e.target,svg=t&&t.closest?t.closest('.dchartSvg'):null
+  if(svg)dchartShow(svg,dchartNearest(svg,e.clientX))
+})
+app.addEventListener('pointermove',e=>{
+  if(e.pointerType!=='mouse')return
+  const t=e.target,svg=t&&t.closest?t.closest('.dchartSvg'):null
+  if(svg)dchartShow(svg,dchartNearest(svg,e.clientX))
+})
+app.addEventListener('pointerout',e=>{
+  if(e.pointerType!=='mouse')return
+  const t=e.target,svg=t&&t.closest?t.closest('.dchartSvg'):null
+  if(!svg)return
+  if(e.relatedTarget&&svg.contains(e.relatedTarget))return
+  dchartHide(svg)
+})
 function detailChart(p,anchor,title='価格履歴',en='PRICE HISTORY'){
   const ctx=historyCtx(p,anchor)
   const all=historyPoints(p,{...ctx,days:0})
@@ -1602,7 +1677,7 @@ function detailChart(p,anchor,title='価格履歴',en='PRICE HISTORY'){
   const rows=historyPoints(p,{...ctx,days})
   const scopeTxt=(ctx.shopKey>=0?`${ctx.shopName}のみ`:(ctx.areaCode?`${get('region')||'全国'}の全店舗 最高`:'全店舗 最高'))+' ／ '+phStateLabel(ctx.state)
   const head=`<div class="dchartHead">${historyBadge(p,all)}<div class="dchartScope">${h(scopeTxt)}</div></div>`
-  return dsec(h(title),en)+rangeChips(eff)+(rows.length?`<div class="dchartCard">${head}${detailLineChart(rows)}</div>`+note('同一商品・同一状態の記録日です。過去掲載・期限切れも含みます（最高買取・平均・店舗数の集計には使用しません）。'):note('比較できる確定履歴がありません。'))
+  return dsec(h(title),en)+rangeChips(eff)+(rows.length?`<div class="dchartCard">${head}<div class="dchartWrap">${detailLineChart(rows)}<div class="dchartTip" role="status" aria-live="polite"></div></div><div class="dchartHint">点をタップで日付・価格・前回比</div></div>`+note('同一商品・同一状態の記録日です。過去掲載・期限切れも含みます（最高買取・平均・店舗数の集計には使用しません）。'):note('比較できる確定履歴がありません。'))
 }
 function detailActions(p,kind){
   const act=(href,label,svg)=>`<a class="dact" href="${h(href)}"><span class="dactIco" aria-hidden="true">${svg}</span><b>${h(label)}</b><i class="dactGo" aria-hidden="true">›</i></a>`

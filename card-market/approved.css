@@ -3229,3 +3229,20 @@ header.light.singleHead.smHead{padding:8px 13px 5px;margin:-8px -13px 6px}
    iPhone のステータスバーに本文が重ならないよう、上部に safe-area 余白を確保する */
 :host{padding-top:env(safe-area-inset-top, 0px);background:linear-gradient(to bottom,#101316 0,#101316 env(safe-area-inset-top, 0px),#faf5e7 env(safe-area-inset-top, 0px))}
 aside{top:env(safe-area-inset-top, 0px)}
+
+/* ===== 価格履歴グラフ: 点タップで日付・価格・前回比ツールチップ ===== */
+.dchartWrap{position:relative}
+.dchartSvg{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+.dchartTip{position:absolute;left:0;top:0;z-index:6;display:none;min-width:118px;max-width:calc(100% - 8px);padding:6px 9px 7px;border-radius:11px;background:#fff;border:1px solid #d9c9fb;box-shadow:0 8px 20px #3b1d8a26;color:#2b2140;pointer-events:none;white-space:nowrap;line-height:1.35}
+.dchartTip.on{display:block}
+.dchartTipTop{display:flex;align-items:center;gap:4px;font-size:10.5px;font-weight:800;color:#4c1d95}
+.dchartTipTop b{font-size:11.5px}
+.dchartTipTag{font-size:8.5px;font-weight:800;line-height:1.4;padding:0 5px;border-radius:999px;background:#f3f0ff;border:1px solid #d9c9fb;color:#5b21b6}
+.dchartTipPrice{font-size:15px;font-weight:800;letter-spacing:-.01em;color:#2b2140;margin:1px 0}
+.dchartTipDelta{display:flex;align-items:baseline;gap:5px;font-size:9.5px;font-weight:700;color:#6d6455}
+.dchartTipDelta b{font-size:10.5px;font-weight:800}
+.dchartTipDelta b.up{color:#c22a2a}
+.dchartTipDelta b.down{color:#1c4da8}
+.dchartTipDelta b.flat{color:#6d6455}
+.dchartHint{padding:0 3px 5px;text-align:right;font-size:9px;font-weight:700;color:#8a7f6c;letter-spacing:.01em}
+.dchartHint:before{content:"👆 "}
