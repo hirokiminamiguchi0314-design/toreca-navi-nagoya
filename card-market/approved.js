@@ -41,7 +41,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  for(const el of document.body.children)if(el!==host)el.style.setProperty('display','none','important')
  document.body.style.cssText='display:block;background:#faf5e7;margin:0;padding:0;overflow:auto'
  const root=host.attachShadow({mode:'open'})
- root.innerHTML='<link rel="stylesheet" href="approved.css?v=20261231a"><div id="app"></div>'
+ root.innerHTML='<link rel="stylesheet" href="approved.css?v=20270101a"><div id="app"></div>'
  const app=root.querySelector('#app'), u=new URLSearchParams(location.search), page=Number(u.get('cm'))
  const archiveRequested=u.get('archive')==='1'
  const scoped=[1,2,3,4,5,6,7,8,11,12,13,14,16,18,19,21,42,43,44,45,46,47,48,49,53,56,57].includes(page)
@@ -6342,6 +6342,28 @@ function f7CmpSection(data){
     chips('cmpsort',{'':'価格順',time:'更新順'})+
     `<div class="f7Card f7CmpCard">${list}<div class="f7CmpBest">${best}</div></div>`
 }
+/* ---------- 年始営業スケジュール（cm=46 店舗一覧の上部に1行の折りたたみバー／2027-01-07以降は自動非表示） ---------- */
+const f7NyHoursEnd='2027-01-07'
+const f7NyHours=[
+  {date:'通常営業',names:['葛飾北斎'],open:true},
+  {k:'01-01',date:'1/1（金）〜',names:['買取サムライ'],note:'確認済み'},
+  {k:'01-02',date:'1/2（土）〜',names:['買取番長']},
+  {k:'01-03',date:'1/3（日）〜',names:['買取ひよこ']},
+  {k:'01-04',date:'1/4（月）〜',names:['買取ホムラ 名古屋店'],sub:'（郵送は受付中）',more:['ネクストジェン','ラントゥ','海峡通信']},
+  {k:'01-05',date:'1/5（火）〜',names:['買取EXPO','買取アリーナ','買取大吉 ロピア名古屋滝ノ水']},
+  {k:'01-06',date:'1/6（水）〜',names:['アムタフ']}
+]
+function f7NyHoursBar(){
+  const today=jstDay(Date.now())
+  if(today>=f7NyHoursEnd)return ''
+  const rows=f7NyHours.map(r=>{
+    const started=r.open||(r.k&&('2027-'+r.k)<=today)
+    const items=r.names.concat(r.more||[])
+    const stores=items.map((n,i)=>`<span class="nySt">${h(n)}${i===0&&r.sub?`<small>${h(r.sub)}</small>`:''}${i<items.length-1?'／':''}</span>`).join('')+(r.note?`<span class="nySt"><small>（${h(r.note)}）</small></span>`:'')+(started&&!r.open?'<b class="nyNow">営業中</b>':'')
+    return `<div class="nyRow"><span class="nyDate">${h(r.date)}</span><span class="nyStores">${stores}</span></div>`
+  }).join('')
+  return `<details class="nyBar"><summary><span class="nyIco" aria-hidden="true">🗓️</span><span class="nyTitle">年始営業スケジュール（12店）</span><i class="nyCaret" aria-hidden="true">▾</i></summary><div class="nyBody">${rows}</div></details>`
+}
 function f7StoreTop(){
   f7HeadState[46]={mid:'愛知優先'}
   const shopMatches=query?new Set(SHOPS.flatMap((s,i)=>s[0].normalize('NFKC').toLowerCase().includes(query.normalize('NFKC').toLowerCase())?[i]:[])):new Set()
@@ -6364,7 +6386,7 @@ function f7StoreTop(){
   const cmp=f7CmpSection(data)
   const firstStore=list[0]
   const cta=firstStore?`<a class="sdCta" href="${h(route(47,{shop:firstStore.id,q:''},true))}">店舗詳細を見る ›</a>`:''
-  return `<div class="f7SearchWrap">${''}</div>`+filters+
+  return f7NyHoursBar()+`<div class="f7SearchWrap">${''}</div>`+filters+
     f7Sec(1,'店舗比較','SHOP COMPARE',`全${list.length}店舗・愛知優先表示可`)+
     `<div class="f7List">${cards||'<div class="f7Empty">該当店舗なし</div>'}</div>`+more(list.length)+
     cmp+

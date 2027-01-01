@@ -3246,3 +3246,23 @@ aside{top:env(safe-area-inset-top, 0px)}
 .dchartTipDelta b.flat{color:#6d6455}
 .dchartHint{padding:0 3px 5px;text-align:right;font-size:9px;font-weight:700;color:#8a7f6c;letter-spacing:.01em}
 .dchartHint:before{content:"👆 "}
+
+/* ===== 年始営業スケジュール（cm=46 店舗一覧 上部の折りたたみバー） ===== */
+.f7page .nyBar{margin:2px 0 8px;border:1px solid #cbbd9f;border-radius:14px;background:#fffdf8;box-shadow:0 3px 10px #5740000d;overflow:hidden}
+.f7page .nyBar>summary{display:flex;align-items:center;gap:7px;list-style:none;margin:0;padding:11px 13px;min-height:44px;cursor:pointer;font-size:12.5px;font-weight:800;color:#14111b;line-height:1.2}
+.f7page .nyBar>summary::-webkit-details-marker{display:none}
+.f7page .nyBar>summary::marker{content:''}
+.f7page .nyBar .nyIco{flex:none;font-size:14px;line-height:1}
+.f7page .nyBar .nyTitle{flex:1;min-width:0;overflow-wrap:anywhere}
+.f7page .nyBar .nyCaret{flex:none;font-style:normal;font-size:11px;color:#6d6455;line-height:1;transition:transform .15s ease}
+.f7page .nyBar[open]{border-color:#8b5cf6}
+.f7page .nyBar[open]>summary{background:#f4efff;color:#5b21b6;border-bottom:1px solid #e6d9be}
+.f7page .nyBar[open]>summary .nyCaret{transform:rotate(180deg);color:#5b21b6}
+.f7page .nyBody{padding:2px 13px 8px}
+.f7page .nyRow{display:flex;align-items:baseline;gap:8px;padding:7px 0;border-top:1px solid #f0e8d7;font-size:12px;line-height:1.5}
+.f7page .nyRow:first-child{border-top:none}
+.f7page .nyDate{flex:0 0 74px;font-weight:800;color:#14111b;font-variant-numeric:tabular-nums lining-nums;white-space:nowrap}
+.f7page .nyStores{flex:1;min-width:0;font-weight:700;color:#29232f;overflow-wrap:anywhere}
+.f7page .nyStores .nySt{display:inline-block;max-width:100%}
+.f7page .nyStores small{display:inline;font-size:10.5px;font-weight:600;color:#6d6455}
+.f7page .nyNow{display:inline-block;margin-left:5px;font-size:9.5px;font-weight:800;color:#5b21b6;background:#f1ecfb;border:1px solid #ddd0f7;border-radius:999px;padding:0 6px;line-height:1.6;white-space:nowrap;vertical-align:1px}
