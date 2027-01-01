@@ -5658,15 +5658,22 @@ function stSrcDatalist(){
   return `<datalist id="stSrcList">${[...new Set(base)].map(s=>`<option value="${h(s)}"></option>`).join('')}</datalist>`
 }
 /* ---------- cm=51 : STEP1 商品選択 ---------- */
+/* 重複整理: 買取表/X由来の略称・表記ゆれ（step1-alias-map.js）は正規商品IDへ寄せる。価格データ・履歴・在庫IDは変更しない */
+const stAliasMap=window.CM_STEP1_ALIAS||{}
+const stCanonId=id=>{let x=id,seen=null;while(x&&stAliasMap[x]&&stAliasMap[x]!==x){if(!seen)seen=new Set();if(seen.has(x))break;seen.add(x);x=stAliasMap[x]}return x}
 function stockReg1(){
-  let hits=P.filter(match)
-  if(!query&&!get('type')){
-    const seen=new Set()
-    hits=hits.filter(p=>{const k=p.y+'|'+String(p.n||'').replace(/\s+/g,'')+'|'+stNumKey(p.c);if(seen.has(k))return false;seen.add(k);return true})
-    hits.sort(recentFirst)
+  const seenId=new Set(),seenKey=new Set(),hits=[]
+  for(const p0 of P.filter(match)){
+    const p=byId.get(stCanonId(p0.id))||p0
+    if(get('type')&&kind(p)!==get('type'))continue
+    const nk=p.y+'|'+String(p.n||'').replace(/\s+/g,'')+'|'+stNumKey(p.c)
+    if(seenId.has(p.id)||seenKey.has(nk))continue
+    seenId.add(p.id);seenKey.add(nk);hits.push(p)
   }
-  const selRaw=draft.selId&&byId.has(draft.selId)?draft.selId:(product&&byId.has(product)?product:'')
-  const selId=hits.some(p=>p.id===selRaw)?selRaw:''
+  hits.sort(recentFirst)
+  const selRaw0=draft.selId&&byId.has(draft.selId)?draft.selId:(product&&byId.has(product)?product:'')
+  const selCanon=stCanonId(selRaw0)
+  const selId=hits.some(p=>p.id===selCanon)?selCanon:''
   const rows=hits.slice(0,limit).map(p=>{
     const on=p.id===selId,rar=stRarOf(p)
     return `<button type="button" class="stItem${on?' on':''}" data-stsel="${h(p.id)}" aria-pressed="${on}">`+
@@ -5686,7 +5693,7 @@ function stockReg1(){
       `<div class="stList" role="group" aria-label="商品一覧">${rows}</div>`+
       moreBtn+manual+info+
       `<input type="hidden" name="selId" value="${h(selId)}">`+
-      `<footer class="sdDock stDock"><button type="submit" class="sdCta" ${selId?'':'disabled'}>購入情報入力へ <span aria-hidden="true">›</span></button></footer>`+
+      `<footer class="sdDock stDock">${selId?`<button type="button" class="stClear" data-stclear aria-label="選択を解除">選択解除</button>`:''}<button type="submit" class="sdCta" ${selId?'':'disabled'}>購入情報入力へ <span aria-hidden="true">›</span></button></footer>`+
     `</form>`
 }
 /* ---------- cm=52 : STEP2 購入情報・状態入力 ---------- */
@@ -5799,15 +5806,29 @@ app.addEventListener('click',e=>{
   if(page===51&&selRow){
     e.preventDefault()
     const id=selRow.dataset.stsel
-    draft.selId=id;stPersist()
+    const off=draft.selId===id
+    draft.selId=off?'':id;stPersist()
     for(const el of app.querySelectorAll('[data-stsel]')){
-      const on=el.dataset.stsel===id
+      const on=!off&&el.dataset.stsel===id
       el.classList.toggle('on',on);el.setAttribute('aria-pressed',String(on))
       el.querySelectorAll('.stSelPill').forEach(x=>x.remove())
       if(on){const nr=el.querySelector('.stNameRow');const b=document.createElement('span');b.className='stSelPill';b.textContent='選択中 ✓';const rar=nr.querySelector('.stRar');nr.insertBefore(b,rar||null)}
     }
-    const hid=app.querySelector('input[name="selId"]');if(hid)hid.value=id
-    const cta=app.querySelector('.stDock .sdCta');if(cta)cta.disabled=false
+    const hid=app.querySelector('input[name="selId"]');if(hid)hid.value=draft.selId
+    const cta=app.querySelector('.stDock .sdCta');if(cta)cta.disabled=!draft.selId
+    const clr=app.querySelector('.stDock .stClear');
+    if(draft.selId){if(!clr){const ft=app.querySelector('.stDock');if(ft){ft.insertAdjacentHTML('afterbegin','<button type="button" class="stClear" data-stclear aria-label="選択を解除">選択解除</button>')}}else clr.hidden=false}
+    else if(clr)clr.remove()
+    return
+  }
+  const clrBtn=e.target.closest('[data-stclear]')
+  if(page===51&&clrBtn){
+    e.preventDefault()
+    draft.selId='';stPersist()
+    for(const el of app.querySelectorAll('[data-stsel]')){el.classList.remove('on');el.setAttribute('aria-pressed','false');el.querySelectorAll('.stSelPill').forEach(x=>x.remove())}
+    const hid=app.querySelector('input[name="selId"]');if(hid)hid.value=''
+    const cta=app.querySelector('.stDock .sdCta');if(cta)cta.disabled=true
+    clrBtn.remove()
     return
   }
   const tg=e.target.closest('[data-sttoggle]')

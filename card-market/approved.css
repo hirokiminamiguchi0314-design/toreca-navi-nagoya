@@ -2838,6 +2838,7 @@ header.bkHead h1{font-size:15.5px;font-weight:800;letter-spacing:-.01em;line-hei
 .stpage .stDock .sdCta{flex:1;min-height:48px;border-radius:26px!important;font-size:15px;font-weight:900;letter-spacing:.02em;padding:13px 12px!important;display:flex;align-items:center;justify-content:center;border:none!important;background:linear-gradient(125deg,#8b5cf6,#5b21b6)!important;color:#fff!important;margin:0!important;box-shadow:0 6px 16px #6627de44!important}
 .stpage .stDock .sdCta span{margin-left:2px}
 .stpage .stDock .sdCta:disabled{opacity:.45;box-shadow:none!important}
+.stpage .stDock .stClear{flex:0 0 auto;border-radius:24px!important;padding:10px 13px!important;font-size:11px!important;min-height:46px;display:flex;align-items:center;justify-content:center;border:1px solid #cbbd9f!important;background:#fffdf8!important;color:#14111b!important;font-weight:800;margin:0!important;white-space:nowrap}
 .stpage .stDock .sdGhostBtn{flex:0 0 auto;border-radius:24px!important;padding:11px 15px!important;font-size:11.5px!important;min-height:46px;display:flex;align-items:center;justify-content:center;border:1px solid #cbbd9f!important;background:#fffdf8!important;color:#14111b!important;font-weight:800;margin:0!important;white-space:nowrap;text-decoration:none}
 .stpage .stBackWrap{padding:6px 0}
 .stpage .sdPurpleBtn{display:inline-block;background:linear-gradient(125deg,#8b5cf6,#5b21b6);color:#fff!important;border-radius:999px;padding:10px 22px;font-size:12px;font-weight:800;margin:4px;text-decoration:none}

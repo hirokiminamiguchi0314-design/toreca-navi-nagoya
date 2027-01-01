@@ -21,8 +21,8 @@
     return normalize(value).trim().toLowerCase().replace(/\s*(?:バラ)?パック$/,"");
   }
   const inventory = data.products.filter(isLoose);
-  const candidates = Object.entries(window.pokemonBoxCatalog || {}).filter(([name]) =>
-    !inventory.some(p=>packName(p.n)===name)
+  const candidates = Object.entries(window.pokemonBoxCatalog || {}).filter(([name,meta]) =>
+    !meta?.noPack && !inventory.some(p=>packName(p.n)===name)
   ).map(([name,meta])=>({
     id:"pokemon:loose:"+meta.set.toLowerCase(), n:name, s:meta.set, c:meta.set,
     t:"pokemon", y:"pack", cond:"バラパック", rel:meta.release, h:null, ref:null,
