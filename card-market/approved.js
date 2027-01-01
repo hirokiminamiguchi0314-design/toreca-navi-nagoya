@@ -41,7 +41,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  for(const el of document.body.children)if(el!==host)el.style.setProperty('display','none','important')
  document.body.style.cssText='display:block;background:#faf5e7;margin:0;padding:0;overflow:auto'
  const root=host.attachShadow({mode:'open'})
- root.innerHTML='<link rel="stylesheet" href="approved.css?v=20270101a"><div id="app"></div>'
+ root.innerHTML='<link rel="stylesheet" href="approved.css?v=20270101b"><div id="app"></div>'
  const app=root.querySelector('#app'), u=new URLSearchParams(location.search), page=Number(u.get('cm'))
  const archiveRequested=u.get('archive')==='1'
  const scoped=[1,2,3,4,5,6,7,8,11,12,13,14,16,18,19,21,42,43,44,45,46,47,48,49,53,56,57].includes(page)
@@ -6344,26 +6344,22 @@ function f7CmpSection(data){
 }
 /* ---------- 年始営業スケジュール（cm=46 店舗一覧の上部に1行の折りたたみバー／2027-01-07以降は自動非表示） ---------- */
 const f7NyHoursEnd='2027-01-07'
-const f7NyHours=[
-  {date:'通常営業',names:['葛飾北斎'],open:true},
-  {k:'01-01',date:'1/1（金）〜',names:['買取サムライ'],note:'確認済み'},
-  {k:'01-02',date:'1/2（土）〜',names:['買取番長']},
-  {k:'01-03',date:'1/3（日）〜',names:['買取ひよこ']},
-  {k:'01-04',date:'1/4（月）〜',names:['買取ホムラ 名古屋店'],sub:'（郵送は受付中）',more:['ネクストジェン','ラントゥ','海峡通信']},
-  {k:'01-05',date:'1/5（火）〜',names:['買取EXPO','買取アリーナ','買取大吉 ロピア名古屋滝ノ水']},
-  {k:'01-06',date:'1/6（水）〜',names:['アムタフ']}
-]
+const f7NyHours=[{"date":"通常営業","open":true,"items":["葛飾北斎"]},{"k":"01-01","date":"1/1（金）〜","items":[{"n":"買取サムライ","note":"確認済み"},{"n":"晴れる屋2 大須店","note":"1/1は買取停止"},{"n":"トレカキャンプ大須店","note":"1/1は9〜18時・買取停止"},{"n":"トレカマスター大須万松寺通店","note":"1/1買取表あり"},{"n":"Wonder Liz 大須本店","note":"1/1買取表あり"},{"n":"Wonder Liz 大須2号店","note":"1/1買取表あり"},{"n":"トップカード名古屋大須店","note":"1/1買取表あり"},{"n":"カードラボ 4店（名古屋大須・名古屋駅前・豊橋・大阪日本橋）","c":4,"note":"豊橋は1/1買取表あり"},{"n":"ホビーステーション 3店（名古屋大須本店・大須万松寺通店・名駅店）","c":3,"note":"大須2店は1/2まで販売のみ"},{"n":"プレイズ 8店（大須・名駅・半田・堀田・安城・西尾シャオ・イオンタウン刈谷・ららぽーと安城）","c":8,"note":"大須は1/1買取表あり"},{"n":"ネクストプロ名古屋大須店","note":"1/1は買取停止"},{"n":"ネクストプロ大須2号店","note":"1/1は買取停止"},{"n":"トレカっち名古屋店","note":"1/1は8〜14時"},{"n":"カードショップらいおん"},{"n":"トレカリミテッド","note":"1/1買取表あり"},{"n":"竜星の嵐 名古屋店"},{"n":"三洋堂トレカ館 7店（大須・新開橋・清洲・鳥居松・ららぽーと愛知東郷・梅坪・乙川）","c":7},{"n":"お宝創庫 17店","c":17,"note":"豊田・堀田・安城・中村・鳴海・大府・西尾・刈谷・半田・名古屋みなと ほか"},{"n":"宝島 師勝店","note":"1/1買取表あり"},{"n":"宝島 長久手店","note":"1/1買取表あり"},{"n":"トレカプラザ55 大須アメ横店"},{"n":"トレカプラザ55 大須店"},{"n":"トレカプラザ55 上前津店"},{"n":"おたちゅう秋葉原5号店"},{"n":"シンソク"},{"n":"トレカバンク","note":"1/1買取表あり"},{"n":"フルアヘッド大須1号店","note":"1/1・2は販売のみ、1/3休"},{"n":"フルアヘッド大須2号店","note":"1/1・2は販売のみ、1/3休"},{"n":"トレカライン オタロード店"},{"n":"TCGshop193大須店"}]},{"k":"01-02","date":"1/2（土）〜","items":[{"n":"買取番長"},{"n":"KoDuckYa大須店"},{"n":"GIRAFULL名古屋大須店"},{"n":"GIRAFULLなんば店"},{"n":"トレカショップ バズーカ豊田店"},{"n":"トレカショップ バズーカ名古屋店"},{"n":"ドラゴンスター オタロード中央店"},{"n":"AMTAF大阪日本橋店"},{"n":"リプレイ名古屋大須店"}]},{"k":"01-03","date":"1/3（日）〜","items":["買取ひよこ"]},{"k":"01-04","date":"1/4（月）〜","items":[{"n":"買取ホムラ 名古屋店","note":"郵送は受付中"},{"n":"ネクストジェン"},{"n":"ラントゥ"},{"n":"海峡通信"},{"n":"フルアヘッド（郵送買取）"},{"n":"Vault名古屋"},{"n":"ローリエ本舗 AKIHABARA本店"},{"n":"買取ルデヤ"}]},{"k":"01-05","date":"1/5（火）〜","items":[{"n":"買取EXPO"},{"n":"買取アリーナ"},{"n":"買取大吉 ロピア名古屋滝ノ水"},{"n":"PDG Collector's Shop 名古屋駅前店"}]},{"k":"01-06","date":"1/6（水）〜","items":["アムタフ"]}]
+const f7NyCount=f7NyHours.reduce((a,r)=>a+r.items.reduce((b,it)=>b+(typeof it==='object'&&it.c?it.c:1),0),0)
 function f7NyHoursBar(){
   const today=jstDay(Date.now())
   if(today>=f7NyHoursEnd)return ''
   const rows=f7NyHours.map(r=>{
     const started=r.open||(r.k&&('2027-'+r.k)<=today)
-    const items=r.names.concat(r.more||[])
-    const stores=items.map((n,i)=>`<span class="nySt">${h(n)}${i===0&&r.sub?`<small>${h(r.sub)}</small>`:''}${i<items.length-1?'／':''}</span>`).join('')+(r.note?`<span class="nySt"><small>（${h(r.note)}）</small></span>`:'')+(started&&!r.open?'<b class="nyNow">営業中</b>':'')
-    return `<div class="nyRow"><span class="nyDate">${h(r.date)}</span><span class="nyStores">${stores}</span></div>`
+    const items=r.items.map((it,i)=>{
+      const o=typeof it==='string'?{n:it}:it
+      return `<span class="nySt">${h(o.n)}${o.note?`<small>（${h(o.note)}）</small>`:''}${i<r.items.length-1?'<span class="nySl">／</span>':''}</span>`
+    }).join('')
+    return `<div class="nyRow"><span class="nyDate">${h(r.date)}</span><span class="nyStores">${items}${started&&!r.open?'<b class="nyNow">営業中</b>':''}</span></div>`
   }).join('')
-  return `<details class="nyBar"><summary><span class="nyIco" aria-hidden="true">🗓️</span><span class="nyTitle">年始営業スケジュール（12店）</span><i class="nyCaret" aria-hidden="true">▾</i></summary><div class="nyBody">${rows}</div></details>`
+  return `<details class="nyBar"><summary><span class="nyIco" aria-hidden="true">🗓️</span><span class="nyTitle">年始営業スケジュール（${f7NyCount}店）</span><i class="nyCaret" aria-hidden="true">▾</i></summary><div class="nyBody">${rows}</div></details>`
 }
+
 function f7StoreTop(){
   f7HeadState[46]={mid:'愛知優先'}
   const shopMatches=query?new Set(SHOPS.flatMap((s,i)=>s[0].normalize('NFKC').toLowerCase().includes(query.normalize('NFKC').toLowerCase())?[i]:[])):new Set()

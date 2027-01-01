@@ -3266,3 +3266,13 @@ aside{top:env(safe-area-inset-top, 0px)}
 .f7page .nyStores .nySt{display:inline-block;max-width:100%}
 .f7page .nyStores small{display:inline;font-size:10.5px;font-weight:600;color:#6d6455}
 .f7page .nyNow{display:inline-block;margin-left:5px;font-size:9.5px;font-weight:800;color:#5b21b6;background:#f1ecfb;border:1px solid #ddd0f7;border-radius:999px;padding:0 6px;line-height:1.6;white-space:nowrap;vertical-align:1px}
+
+/* ===== 年始営業スケジュール：店舗数増加に合わせたコンパクト表示（2027-01-01b） ===== */
+.f7page .nyBody{padding:2px 12px 8px}
+.f7page .nyRow{gap:7px;align-items:flex-start;padding:6px 0}
+.f7page .nyDate{flex:0 0 68px;font-size:11.5px}
+.f7page .nyStores{font-size:11px;line-height:1.72;font-weight:700}
+.f7page .nySt{display:inline;max-width:none}
+.f7page .nySl{display:inline;color:#a49a88;font-weight:600;margin:0 1px}
+.f7page .nyStores small{font-size:9.5px;font-weight:600;color:#6d6455}
+.f7page .nyNow{vertical-align:0}
