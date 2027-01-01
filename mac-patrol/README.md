@@ -44,6 +44,13 @@ curl -fsSL https://raw.githubusercontent.com/hirokiminamiguchi0314-design/toreca
 - 対象は「受付中・開始前」のみ。全国オンライン（配送可）と愛知・東海の店頭抽選を残し、他県の遠方店頭限定は載せません。
 - 出力は `window.cmReservationFeed=[...];` 形式で、`approved.js` の `cm=32`〜`40`（抽選・予約情報／詳細／カレンダー）と互換です。
 
+### ⑥ 販売価格の縮小ガード
+
+- 取得結果が直前の `card-market/sale-latest.js` より **極端に縮小**（前回の50%未満）した場合、または前回あった販売元が0件になった場合は、ファイルを書き換えず commit・push もせず **警告を出して中断**します（終了コード2）。
+- 2027-01-01 13:50 に 晴れる屋2 の取得が全滅・トレカキャンプも1コレクションだけ成功した52件（131KB→13KB）がそのまま公開された事故の再発防止です。
+- 前回が20件未満の小さいファイルでは比率判定をせず、通常の変動はそのまま通します。
+- 在庫が本当に減ったと確認したうえで手動公開したいときだけ `cm-patrol sale --allow-shrink` を使います。
+
 - 対象Xアカウントは `x_targets.json`（③）と `x_targets_aichi.json`（④）で管理しています。
 - `launchd` はMacがスリープ中・電源OFF・ログアウト中の時刻には動きません（起きたあと最初の機会に実行）。
   Wi-Fiにつないだまま電源接続し、スリープしない設定にしておくと安定します。
@@ -163,6 +170,7 @@ mac-patrol/
   job_web_single.py     ② シングル（公式Web）
   job_lottery.py        ⑤ 抽選・予約情報（公式URLのみ）
   job_sale.py           ⑥ 販売価格（晴れる屋2通販・トレカキャンプ通販 状態A在庫）
+  test_sale_guard.py    ⑥ 縮小ガードのユニットテスト（ネットワーク不要）
   job_x_patrol.py       ③④ X（テキスト＋OCR）
   ocr_vision.swift      macOS Vision OCRヘルパー
   x_targets.json        ③ 大須・名駅などのXアカウント
@@ -198,6 +206,8 @@ launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.cardmarket.patrol.lott
 
 ```bash
 python3 test_x_match.py        # 188項目のユニットテスト（ネットワーク不要・XミラーRSS/HTMLパーサーとフォールバックを含む）
+python3 test_sale_guard.py     # ⑥ 縮小ガード（縮小・販売元欠落の中断と通常公開）13項目
+python3 test_lottery_history.py # ⑤ 購入履歴必要判定のユニットテスト
 python3 common_sync.py info    # マスター読込件数
 python3 job_web_box.py --dry-run
 python3 job_web_single.py --dry-run

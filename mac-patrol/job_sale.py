@@ -81,6 +81,11 @@ PAGE_LIMIT = 250
 MAX_PAGE = 100          # Shopify の 25,000 件上限（250×100）
 DEFAULT_SLEEP = 0.9     # 429 を避けるためのページ間隔（実測 0.5〜1.2 秒で安定）
 
+# 縮小ガード: 取得が一部失敗したまま前回の sale-latest.js を極端に縮めて上書き・push するのを防ぐ
+# （2027-01-01 13:50 に 晴れる屋2 全滅・トレカキャンプ1コレクションのみ成功の 52 件が公開されかけた事故の再発防止）
+SHRINK_GUARD_RATIO = 0.5     # 前回の 50% 未満に縮んだら異常として書き込みを中止
+SHRINK_GUARD_MIN_PREV = 20   # 前回がこの件数未満のときは比率判定しない（小さなファイルの通常変動を許容）
+
 # 誤検知防止: 単品カード以外（鑑定品・セット売り・BOX等）を除外
 EXCLUDE_RE = re.compile(
     r"PSA|ARS|鑑定|委託|福袋|オリパ|カートン|コンプリートセット|セット売り|"
@@ -378,6 +383,26 @@ def dump_feed(records: list) -> str:
     return "window.CM_SALE_OFFERS=" + json.dumps(records, ensure_ascii=False, separators=(",", ":")) + ";"
 
 
+def shrink_guard(prev_records: list, records: list, *, ratio: float = SHRINK_GUARD_RATIO,
+                 min_prev: int = SHRINK_GUARD_MIN_PREV) -> list:
+    """前回の公開内容と比べて極端な縮小・販売元の欠落があれば理由のリストを返す。空なら公開OK。
+
+    * 前回の件数が min_prev 以上で、今回が ratio（既定 50%）未満に減った
+    * 前回 min_prev 件以上あった販売元が今回 0 件になった（片方の店の取得が全滅した）
+    """
+    reasons: list = []
+    prev_n, new_n = len(prev_records), len(records)
+    if prev_n >= min_prev and new_n < prev_n * ratio:
+        reasons.append(f"極端な縮小 ({prev_n} -> {new_n} rows, {new_n / prev_n:.0%} < {ratio:.0%})")
+    prev_sellers = collections.Counter(
+        r.get("seller") for r in prev_records if isinstance(r, dict) and r.get("seller"))
+    new_sellers = collections.Counter(r.get("seller") for r in records)
+    for seller, n in prev_sellers.items():
+        if n >= min_prev and new_sellers.get(seller, 0) == 0:
+            reasons.append(f"販売元が0件になった: {seller}（前回 {n} rows）")
+    return reasons
+
+
 def load_existing(repo: Path) -> list:
     p = repo / SALE_REL
     if not p.exists():
@@ -389,7 +414,8 @@ def load_existing(repo: Path) -> list:
 
 
 # --------------------------------------------------------------------------- publish
-def publish_sale(offers: list, *, repo: Path, dry_run: bool, now: datetime, state_dir: Path, out: str = "") -> dict:
+def publish_sale(offers: list, *, repo: Path, dry_run: bool, now: datetime, state_dir: Path, out: str = "",
+                 allow_shrink: bool = False) -> dict:
     repo = Path(repo)
     checked_at = iso(now)
     prev = load_existing(repo)
@@ -399,16 +425,19 @@ def publish_sale(offers: list, *, repo: Path, dry_run: bool, now: datetime, stat
         idx = load_price_index(repo_dir)
         records, matched = finalize_offers(offers, idx, checked_at)
         assert_safe(records)
+        prev_now = load_existing(repo_dir)
         return records, {"fetched_state_a": len(offers), "matched_price_keys": matched, "rows": len(records),
-                         "by_seller": dict(collections.Counter(r["seller"] for r in records))}
+                         "by_seller": dict(collections.Counter(r["seller"] for r in records))}, prev_now
 
     if dry_run:
-        records, stats = build(repo)
+        records, stats, prev_now = build(repo)
+        reasons = shrink_guard(prev_now, records)
         text = dump_feed(records)
         if out:
             Path(out).write_text(text, encoding="utf-8")
         res = dict(base)
-        res.update({"dry_run": True, "rows": len(records), "stats": stats})
+        res.update({"dry_run": True, "rows": len(records), "stats": stats,
+                    "guard_blocked": bool(reasons) and not allow_shrink, "guard": reasons})
         return res
 
     last_err = None
@@ -421,7 +450,16 @@ def publish_sale(offers: list, *, repo: Path, dry_run: bool, now: datetime, stat
                     cs._git(repo, "rebase", "--abort", check=False)
                     raise RuntimeError("git pull --rebase failed: " + pull.stderr.strip()[:300])
                 # pull 後の最新 prices-latest.js でキーを照合する
-                records, stats = build(repo)
+                records, stats, prev_now = build(repo)
+                # 縮小ガード: 前回より極端に減った・販売元が欠けた結果は書き込みも push もしない
+                reasons = [] if allow_shrink else shrink_guard(prev_now, records)
+                if reasons:
+                    res = dict(base)
+                    res.update({"ok": False, "dry_run": False, "prev_rows": len(prev_now), "rows": len(records),
+                                "stats": stats, "guard_blocked": True, "guard": reasons,
+                                "committed": False, "pushed": False,
+                                "error": "縮小ガード: " + " / ".join(reasons)})
+                    return res
                 text = dump_feed(records)
                 target = repo / SALE_REL
                 tmp = target.with_suffix(".js.tmp")
@@ -431,16 +469,16 @@ def publish_sale(offers: list, *, repo: Path, dry_run: bool, now: datetime, stat
                 diff = cs._git(repo, "diff", "--cached", "--quiet", check=False)
                 if diff.returncode == 0:
                     res = dict(base)
-                    res.update({"dry_run": False, "rows": len(records), "stats": stats,
-                                "committed": False, "pushed": False, "note": "no change"})
+                    res.update({"dry_run": False, "prev_rows": len(prev_now), "rows": len(records), "stats": stats,
+                                "guard_blocked": False, "committed": False, "pushed": False, "note": "no change"})
                     return res
                 msg = "CARD MARKET mac-patrol (sale): " + checked_at
                 cs._git(repo, "commit", "-m", msg, timeout=120)
                 push = cs._git(repo, "push", "origin", "main", timeout=180, check=False)
                 if push.returncode == 0:
                     res = dict(base)
-                    res.update({"dry_run": False, "rows": len(records), "stats": stats,
-                                "committed": True, "pushed": True})
+                    res.update({"dry_run": False, "prev_rows": len(prev_now), "rows": len(records), "stats": stats,
+                                "guard_blocked": False, "committed": True, "pushed": True})
                     return res
                 last_err = push.stderr.strip()[:300]
                 # リモートが進んでいた → 取り込み直して再適用
@@ -470,6 +508,8 @@ def main():
     ap.add_argument("--skip-hareruya2", action="store_true", help="晴れる屋2を取得しない")
     ap.add_argument("--skip-torecacamp", action="store_true", help="トレカキャンプを取得しない")
     ap.add_argument("--sleep", type=float, default=DEFAULT_SLEEP, help="ページ間の待機秒（既定 0.9）")
+    ap.add_argument("--allow-shrink", action="store_true",
+                    help="縮小ガードを無視して公開する（在庫が本当に減ったと確認済みのときだけ）")
     args = ap.parse_args()
 
     now = cs.parse_now(args.now)
@@ -538,13 +578,16 @@ def main():
         sys.exit(1)
 
     out = publish_sale(offers, repo=Path(args.repo), dry_run=args.dry_run, now=now, state_dir=state_dir,
-                       out=(args.out or ""))
+                       out=(args.out or ""), allow_shrink=args.allow_shrink)
     out["sources"] = {k: {"ok": bool(v.get("ok")), "collections": v.get("collections"),
                           "failed": v.get("failed"), "offers": v.get("offers"), "sec": v.get("sec")}
                       for k, v in results.items()}
     out["source_detail"] = results
     (state_dir / "last_sale.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps({k: v for k, v in out.items() if k != "source_detail"}, ensure_ascii=False))
+    if out.get("guard_blocked"):
+        print("WARNING: 縮小ガードにより sale-latest.js の上書き・push を中止しました: "
+              + " / ".join(out.get("guard") or []), file=sys.stderr)
     if not out.get("ok"):
         sys.exit(2)
 
