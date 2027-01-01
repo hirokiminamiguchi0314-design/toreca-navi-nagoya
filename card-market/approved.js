@@ -41,7 +41,7 @@ window.approvedMarket=function({sale36,fifoAlloc,sortedLots,lotAvail,lotCost,tod
  for(const el of document.body.children)if(el!==host)el.style.setProperty('display','none','important')
  document.body.style.cssText='display:block;background:#faf5e7;margin:0;padding:0;overflow:auto'
  const root=host.attachShadow({mode:'open'})
- root.innerHTML='<link rel="stylesheet" href="approved.css?v=20270101b"><div id="app"></div>'
+ root.innerHTML='<link rel="stylesheet" href="approved.css?v=20270101c"><div id="app"></div>'
  const app=root.querySelector('#app'), u=new URLSearchParams(location.search), page=Number(u.get('cm'))
  const archiveRequested=u.get('archive')==='1'
  const scoped=[1,2,3,4,5,6,7,8,11,12,13,14,16,18,19,21,42,43,44,45,46,47,48,49,53,56,57].includes(page)
@@ -851,7 +851,7 @@ const invLotPlanned=(inv,id)=>(inv.plans||[]).filter(pl=>pl.status==='active').r
    const gainRate=gainTotal!=null&&k.knownCost>0?Math.round(gainTotal*100/k.knownCost):null
    return {inv,t,k,b,top,ref,unitCost,evalUnit,gainTotal,gainUnit,gainRate}
  }
- function invHero(prods){
+ function invHero(prods,extra){
    let qty=0,cost=0,val=0,valCost=0,valQty=0,missing=0,planned=0,unknown=0
    for(const p of prods){
      const iv=invPeek(p),t=invTotals(iv),k=invKnown(iv)
@@ -860,6 +860,7 @@ const invLotPlanned=(inv,id)=>(inv.plans||[]).filter(pl=>pl.status==='active').r
      if(b.vb&&t.remain>0&&k.allKnown){val+=t.remain*b.vb[2];valCost+=k.knownCost;valQty+=t.remain}
      else if(t.remain>0)missing+=t.remain
    }
+   if(extra){qty+=extra.qty||0;cost+=extra.cost||0;missing+=extra.qty||0;unknown+=extra.unknownQty||0}
    const gain=valQty?val-valCost:null
    const rate=gain!=null&&valCost>0?Math.round(gain*100/valCost):null
    const cell=(ico,label,value,sub,cls)=>`<div class="invHeroCell${cls?' '+cls:''}"><div class="invHeroTop">${ico}<small>${label}</small></div><b>${value}</b>${sub||''}</div>`
@@ -1255,8 +1256,11 @@ const invLotPlanned=(inv,id)=>(inv.plans||[]).filter(pl=>pl.status==='active').r
      const pages=Math.max(1,Math.ceil(total/invPageSize))
      const cur=Math.min(pages,Math.max(1,Number(get('ip'))||1))
      const pageRows=rows.slice((cur-1)*invPageSize,cur*invPageSize)
-     return invHero(scopeProds)+invFilters()+
-       (allProds.length?invListHead(total)+invRows(pageRows)+(total?invPager(total,cur):note('条件に合う在庫がありません。')):invEmpty())+
+     const customRows=invCustomEntries()
+     const customHtml=customRows.length?invCustomHead(customRows.length)+invCustomRowsHtml(customRows):''
+     return invHero(scopeProds,invCustomSummary(customRows))+invFilters()+
+       (allProds.length?invListHead(total)+invRows(pageRows)+(total?invPager(total,cur):note('条件に合う在庫がありません。'))+customHtml:(customRows.length?customHtml:invEmpty()))+
+       invBatchPanel()+
        invActsMain()+
        `<div class="spFoot">${historyEntrance()}<div id="syncInfo" role="status">${h(scopeInfo())}</div></div>`
    }
@@ -1984,6 +1988,14 @@ function render(){
    const b=e.target.closest('button')
    if(!b)return
    const d=b.dataset
+   if(d.batchparse){
+     const ta=b.closest('.invBatchBody')?.querySelector('.invBatchTa')
+     try{
+       const batch=batchParsePayload(ta?ta.value:'')
+       batchState={batch,dup:!!batchImportedRecord(batch.id)}
+     }catch(err){batchState={error:(err&&err.message)||'取り込みデータを読み取れませんでした'}}
+     syncBatchModal();return
+   }
    if(d.shdel){shDeleteSale();return}
    if(d.shscroll){const el=app.querySelector('#'+d.shscroll);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});return}
    if(d.proof){showProof(d.proof).catch(e=>alert(e.message));return}
@@ -2234,6 +2246,234 @@ function render(){
      location.replace(route(next,opts.params||{}))
    })
  }
+
+// ===== BATCH STOCK IMPORT (📥 まとめて取り込み) =====
+// #import=<base64url(UTF-8 JSON)>（URLフラグメントはサーバーへ送信されない）または手動JSON貼り付けから、
+// 確認カードを経て購入ロットを一括登録する。データはこの端末のlocalStorage内だけで扱う。
+let batchState=null, batchBusy=false, batchModalEl=null
+const batchNorm=x=>String(x==null?'':x).normalize('NFKC').replace(/\s+/g,' ').trim()
+const batchHash=s=>{let x=2166136261;s=batchNorm(s).toLowerCase();for(let i=0;i<s.length;i++){x^=s.charCodeAt(i);x=Math.imul(x,16777619)}return (x>>>0).toString(36)}
+function batchReadDb(){
+  let raw=null
+  try{raw=localStorage.getItem(preview)||localStorage.getItem('cm-inv-v1')}catch{}
+  let db=null
+  try{db=raw?JSON.parse(raw):null}catch{db=null}
+  if(!db||db.v!==1||!db.inv||typeof db.inv!=='object')db={v:1,inv:{},lotSeq:0,planSeq:0,saleSeq:0}
+  db.v=1;db.inv=db.inv||{};db.lotSeq=Number(db.lotSeq)||0;db.planSeq=Number(db.planSeq)||0;db.saleSeq=Number(db.saleSeq)||0
+  db.imports=Array.isArray(db.imports)?db.imports:[]
+  return db
+}
+function batchUnb64(s){
+  const t=String(s||'').replace(/-/g,'+').replace(/_/g,'/')
+  const bin=atob(t+'==='.slice(0,(4-t.length%4)%4))
+  const bytes=Uint8Array.from(bin,c=>c.charCodeAt(0))
+  return new TextDecoder('utf-8').decode(bytes)
+}
+function batchParsePayload(raw){
+  let s=String(raw==null?'':raw).trim()
+  if(!s)throw Error('取り込みデータがありません')
+  let obj=null
+  if(/^\{/.test(s)||/^%7B/i.test(s)){
+    try{obj=JSON.parse(decodeURIComponent(s))}catch{try{obj=JSON.parse(s)}catch{throw Error('JSONを読み取れませんでした')}}
+  }else{
+    let txt
+    try{txt=batchUnb64(decodeURIComponent(s))}catch{throw Error('取り込みコードを読み取れませんでした')}
+    try{obj=JSON.parse(txt)}catch{throw Error('取り込みデータ（JSON）を読み取れませんでした')}
+  }
+  return batchNormalize(obj)
+}
+function batchNormalize(obj){
+  if(!obj||typeof obj!=='object')throw Error('取り込みデータの形式を確認してください')
+  if(Array.isArray(obj))obj={r:obj}
+  const rawRows=obj.r||obj.rows||obj.items||obj.lines||[]
+  if(!Array.isArray(rawRows)||!rawRows.length)throw Error('取り込む商品がありません')
+  const items=[]
+  rawRows.forEach((row,i)=>{
+    let p='',n='',s='',q=1,u=null,m=''
+    if(Array.isArray(row)){[p,n,s,q,u,m]=row}
+    else if(row&&typeof row==='object'){
+      p=row.p??row.pid??row.id??row.productId??row.product??''
+      n=row.n??row.name??row.title??''
+      s=row.s??row.src??row.shop??row.store??''
+      q=row.q??row.qty??row.quantity??1
+      u=row.u??row.unit??row.price??row.unitCost??row.unit_price??null
+      m=row.m??row.memo??row.note??''
+    }
+    p=String(p||'').trim();n=String(n||'').trim();s=String(s||'').trim();m=String(m||'').trim()
+    if(p&&!n){const mp=byId.get(stCanonId(p));if(mp)n=mp.n}
+    if(!n)throw Error((i+1)+'行目の商品名がありません')
+    const qty=Number(q),unit=Number(u)
+    if(!Number.isSafeInteger(qty)||qty<1)throw Error((i+1)+'行目「'+(n||p)+'」の数量を確認してください')
+    if(u===''||u==null||!Number.isFinite(unit)||unit<0)throw Error((i+1)+'行目「'+(n||p)+'」の単価を確認してください')
+    items.push({p,n,s,q:qty,u:Math.round(unit),m})
+  })
+  const id=String(obj.i??obj.id??obj.batchId??'').trim()||('b-'+batchHash(JSON.stringify(items)))
+  const name=String(obj.b??obj.name??obj.title??'まとめて取り込み').trim()||'まとめて取り込み'
+  let d=String(obj.d??obj.date??'').trim()
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(d))d=todayISO()
+  return {id,name,date:d,items}
+}
+function batchTotals(b){return {n:b.items.length,qty:b.items.reduce((s,x)=>s+x.q,0),total:b.items.reduce((s,x)=>s+x.q*x.u,0)}}
+function batchImportedRecord(id){try{return batchReadDb().imports.find(x=>x&&x.id===id)||null}catch{return null}}
+function batchItemProduct(it){
+  if(!it.p)return null
+  let id=it.p
+  try{id=stCanonId(id);if(window.CMResolveId)id=window.CMResolveId(id);id=stCanonId(id)}catch{}
+  const p=byId.get(id)
+  return p&&!p.masterOnly?p:null
+}
+async function batchApply(b){
+  const write=async()=>{
+    const db=batchReadDb()
+    const already=db.imports.find(x=>x&&x.id===b.id)
+    if(already)return {dup:true,rec:already}
+    let n=0,qty=0,total=0,matched=0
+    for(const it of b.items){
+      const p=batchItemProduct(it)
+      const pid=p?p.id:('custom:'+batchHash(it.n))
+      let inv=db.inv[pid]
+      if(!inv||typeof inv!=='object')inv=db.inv[pid]={lots:[],plans:[],sales:[],history:[]}
+      inv.lots=Array.isArray(inv.lots)?inv.lots:[];inv.plans=Array.isArray(inv.plans)?inv.plans:[];inv.sales=Array.isArray(inv.sales)?inv.sales:[];inv.history=Array.isArray(inv.history)?inv.history:[]
+      if(!p){inv.name=it.n;inv.custom=true}
+      const id=++db.lotSeq
+      const lot={certs:[],id,seq:id,date:b.date,qty:it.q,unit:it.u,unitKnown:true,extra:0,src:it.s,sold:0,soldCost:0,memo:it.m||'',receipt:'',fees:{},batch:b.id}
+      inv.lots.push(lot)
+      inv.history.unshift({t:todayISO(),text:'まとめて取込 #'+id+'「'+b.name+'」を登録'+(it.m?'（'+it.m+'）':'')})
+      if(inv.history.length>120)inv.history.length=120
+      n++;qty+=it.q;total+=it.q*it.u;matched+=p?1:0
+    }
+    db.imports.push({id:b.id,name:b.name,date:b.date,n,qty,total,matched,at:new Date().toISOString()})
+    const out=JSON.stringify(db)
+    localStorage.setItem(preview,out)
+    localStorage.setItem('cm-inv-v1',out)
+    return {ok:true,n,qty,total,matched}
+  }
+  if(navigator.locks&&'request'in navigator.locks)return await navigator.locks.request(preview,write)
+  return await write()
+}
+function batchClearHash(){try{if(location.hash&&/import=/.test(location.hash))history.replaceState(null,'',location.pathname+location.search)}catch{}}
+function batchCloseModal(){if(batchModalEl){batchModalEl.remove();batchModalEl=null}}
+function syncBatchModal(){
+  batchCloseModal()
+  const st=batchState
+  if(!st)return
+  const el=document.createElement('div')
+  if(st.error){
+    el.className='cmBatchOverlay'
+    el.innerHTML=`<div class="cmBatchCard cmBatchErr" role="dialog" aria-modal="true" aria-label="まとめて取り込み">`+
+      `<div class="cmBatchHead"><span class="cmBatchIco">📥</span><div><h2>まとめて取り込み</h2><small>取り込めませんでした</small></div></div>`+
+      `<p class="cmBatchMsg">${h(st.error)}</p>`+
+      `<div class="cmBatchBtns"><button type="button" class="cmBatchCancel" data-batch="close">閉じる</button></div></div>`
+    el.addEventListener('click',ev=>{if(ev.target===el||ev.target.closest('[data-batch]')){batchClearHash();batchState=null;syncBatchModal()}})
+    root.append(el);batchModalEl=el;return
+  }
+  const b=st.batch
+  const rec=batchImportedRecord(b.id)
+  const dup=!!(st.dup||rec)
+  const t=batchTotals(b)
+  const rows=b.items.map((it,i)=>{
+    const p=batchItemProduct(it)
+    const masterNote=p&&batchNorm(p.n)!==batchNorm(it.n)?`<small class="cmBatchMaster">カード照合：${h(p.n)}</small>`:''
+    return `<div class="cmBatchRow"><span class="cmBatchNo">${i+1}</span><div class="cmBatchMain"><b class="cmBatchName">${h(it.n)}</b>${masterNote}<small class="cmBatchSub">${h(it.s||'購入先未記入')}${it.m?'・'+h(it.m):''}</small></div><span class="cmBatchTag${p?' ok':''}">${p?'カード照合':'名称のみ'}</span><div class="cmBatchCalc"><b>${money(it.q*it.u)}</b><small>${it.q}点 × ${money(it.u)}</small></div></div>`
+  }).join('')
+  const dateTxt=String(b.date).replaceAll('-','/')
+  const dupAt=rec&&rec.at?String(rec.at).slice(0,10).replaceAll('-','/')+' 登録':''
+  el.className='cmBatchOverlay'
+  el.innerHTML=`<div class="cmBatchCard" role="dialog" aria-modal="true" aria-labelledby="cmBatchTitle">`+
+    `<div class="cmBatchHead"><span class="cmBatchIco">📥</span><div><h2 id="cmBatchTitle">${h(b.name)}</h2><small>${h(dateTxt)}・全${t.n}件（${t.qty}点）</small></div></div>`+
+    `<div class="cmBatchMeta"><div><small>合計金額</small><b>${money(t.total)}</b></div><div><small>点数</small><b>${t.qty}点</b></div><div><small>登録先</small><b>在庫ロット</b></div></div>`+
+    (dup?`<div class="cmBatchDup" role="status"><b>このバッチは取り込み済みです</b>${dupAt?`<span>${h(dupAt)}</span>`:'<span>二重登録は行いません</span>'}</div>`:'')+
+    `<div class="cmBatchList" aria-label="取り込み内容">${rows}</div>`+
+    `<p class="cmBatchNote">${dup?'二重登録を防ぐため、内容の追加は行いません。':'確認後に「まとめて追加」を押すまで在庫は変更しません。各商品は購入ロットとして保存されます。'}</p>`+
+    `<div class="cmBatchBtns">`+(dup?`<button type="button" class="cmBatchCancel" data-batch="close">閉じる</button>`:`<button type="button" class="cmBatchCancel" data-batch="cancel">キャンセル</button><button type="button" class="cmBatchAdd" data-batch="add" ${batchBusy?'disabled':''}>まとめて追加（${t.n}件）</button>`)+`</div>`+
+    `</div>`
+  el.addEventListener('click',ev=>{
+    if(ev.target===el){batchOnAction(dup?'close':'cancel',b);return}
+    const btn=ev.target.closest('[data-batch]');if(!btn)return
+    batchOnAction(btn.dataset.batch,b)
+  })
+  root.append(el);batchModalEl=el
+}
+async function batchOnAction(action,b){
+  if(action==='close'||action==='cancel'){batchClearHash();batchState=null;syncBatchModal();return}
+  if(action!=='add'||batchBusy)return
+  batchBusy=true;syncBatchModal()
+  try{
+    const res=await batchApply(b)
+    if(res.dup){batchBusy=false;batchClearHash();batchState={batch:b,dup:true};syncBatchModal();return}
+    try{sessionStorage.setItem('cm-batch-toast',JSON.stringify({name:b.name,n:res.n,qty:res.qty,total:res.total}))}catch{}
+    batchClearHash()
+    location.reload()
+  }catch(e){
+    batchBusy=false
+    batchState={error:(e&&e.message)||'在庫へ保存できませんでした'}
+    syncBatchModal()
+  }
+}
+function batchInitFromHash(){
+  const mh=String(location.hash||'').match(/(?:^#|&)import=([^&]*)/)
+  if(!mh)return
+  let raw=mh[1]
+  try{raw=decodeURIComponent(raw)}catch{}
+  try{
+    const b=batchParsePayload(raw)
+    batchState={batch:b,dup:!!batchImportedRecord(b.id)}
+  }catch(e){
+    batchState={error:(e&&e.message)||'取り込みデータを読み取れませんでした'}
+    batchClearHash()
+  }
+}
+function batchToastOnLoad(){
+  let t=null
+  try{t=JSON.parse(sessionStorage.getItem('cm-batch-toast')||'null');sessionStorage.removeItem('cm-batch-toast')}catch{}
+  if(!t)return
+  const el=document.createElement('div')
+  el.className='cmBatchToast';el.setAttribute('role','status')
+  el.textContent='✅ '+t.name+' を'+t.n+'件（'+t.qty+'点・'+money(t.total)+'）在庫に追加しました'
+  el.addEventListener('click',()=>el.remove())
+  root.append(el)
+  setTimeout(()=>{el.remove()},5200)
+}
+function invBatchPanel(){
+  return `<details class="invBatch"><summary>📥 まとめて取り込み</summary>`+
+    `<div class="invBatchBody"><p class="invBatchHint">JSONを貼り付けて確認すると、確認カードから在庫へまとめて追加できます。</p>`+
+    `<textarea class="invBatchTa" rows="4" aria-label="まとめて取り込みJSON" placeholder='{"b":"まとめて取り込み","d":"2027-01-01","r":[["","商品名","購入先",1,1000]]}'></textarea>`+
+    `<button type="button" class="invBatchGo" data-batchparse="1">内容を確認する</button></div></details>`
+}
+function invCustomEntries(){
+  const out=[]
+  if(get('stock')||get('type')||get('cond'))return out
+  const q=String(query||'').normalize('NFKC').toLowerCase().trim()
+  for(const [pid,inv] of Object.entries(ledger.inv||{})){
+    if(!String(pid).startsWith('custom:')||!inv||!Array.isArray(inv.lots)||!inv.lots.length)continue
+    const t=invTotals(inv)
+    if(!(t.remain>0))continue
+    const name=inv.name||(inv.lots[inv.lots.length-1]&&inv.lots[inv.lots.length-1].memo)||'名称のみ商品'
+    if(q&&!String(name).normalize('NFKC').toLowerCase().includes(q))continue
+    out.push({pid,name,t,k:invKnown(inv)})
+  }
+  return out
+}
+function invCustomSummary(customRows){
+  const c={qty:0,cost:0,unknownQty:0}
+  for(const r of customRows){c.qty+=r.t.remain;c.cost+=r.k.knownCost;c.unknownQty+=r.k.unknownQty}
+  return c
+}
+function invCustomHead(count){
+  return `<div class="invListHead invcHead"><div class="invListT"><h2>名称のみ在庫<small>（NAME ONLY ${count} ITEMS）</small></h2></div><div class="invListR"><span>全${count}件</span></div></div>`
+}
+function invCustomRowsHtml(customRows){
+  return `<div class="invTable invcTable">`+
+    `<div class="invThead"><span></span><span>商品名</span><span>所持数</span><span>評価額/枚</span><span>想定利益</span><span></span></div>`+
+    customRows.map(({name,t,k})=>`<div class="invRow invRowCustom">`+
+      `<span class="invImg"><span class="art">名称のみ</span></span>`+
+      `<span class="invName"><b>${h(name)}</b><small>名称のみ・商品ID未登録${k.knownQty>0?' ／ 取得原価 '+money(k.knownCost):''}</small></span>`+
+      `<span class="invQty">${t.remain}<small>点</small></span>`+
+      `<span class="invEval">—</span>`+
+      `<span class="invGain">—</span>`+
+      `<i class="invGo invGoOff" aria-hidden="true"></i>`+
+    `</div>`).join('')+`</div>`
+}
  Object.assign(pages,{8:['在庫詳細','INVENTORY DETAIL'],9:['収録弾一括登録','BULK ENTRY'],10:['収録弾一括登録','BULK ENTRY'],11:['登録内容確認','BULK ENTRY'],15:['すぐ売却','SELL NOW'],16:['すぐ売却','SELL NOW'],17:['すぐ売却','SELL NOW'],18:['売却先比較','SELL COMPARISON'],19:['比較結果','SELL COMPARISON'],26:['売却履歴','SELL HISTORY'],27:['売却履歴 詳細','SELL HISTORY DETAIL'],28:['売却履歴 集計','SELL HISTORY SUMMARY'],48:['PRICE RADAR','PRICE RADAR TOP'],49:['価格変動詳細','PRICE RADAR DETAIL'],50:['売却管理','SELL MANAGEMENT'],51:['在庫個別登録','STOCK ENTRY'],52:['在庫個別登録','STOCK ENTRY'],53:['在庫個別登録','STOCK ENTRY']})
  ;['複数店舗売却','店舗振り分け','売却ルート確認','経費設定','利益確認','プラン比較'].forEach((name,i)=>pages[20+i]=[name,'MULTI STORE SELL'])
  ;['抽選・予約','抽選・予約詳細','自分の抽選・予約','手動登録','予約詳細','支払予定','カレンダー','購入・受取','抽選・予約設定'].forEach((name,i)=>pages[32+i]=[name,'LOTTERY & RESERVATION'])
@@ -6861,6 +7101,7 @@ function sellManagePage(){
     '<div class="shProgCard">'+(rows.length?rows.join(''):'<p class="shEmptyIn">売却予定・進行中の取引はありません。</p>')+'</div>'+paidMore+
     (m.txs.length?'<p class="shMoreLine"><a class="shMoreLink" href="'+h(route(26))+'">実売却の履歴・集計を見る ›</a></p>':'')+
     note+links+
+    invBatchPanel()+
     '<div class="shDock"><a class="sdCta shCta" href="'+h(go(15))+'">すぐ売却へ ›</a></div>'
 }
 
@@ -8081,7 +8322,11 @@ async function shDeleteSale(){
  history.scrollRestoration='manual'
  addEventListener('pagehide',()=>history.replaceState({limit,y:scrollY},''))
  limit=history.state?.limit||limit
+ batchInitFromHash()
  render()
+ batchToastOnLoad()
+ if(batchState)syncBatchModal()
+ addEventListener('hashchange',()=>{if(/(?:^#|&)import=/.test(location.hash)){batchInitFromHash();if(batchState&&!batchModalEl)syncBatchModal()}})
  if(page===39)app.querySelector('.flow input')?.dispatchEvent(new Event('input',{bubbles:true}))
  const restoreScroll=()=>requestAnimationFrame(()=>scrollTo(0,history.state?.y||0))
  if(root.querySelector('link').sheet)restoreScroll()

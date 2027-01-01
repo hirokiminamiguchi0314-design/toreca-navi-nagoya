@@ -3277,3 +3277,58 @@ aside{top:env(safe-area-inset-top, 0px)}
 .f7page .nySl{display:inline;color:#a49a88;font-weight:600;margin:0 1px}
 .f7page .nyStores small{font-size:9.5px;font-weight:600;color:#6d6455}
 .f7page .nyNow{vertical-align:0}
+
+/* ===== まとめて取り込み（📥 一括在庫登録 2027-01-01c） ===== */
+.invBatch{margin:10px 0 2px;border:1px solid #e6dcc4;border-radius:12px;background:#fffdf8;overflow:hidden}
+.invBatch>summary{list-style:none;cursor:pointer;padding:9px 12px;font-size:12px;font-weight:800;color:#4b4256;display:flex;align-items:center;gap:6px}
+.invBatch>summary::-webkit-details-marker{display:none}
+.invBatch>summary::after{content:'＋';margin-left:auto;font-weight:700;color:#8a7f6c}
+.invBatch[open]>summary::after{content:'−'}
+.invBatchBody{padding:0 12px 12px;display:flex;flex-direction:column;gap:8px}
+.invBatchHint{margin:0;font-size:11px;line-height:1.65;color:#6d6455}
+.invBatchTa{width:100%;box-sizing:border-box;border:1px solid #e0d5bd;border-radius:10px;padding:8px;font:11px/1.5 ui-monospace,Menlo,monospace;color:#14111b;background:#fff;resize:vertical}
+.invBatchGo{align-self:flex-start;border:0;border-radius:999px;background:#14111b;color:#fff;font-size:12px;font-weight:800;padding:9px 18px;cursor:pointer}
+.invBatchGo:active{opacity:.82}
+.invcHead{margin-top:12px}
+.invcTag{display:inline-block;margin-left:5px;font-style:normal;font-size:8.5px;font-weight:800;color:#6d6455;background:#f1ead7;border:1px solid #e0d5bd;border-radius:999px;padding:0 5px;line-height:1.6;vertical-align:1px;white-space:nowrap}
+.invRowCustom{color:#4b4256}
+.invRowCustom .invImg .art{font-size:8px;line-height:1.3;padding:2px}
+.cmBatchOverlay{position:fixed;inset:0;z-index:9999;background:rgba(14,13,20,.62);display:flex;align-items:flex-end;justify-content:center;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;color:#14111b;-webkit-tap-highlight-color:transparent}
+.cmBatchCard{width:100%;max-width:460px;max-height:88vh;display:flex;flex-direction:column;background:#faf5e7;border-radius:18px 18px 0 0;box-shadow:0 -10px 34px rgba(0,0,0,.38);padding:14px 14px calc(12px + env(safe-area-inset-bottom));box-sizing:border-box;overflow:hidden}
+.cmBatchHead{display:flex;align-items:center;gap:10px;flex:0 0 auto}
+.cmBatchIco{flex:0 0 38px;width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:19px;background:linear-gradient(125deg,#8b5cf6,#5b21b6);box-shadow:0 5px 14px #6627de44}
+.cmBatchHead>div{min-width:0}
+.cmBatchHead h2{margin:0;font-size:17px;font-weight:900;line-height:1.25;overflow-wrap:anywhere}
+.cmBatchHead small{display:block;margin-top:2px;font-size:11px;font-weight:700;color:#6d6455}
+.cmBatchMeta{flex:0 0 auto;display:grid;grid-template-columns:1.3fr .8fr 1fr;gap:6px;margin:11px 0 0}
+.cmBatchMeta>div{background:#14111b;color:#fff;border-radius:12px;padding:8px 10px;min-width:0}
+.cmBatchMeta small{display:block;font-size:9px;font-weight:700;color:#b9b3c6;margin-bottom:2px}
+.cmBatchMeta b{display:block;font-size:15px;font-weight:900;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmBatchMeta>div:first-child b{font-size:17px}
+.cmBatchDup{flex:0 0 auto;margin-top:9px;background:#fff1d6;border:1px solid #f0c36a;border-radius:11px;padding:8px 10px;font-size:11.5px;line-height:1.5;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cmBatchDup b{font-weight:900;color:#7a4b00}
+.cmBatchDup span{font-size:10px;font-weight:700;color:#8a6a2c;white-space:nowrap}
+.cmBatchList{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;margin:10px 0 0;border:1px solid #e6dcc4;border-radius:12px;background:#fffdf8}
+.cmBatchRow{display:flex;align-items:center;gap:7px;padding:8px 9px;border-bottom:1px solid #efe6d2;font-size:11px}
+.cmBatchRow:last-child{border-bottom:0}
+.cmBatchNo{flex:0 0 18px;font-size:9px;font-weight:800;color:#a49a88;text-align:right}
+.cmBatchMain{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:1px}
+.cmBatchName{font-size:12px;font-weight:800;line-height:1.35;overflow-wrap:anywhere}
+.cmBatchMaster{font-size:9.5px;font-weight:700;color:#6d6455;line-height:1.35;overflow-wrap:anywhere}
+.cmBatchSub{font-size:9.5px;font-weight:600;color:#8a7f6c;line-height:1.4;overflow-wrap:anywhere}
+.cmBatchTag{flex:0 0 auto;font-size:8.5px;font-weight:800;color:#6d6455;background:#f1ead7;border:1px solid #e0d5bd;border-radius:999px;padding:1px 5px;line-height:1.5;white-space:nowrap}
+.cmBatchTag.ok{color:#5b21b6;background:#f1ecfb;border-color:#ddd0f7}
+.cmBatchCalc{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:1px;text-align:right}
+.cmBatchCalc b{font-size:12.5px;font-weight:900;font-variant-numeric:tabular-nums}
+.cmBatchCalc small{font-size:9px;font-weight:700;color:#8a7f6c;white-space:nowrap}
+.cmBatchNote{flex:0 0 auto;margin:9px 0 0;font-size:10px;line-height:1.6;color:#6d6455}
+.cmBatchMsg{flex:0 0 auto;margin:12px 0 0;font-size:12.5px;line-height:1.7;color:#14111b;font-weight:700;overflow-wrap:anywhere}
+.cmBatchBtns{flex:0 0 auto;display:flex;gap:8px;margin-top:11px}
+.cmBatchCancel,.cmBatchAdd{flex:1 1 0;min-height:48px;border-radius:26px;font-size:14px;font-weight:900;letter-spacing:.02em;cursor:pointer;padding:11px 10px}
+.cmBatchCancel{flex:0 0 auto;min-width:104px;border:1px solid #d9cdb4;background:#fffdf8;color:#4b4256}
+.cmBatchAdd{border:0;background:linear-gradient(125deg,#8b5cf6,#5b21b6);color:#fff;box-shadow:0 6px 16px #6627de44}
+.cmBatchAdd:disabled{opacity:.55}
+.cmBatchCancel:active,.cmBatchAdd:active{transform:scale(.985)}
+.cmBatchErr .cmBatchBtns .cmBatchCancel{flex:1 1 auto}
+.cmBatchToast{position:fixed;left:50%;bottom:calc(80px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:10000;max-width:calc(100vw - 28px);box-sizing:border-box;background:#14111b;color:#fff;font-size:12px;font-weight:800;line-height:1.5;padding:10px 14px;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.32);text-align:center}
+.invcTable .invRowCustom .invGoOff{opacity:0}
